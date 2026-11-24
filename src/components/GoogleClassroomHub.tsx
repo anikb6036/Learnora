@@ -32,10 +32,12 @@ import { motion, AnimatePresence } from 'motion/react';
 import { UserAccount } from '../types';
 import GoogleSignInButton from './GoogleSignInButton';
 import {
+  CLASSROOM_SCOPES,
   clearWorkspaceToken,
   getWorkspaceAccessToken,
   getWorkspaceUser,
   initWorkspaceAuth,
+  isInsufficientScopeError,
   signInWithGoogleWorkspace,
 } from '../googleWorkspaceAuth';
 import {
@@ -139,7 +141,7 @@ export default function GoogleClassroomHub({ currentUser }: GoogleClassroomHubPr
   const [editCourseState, setEditCourseState] = useState<'ACTIVE' | 'ARCHIVED' | 'PROVISIONED'>('ACTIVE');
 
   // Feedback & confirmation modal
-  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string; needsReconsent?: boolean } | null>(null);
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirmation | null>(null);
   const [isExecutingConfirm, setIsExecutingConfirm] = useState(false);
 
@@ -174,17 +176,29 @@ export default function GoogleClassroomHub({ currentUser }: GoogleClassroomHubPr
       });
       return;
     }
+    if (isInsufficientScopeError(err)) {
+      setFeedback({
+        type: 'error',
+        text: 'Request had insufficient authentication scopes. Click "Grant Classroom Permissions" and check the Google Classroom permission boxes on Google’s consent screen.',
+        needsReconsent: true,
+      });
+      return;
+    }
     setFeedback({
       type: 'error',
       text: err?.message || 'Google Classroom request failed.',
     });
   };
 
-  const handleLogin = async () => {
+  const handleLogin = async (forceConsent = false) => {
     setIsLoggingIn(true);
     setAuthError(null);
+    setFeedback(null);
     try {
-      const result = await signInWithGoogleWorkspace();
+      const result = await signInWithGoogleWorkspace({
+        forceConsent,
+        scopes: CLASSROOM_SCOPES,
+      });
       setToken(result.accessToken);
       setGoogleUser(result.user);
       setNeedsAuth(false);
@@ -637,7 +651,7 @@ export default function GoogleClassroomHub({ currentUser }: GoogleClassroomHubPr
               </button>
             </div>
           ) : (
-            <GoogleSignInButton onClick={handleLogin} loading={isLoggingIn} />
+            <GoogleSignInButton onClick={() => void handleLogin(false)} loading={isLoggingIn} />
           )}
         </div>
       </div>
@@ -662,7 +676,7 @@ export default function GoogleClassroomHub({ currentUser }: GoogleClassroomHubPr
             </div>
           )}
           <div className="pt-1 flex justify-center">
-            <GoogleSignInButton onClick={handleLogin} loading={isLoggingIn} />
+            <GoogleSignInButton onClick={() => void handleLogin(false)} loading={isLoggingIn} />
           </div>
         </div>
       )}
@@ -670,7 +684,7 @@ export default function GoogleClassroomHub({ currentUser }: GoogleClassroomHubPr
       {/* Feedback Banner */}
       {feedback && (
         <div
-          className={`p-4 rounded-2xl border text-xs font-medium flex items-center justify-between gap-3 ${
+          className={`p-4 rounded-2xl border text-xs font-medium flex flex-wrap items-center justify-between gap-3 ${
             feedback.type === 'success'
               ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-700 dark:text-emerald-300'
               : 'bg-rose-500/10 border-rose-500/20 text-rose-700 dark:text-rose-300'
@@ -684,9 +698,21 @@ export default function GoogleClassroomHub({ currentUser }: GoogleClassroomHubPr
             )}
             {feedback.text}
           </span>
-          <button type="button" onClick={() => setFeedback(null)} className="p-1 opacity-70 hover:opacity-100 cursor-pointer">
-            <X className="w-3.5 h-3.5" />
-          </button>
+          <div className="flex items-center gap-2">
+            {feedback.needsReconsent && (
+              <button
+                type="button"
+                onClick={() => void handleLogin(true)}
+                disabled={isLoggingIn}
+                className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold transition cursor-pointer disabled:opacity-50"
+              >
+                {isLoggingIn ? 'Connecting...' : 'Grant Classroom Permissions'}
+              </button>
+            )}
+            <button type="button" onClick={() => setFeedback(null)} className="p-1 opacity-70 hover:opacity-100 cursor-pointer">
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
       )}
 

@@ -37,9 +37,11 @@ import {
   getMeetSpace,
   getMeetUser,
   initMeetAuth,
+  isInsufficientScopeError,
   listConferenceParticipants,
   listConferenceRecordings,
   listConferenceRecords,
+  MEET_SCOPES,
   MeetAccessType,
   MeetConferenceRecord,
   MeetEntryPointAccess,
@@ -49,6 +51,7 @@ import {
   MeetSpace,
   signInWithGoogleMeet,
   updateMeetSpaceSettings,
+  verifyWorkspaceTokenScopes,
 } from '../googleMeet';
 
 interface GoogleMeetHubProps {
@@ -95,7 +98,7 @@ export default function GoogleMeetHub({
   const [isCreating, setIsCreating] = useState(false);
   const [createdSpace, setCreatedSpace] = useState<MeetSpace | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [actionMessage, setActionMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [actionMessage, setActionMessage] = useState<{ type: 'success' | 'error'; text: string; needsReconsent?: boolean } | null>(null);
 
   // Inspector state
   const [lookupInput, setLookupInput] = useState('');
@@ -144,14 +147,29 @@ export default function GoogleMeetHub({
     }
   }, [initialInspectTarget, token]);
 
-  const handleLogin = async () => {
+  const handleLogin = async (forceConsent = false) => {
     setIsLoggingIn(true);
     setAuthError(null);
+    setActionMessage(null);
     try {
-      const result = await signInWithGoogleMeet();
+      const result = await signInWithGoogleMeet({
+        forceConsent,
+        scopes: MEET_SCOPES,
+      });
       setToken(result.accessToken);
       setGoogleUser(result.user);
       setNeedsAuth(false);
+
+      const scopeCheck = await verifyWorkspaceTokenScopes(result.accessToken, MEET_SCOPES);
+      if (!scopeCheck.ok) {
+        setActionMessage({
+          type: 'error',
+          text: 'Google Meet permissions were not checked on the consent screen. Click "Grant Meet Permissions" and check all Google Meet boxes.',
+          needsReconsent: true,
+        });
+        return;
+      }
+
       if (lookupInput.trim() && activeSubTab === 'inspector') {
         void handleInspectSpace(lookupInput.trim(), result.accessToken);
       }
@@ -176,6 +194,14 @@ export default function GoogleMeetHub({
       setActionMessage({
         type: 'error',
         text: 'Your Google Meet session expired. Please sign in with Google again.',
+      });
+      return;
+    }
+    if (isInsufficientScopeError(err)) {
+      setActionMessage({
+        type: 'error',
+        text: 'Request had insufficient authentication scopes. Click "Grant Meet Permissions" and check all Google Meet permission boxes on Google’s consent screen.',
+        needsReconsent: true,
       });
       return;
     }
@@ -460,8 +486,8 @@ export default function GoogleMeetHub({
               {authError}
             </div>
           )}
-          <div className="pt-1 flex justify-center">
-            <GoogleSignInButton onClick={handleLogin} loading={isLoggingIn} />
+          <div className="flex justify-center pt-1">
+            <GoogleSignInButton onClick={() => void handleLogin(false)} loading={isLoggingIn} />
           </div>
         </div>
       )}
@@ -469,7 +495,7 @@ export default function GoogleMeetHub({
       {/* Action feedback toast/banner */}
       {actionMessage && (
         <div
-          className={`p-4 rounded-2xl border text-xs font-medium flex items-center justify-between gap-3 ${
+          className={`p-4 rounded-2xl border text-xs font-medium flex flex-wrap items-center justify-between gap-3 ${
             actionMessage.type === 'success'
               ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-700 dark:text-emerald-300'
               : 'bg-rose-500/10 border-rose-500/20 text-rose-700 dark:text-rose-300'
@@ -483,13 +509,25 @@ export default function GoogleMeetHub({
             )}
             {actionMessage.text}
           </span>
-          <button
-            type="button"
-            onClick={() => setActionMessage(null)}
-            className="p-1 opacity-70 hover:opacity-100 cursor-pointer"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
+          <div className="flex items-center gap-2">
+            {actionMessage.needsReconsent && (
+              <button
+                type="button"
+                onClick={() => void handleLogin(true)}
+                disabled={isLoggingIn}
+                className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold transition cursor-pointer disabled:opacity-50"
+              >
+                {isLoggingIn ? 'Connecting...' : 'Grant Meet Permissions'}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setActionMessage(null)}
+              className="p-1 opacity-70 hover:opacity-100 cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
       )}
 

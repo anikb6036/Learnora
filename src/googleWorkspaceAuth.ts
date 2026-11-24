@@ -11,12 +11,13 @@ import {
 } from 'firebase/auth';
 import { auth } from './firebase';
 
-export const SCOPES = [
-  // Google Meet scopes
+export const MEET_SCOPES = [
   'https://www.googleapis.com/auth/meetings.space.created',
   'https://www.googleapis.com/auth/meetings.space.readonly',
   'https://www.googleapis.com/auth/meetings.space.settings',
-  // Google Classroom scopes
+];
+
+export const CLASSROOM_SCOPES = [
   'https://www.googleapis.com/auth/classroom.addons.student',
   'https://www.googleapis.com/auth/classroom.addons.teacher',
   'https://www.googleapis.com/auth/classroom.announcements',
@@ -43,6 +44,8 @@ export const SCOPES = [
   'https://www.googleapis.com/auth/classroom.topics.readonly',
 ];
 
+export const SCOPES = [...MEET_SCOPES, ...CLASSROOM_SCOPES];
+
 let isSigningIn = false;
 // In-memory cache ONLY (never persisted to localStorage or sessionStorage)
 let cachedWorkspaceAccessToken: string | null = null;
@@ -64,15 +67,24 @@ export const initWorkspaceAuth = (
   });
 };
 
-export const signInWithGoogleWorkspace = async (): Promise<{ user: User; accessToken: string }> => {
+export interface WorkspaceSignInOptions {
+  forceConsent?: boolean;
+  scopes?: string[];
+}
+
+export const signInWithGoogleWorkspace = async (
+  options?: WorkspaceSignInOptions
+): Promise<{ user: User; accessToken: string }> => {
   try {
     isSigningIn = true;
     const provider = new GoogleAuthProvider();
-    for (const scope of SCOPES) {
+    const requestedScopes = options?.scopes && options.scopes.length > 0 ? options.scopes : SCOPES;
+    for (const scope of requestedScopes) {
       provider.addScope(scope);
     }
     provider.setCustomParameters({
-      prompt: 'select_account',
+      prompt: options?.forceConsent ? 'consent select_account' : 'select_account',
+      include_granted_scopes: 'true',
     });
 
     const result = await signInWithPopup(auth, provider);
@@ -87,6 +99,34 @@ export const signInWithGoogleWorkspace = async (): Promise<{ user: User; accessT
   } finally {
     isSigningIn = false;
   }
+};
+
+export const verifyWorkspaceTokenScopes = async (
+  accessToken: string,
+  requiredScopes: string[]
+): Promise<{ ok: boolean; missingScopes: string[] }> => {
+  try {
+    const res = await fetch(
+      `https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(accessToken)}`
+    );
+    if (!res.ok) {
+      return { ok: true, missingScopes: [] };
+    }
+    const data = await res.json();
+    const granted = new Set(String(data?.scope || '').split(/\s+/).filter(Boolean));
+    const missingScopes = requiredScopes.filter((s) => !granted.has(s));
+    return { ok: missingScopes.length === 0, missingScopes };
+  } catch {
+    return { ok: true, missingScopes: [] };
+  }
+};
+
+export const isInsufficientScopeError = (err: any): boolean => {
+  const msg = String(err?.message || err || '').toLowerCase();
+  return (
+    err?.status === 403 &&
+    (msg.includes('insufficient') || msg.includes('scope') || msg.includes('permission'))
+  ) || msg.includes('insufficient authentication scopes');
 };
 
 export const getWorkspaceAccessToken = (): string | null => {

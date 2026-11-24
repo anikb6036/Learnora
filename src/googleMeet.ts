@@ -5,15 +5,18 @@
 
 import {
   SCOPES,
+  MEET_SCOPES,
   initWorkspaceAuth,
   signInWithGoogleWorkspace,
   getWorkspaceAccessToken,
   getWorkspaceUser,
   clearWorkspaceToken,
   clearWorkspaceAccessTokenCache,
+  verifyWorkspaceTokenScopes,
+  isInsufficientScopeError,
 } from './googleWorkspaceAuth';
 
-export { SCOPES };
+export { SCOPES, MEET_SCOPES, verifyWorkspaceTokenScopes, isInsufficientScopeError };
 export const initMeetAuth = initWorkspaceAuth;
 export const signInWithGoogleMeet = signInWithGoogleWorkspace;
 export const getMeetAccessToken = getWorkspaceAccessToken;

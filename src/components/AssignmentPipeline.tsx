@@ -253,6 +253,142 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
   const [customDsaGenDiff, setCustomDsaGenDiff] = useState<'Easy' | 'Medium' | 'Hard'>('Easy');
   const [customDsaGenCount, setCustomDsaGenCount] = useState(1);
 
+  // Edit Deployed Assignment modal state
+  const [editingActiveAssignment, setEditingActiveAssignment] = useState<StudentAssignment | null>(null);
+  const [editAsgTitle, setEditAsgTitle] = useState('');
+  const [editAsgDesc, setEditAsgDesc] = useState('');
+  const [editAsgCourse, setEditAsgCourse] = useState('');
+  const [editAsgBatch, setEditAsgBatch] = useState('');
+  const [editAsgMonth, setEditAsgMonth] = useState('Month 1');
+  const [editAsgWeek, setEditAsgWeek] = useState('Week 1');
+  const [editAsgDay, setEditAsgDay] = useState('Day 1');
+  const [editAsgSyllabus, setEditAsgSyllabus] = useState('');
+  const [editAsgDueDate, setEditAsgDueDate] = useState('');
+  const [editAsgMaxPoints, setEditAsgMaxPoints] = useState(100);
+  const [editAsgStatus, setEditAsgStatus] = useState<'published' | 'closed'>('published');
+  const [editAsgQuestionType, setEditAsgQuestionType] = useState<'dsa' | 'instruction'>('instruction');
+  const [editAsgDsaQuestion, setEditAsgDsaQuestion] = useState('');
+  const [editAsgDsaConstraints, setEditAsgDsaConstraints] = useState('');
+  const [editAsgDsaTestCases, setEditAsgDsaTestCases] = useState('');
+  const [editAsgDsaTemplateCode, setEditAsgDsaTemplateCode] = useState('');
+  const [editAsgDsaGenDiff, setEditAsgDsaGenDiff] = useState<'Easy' | 'Medium' | 'Hard'>('Easy');
+  const [editAsgDsaGenCount, setEditAsgDsaGenCount] = useState(1);
+  const [editAsgRequireCamera, setEditAsgRequireCamera] = useState(false);
+  const [editAsgRequireMic, setEditAsgRequireMic] = useState(false);
+  const [editAsgRequireScreenShare, setEditAsgRequireScreenShare] = useState(false);
+  const [editAsgRequireRecording, setEditAsgRequireRecording] = useState(false);
+  const [editAsgIsProctored, setEditAsgIsProctored] = useState(false);
+  const [editActiveError, setEditActiveError] = useState('');
+
+  const openEditActiveAssignment = (asg: StudentAssignment) => {
+    setEditingActiveAssignment(asg);
+    setEditAsgTitle(asg.title || '');
+    setEditAsgDesc(asg.description || '');
+    setEditAsgCourse(asg.course || courses[0]?.name || '');
+    setEditAsgBatch(asg.batch || 'All');
+    setEditAsgMonth(asg.month || 'Month 1');
+    setEditAsgWeek(asg.week || 'Week 1');
+    setEditAsgDay(asg.day || 'Day 1');
+    setEditAsgSyllabus(asg.syllabus || '');
+    setEditAsgDueDate(asg.dueDate || new Date().toISOString().split('T')[0]);
+    setEditAsgMaxPoints(typeof asg.maxPoints === 'number' ? asg.maxPoints : 100);
+    setEditAsgStatus(asg.status || 'published');
+    setEditAsgQuestionType(asg.questionType || 'instruction');
+    setEditAsgDsaQuestion(asg.dsaQuestion || '');
+    setEditAsgDsaConstraints(asg.dsaConstraints || '');
+    setEditAsgDsaTestCases(asg.dsaTestCases || '');
+    setEditAsgDsaTemplateCode(asg.dsaTemplateCode || '');
+    setEditAsgRequireCamera(Boolean(asg.requireCamera));
+    setEditAsgRequireMic(Boolean(asg.requireMic));
+    setEditAsgRequireScreenShare(Boolean(asg.requireScreenShare));
+    setEditAsgRequireRecording(Boolean(asg.requireRecording));
+    setEditAsgIsProctored(Boolean(asg.isProctored));
+    setEditActiveError('');
+  };
+
+  const handleAutoGenerateEditDSA = (diff: 'Easy' | 'Medium' | 'Hard', count: number) => {
+    const pool = diff === 'Easy' ? EASY_PROBLEMS : diff === 'Medium' ? MEDIUM_PROBLEMS : HARD_PROBLEMS;
+    const selected: DSAProblem[] = [];
+    for (let i = 0; i < count; i++) {
+      selected.push(pool[i % pool.length]);
+    }
+
+    const titles = selected.map(p => p.title.replace(/^\d+\.\s*/, '')).join(' & ');
+    let combinedQuestion = `### Coding Challenge: ${titles}\n\n`;
+    combinedQuestion += `Difficulty: **${diff}** | Challenges Count: ${count}\n\n`;
+
+    if (selected.length === 1) {
+      combinedQuestion += `\n${selected[0].description}`;
+    } else {
+      selected.forEach((p, idx) => {
+        combinedQuestion += `#### Problem ${idx + 1}: ${p.title}\n${p.description}\n\n---\n\n`;
+      });
+    }
+
+    const combinedConstraints = selected.length === 1 ? selected[0].constraints : selected.map((p, ix) => `[Problem ${ix + 1}]\n${p.constraints}`).join('\n\n');
+    const combinedTestCases = selected.length === 1 ? selected[0].testCases : selected.map((p, ix) => `[Problem ${ix + 1}]\n${p.testCases}`).join('\n\n');
+    const combinedTemplate = selected.length === 1 ? selected[0].starterCode : `// Combined Workspace: ${titles}\n\n` + selected.map((p, ix) => `// --- CHALLENGE ${ix + 1}: ${p.title} ---\n${p.starterCode}`).join('\n\n');
+
+    setEditAsgDsaQuestion(combinedQuestion);
+    setEditAsgDsaConstraints(combinedConstraints);
+    setEditAsgDsaTestCases(combinedTestCases);
+    setEditAsgDsaTemplateCode(combinedTemplate);
+  };
+
+  const handleSaveEditedAssignment = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingActiveAssignment) return;
+
+    if (!editAsgTitle.trim() || !editAsgDesc.trim() || !editAsgCourse || !editAsgBatch || !editAsgDueDate) {
+      setEditActiveError('Please fill out Title, Description, Course, Target Batch, and Due Date.');
+      return;
+    }
+
+    if (!editAsgMaxPoints || editAsgMaxPoints <= 0) {
+      setEditActiveError('Max Points must be greater than 0.');
+      return;
+    }
+
+    const updatedTitle = editAsgTitle.trim();
+    const targetId = editingActiveAssignment.id;
+
+    setAssignments(prev =>
+      prev.map(item =>
+        item.id === targetId
+          ? {
+              ...item,
+              title: updatedTitle,
+              description: editAsgDesc.trim(),
+              course: editAsgCourse,
+              batch: editAsgBatch,
+              month: editAsgMonth,
+              week: editAsgWeek,
+              day: editAsgDay,
+              syllabus: editAsgSyllabus.trim(),
+              dueDate: editAsgDueDate,
+              maxPoints: editAsgMaxPoints,
+              status: editAsgStatus,
+              questionType: editAsgQuestionType,
+              dsaQuestion: editAsgQuestionType === 'dsa' ? editAsgDsaQuestion : undefined,
+              dsaConstraints: editAsgQuestionType === 'dsa' ? editAsgDsaConstraints : undefined,
+              dsaTestCases: editAsgQuestionType === 'dsa' ? editAsgDsaTestCases : undefined,
+              dsaTemplateCode: editAsgQuestionType === 'dsa' ? editAsgDsaTemplateCode : undefined,
+              requireCamera: editAsgRequireCamera,
+              requireMic: editAsgRequireMic,
+              requireScreenShare: editAsgRequireScreenShare,
+              requireRecording: editAsgRequireRecording,
+              isProctored: editAsgIsProctored
+            }
+          : item
+      )
+    );
+
+    setEditingActiveAssignment(null);
+    setEditActiveError('');
+    setPipelineSuccessMsg(`Updated deployed assignment "${updatedTitle}" successfully.`);
+    setTimeout(() => setPipelineSuccessMsg(''), 5000);
+  };
+
   const openAssignmentTemplateForm = (template: AssignmentBankItem | null = null) => {
     if (template) {
       setEditingTemplate(template);
@@ -1437,8 +1573,8 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                               <label className="text-[10px] font-bold text-slate-500">Task Description</label>
                               <textarea
                                 placeholder="Detail what the student needs to build..."
-                                rows={2}
-                                className="w-full bg-white dark:bg-zinc-900 border border-slate-200 dark:border-white/10 px-3 py-2 text-xs rounded-lg text-slate-800 dark:text-zinc-200 field-sizing-content"
+                                rows={6}
+                                className="w-full min-h-[150px] resize-y bg-white dark:bg-zinc-900 border border-slate-200 dark:border-white/10 px-3.5 py-2.5 text-xs leading-relaxed rounded-lg text-slate-800 dark:text-zinc-200"
                                 value={customDesc}
                                 onChange={e => setCustomDesc(e.target.value)}
                               />
@@ -1892,7 +2028,7 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-4">
+                          <div className="flex items-center gap-2 sm:gap-3">
                             {/* STATUS SELECT DROPDOWN INLINE: "set the status" like before! */}
                             <div className="flex items-center gap-2">
                               <span className="text-[10px] text-slate-400">Class Status:</span>
@@ -1914,9 +2050,21 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                             </div>
 
                             <button
+                              type="button"
+                              onClick={() => openEditActiveAssignment(asg)}
+                              className="p-1.5 bg-slate-50 dark:bg-white/5 hover:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 rounded transition cursor-pointer"
+                              title="Edit Deployed Assignment"
+                              aria-label={`Edit ${asg.title}`}
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+
+                            <button
+                              type="button"
                               onClick={() => setDeletingActiveId(asg.id)}
-                              className="p-1.5 bg-slate-50 dark:bg-white/5 hover:bg-rose-500/10 text-rose-500 rounded"
+                              className="p-1.5 bg-slate-50 dark:bg-white/5 hover:bg-rose-500/10 text-rose-500 rounded transition cursor-pointer"
                               title="Delete Live Assignment"
+                              aria-label={`Delete ${asg.title}`}
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -2230,6 +2378,379 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
 
         </AnimatePresence>
       </div>
+
+      {/* ====================================================
+          EDIT DEPLOYED ASSIGNMENT MODAL
+          ==================================================== */}
+      {editingActiveAssignment && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4"
+          onClick={() => setEditingActiveAssignment(null)}
+        >
+          <div
+            className="w-full max-w-3xl max-h-[90vh] overflow-y-auto bg-white dark:bg-zinc-950 border border-slate-200 dark:border-white/10 rounded-2xl shadow-2xl p-6 space-y-5"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-4 border-b border-slate-100 dark:border-white/5 pb-4">
+              <div>
+                <div className="flex items-center gap-2">
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white">Edit Deployed Assignment</h3>
+                  <span className="text-[10px] px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold">
+                    {editingActiveAssignment.submissions?.length || 0} submissions preserved
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1">
+                  Update task details, target cohort, deadline, DSA problem spec, or proctoring rules live.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingActiveAssignment(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5 cursor-pointer"
+                aria-label="Close edit modal"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {editActiveError && (
+              <div className="p-3 bg-rose-500/10 border border-rose-500/25 text-rose-700 dark:text-rose-400 rounded-xl text-xs font-bold flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{editActiveError}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleSaveEditedAssignment} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold text-slate-500 uppercase">Assignment Title</label>
+                  <input
+                    type="text"
+                    required
+                    value={editAsgTitle}
+                    onChange={e => setEditAsgTitle(e.target.value)}
+                    className="w-full bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-white/10 px-3 py-2 text-xs rounded-xl text-slate-800 dark:text-zinc-200"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold text-slate-500 uppercase">Publishing Status</label>
+                  <select
+                    value={editAsgStatus}
+                    onChange={e => setEditAsgStatus(e.target.value as 'published' | 'closed')}
+                    className="w-full bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-white/10 px-3 py-2 text-xs rounded-xl text-slate-800 dark:text-zinc-200 font-bold"
+                  >
+                    <option value="published">🟢 Published (Visible to students)</option>
+                    <option value="closed">🛑 Closed / Draft</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[10px] font-bold text-slate-500 uppercase">Description & Instructions</label>
+                <textarea
+                  rows={5}
+                  required
+                  value={editAsgDesc}
+                  onChange={e => setEditAsgDesc(e.target.value)}
+                  className="w-full min-h-[130px] resize-y bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-white/10 px-3.5 py-2.5 text-xs leading-relaxed rounded-xl text-slate-800 dark:text-zinc-200"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold text-slate-500 uppercase">Target Course</label>
+                  <select
+                    value={editAsgCourse}
+                    onChange={e => {
+                      const nextCourse = e.target.value;
+                      setEditAsgCourse(nextCourse);
+                      const available = getBatchesForCourse(nextCourse);
+                      if (available.length > 0 && editAsgBatch !== 'All' && !available.includes(editAsgBatch)) {
+                        setEditAsgBatch(available[0]);
+                      }
+                    }}
+                    className="w-full bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-white/10 px-3 py-2 text-xs rounded-xl text-slate-800 dark:text-zinc-200"
+                  >
+                    {editAsgCourse && !courses.some(c => c.name === editAsgCourse) && (
+                      <option value={editAsgCourse}>{editAsgCourse}</option>
+                    )}
+                    {courses.map(c => (
+                      <option key={c.id} value={c.name}>{c.name}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold text-slate-500 uppercase">Target Batch</label>
+                  <select
+                    value={editAsgBatch}
+                    onChange={e => setEditAsgBatch(e.target.value)}
+                    className="w-full bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-white/10 px-3 py-2 text-xs rounded-xl text-slate-800 dark:text-zinc-200"
+                  >
+                    <option value="All">All Batches</option>
+                    {Array.from(
+                      new Set([
+                        ...getBatchesForCourse(editAsgCourse),
+                        ...batches.map(b => b.name),
+                        ...(editAsgBatch && editAsgBatch !== 'All' ? [editAsgBatch] : [])
+                      ])
+                    ).map(batchName => (
+                      <option key={batchName} value={batchName}>{getBatchDisplayName(batchName)}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold text-slate-500 uppercase">Month</label>
+                  <select
+                    value={editAsgMonth}
+                    onChange={e => setEditAsgMonth(e.target.value)}
+                    className="w-full bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-white/10 px-2.5 py-2 text-xs rounded-xl text-slate-800 dark:text-zinc-200"
+                  >
+                    {['Month 1', 'Month 2', 'Month 3', 'Month 4', 'Month 5', 'Month 6'].map(m => (
+                      <option key={m} value={m}>{m}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold text-slate-500 uppercase">Week</label>
+                  <select
+                    value={editAsgWeek}
+                    onChange={e => setEditAsgWeek(e.target.value)}
+                    className="w-full bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-white/10 px-2.5 py-2 text-xs rounded-xl text-slate-800 dark:text-zinc-200"
+                  >
+                    {['Week 1', 'Week 2', 'Week 3', 'Week 4'].map(w => (
+                      <option key={w} value={w}>{w}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold text-slate-500 uppercase">Day</label>
+                  <select
+                    value={editAsgDay}
+                    onChange={e => setEditAsgDay(e.target.value)}
+                    className="w-full bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-white/10 px-2.5 py-2 text-xs rounded-xl text-slate-800 dark:text-zinc-200"
+                  >
+                    {['Day 1', 'Day 2', 'Day 3', 'Day 4', 'Day 5', 'Day 6', 'Day 7'].map(d => (
+                      <option key={d} value={d}>{d}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold text-slate-500 uppercase">Due Date</label>
+                  <input
+                    type="date"
+                    required
+                    value={editAsgDueDate}
+                    onChange={e => setEditAsgDueDate(e.target.value)}
+                    className="w-full bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-white/10 px-2.5 py-2 text-xs rounded-xl text-slate-800 dark:text-zinc-200"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold text-slate-500 uppercase">Max Points</label>
+                  <input
+                    type="number"
+                    min={1}
+                    required
+                    value={editAsgMaxPoints || ''}
+                    onChange={e => setEditAsgMaxPoints(parseInt(e.target.value) || 0)}
+                    className="w-full bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-white/10 px-2.5 py-2 text-xs rounded-xl text-slate-800 dark:text-zinc-200"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[10px] font-bold text-slate-500 uppercase">Syllabus Topic / Tag</label>
+                <input
+                  type="text"
+                  placeholder="e.g., Arrays & Hashing"
+                  value={editAsgSyllabus}
+                  onChange={e => setEditAsgSyllabus(e.target.value)}
+                  className="w-full bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-white/10 px-3 py-2 text-xs rounded-xl text-slate-800 dark:text-zinc-200"
+                />
+              </div>
+
+              {/* Question Submission Method & Optional DSA Editor */}
+              <div className="space-y-3 border-t border-slate-100 dark:border-white/5 pt-3">
+                <div className="flex items-center justify-between">
+                  <label className="text-[10px] font-bold text-slate-500 uppercase">Question Submission Method</label>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setEditAsgQuestionType('instruction')}
+                      className={`px-2.5 py-1 text-[10px] rounded-lg font-bold cursor-pointer ${
+                        editAsgQuestionType === 'instruction'
+                          ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+                          : 'bg-slate-100 dark:bg-white/5 text-slate-500'
+                      }`}
+                    >
+                      Instruction Prompt
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditAsgQuestionType('dsa')}
+                      className={`px-2.5 py-1 text-[10px] rounded-lg font-bold cursor-pointer ${
+                        editAsgQuestionType === 'dsa'
+                          ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+                          : 'bg-slate-100 dark:bg-white/5 text-slate-500'
+                      }`}
+                    >
+                      Interactive DSA Code Challenge
+                    </button>
+                  </div>
+                </div>
+
+                {editAsgQuestionType === 'dsa' && (
+                  <div className="space-y-3 border-l-2 border-amber-500/30 pl-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end bg-amber-50 dark:bg-amber-500/5 p-3 rounded-xl border border-amber-500/15">
+                      <div>
+                        <label className="text-[9px] font-bold text-slate-500">DSA Pool Difficulty</label>
+                        <select
+                          value={editAsgDsaGenDiff}
+                          onChange={e => setEditAsgDsaGenDiff(e.target.value as 'Easy' | 'Medium' | 'Hard')}
+                          className="w-full px-2 py-1.5 text-xs bg-white dark:bg-zinc-950 border border-slate-200 dark:border-white/10 rounded-lg text-slate-700 dark:text-zinc-300"
+                        >
+                          <option value="Easy">Easy Problems</option>
+                          <option value="Medium">Medium Problems</option>
+                          <option value="Hard">Hard Problems</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="text-[9px] font-bold text-slate-500">Challenges Quantity</label>
+                        <select
+                          value={editAsgDsaGenCount}
+                          onChange={e => setEditAsgDsaGenCount(parseInt(e.target.value))}
+                          className="w-full px-2 py-1.5 text-xs bg-white dark:bg-zinc-950 border border-slate-200 dark:border-white/10 rounded-lg text-slate-700 dark:text-zinc-300"
+                        >
+                          <option value={1}>1 Problem</option>
+                          <option value={2}>2 Nested Problems</option>
+                          <option value={3}>3 Combined Problems</option>
+                        </select>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleAutoGenerateEditDSA(editAsgDsaGenDiff, editAsgDsaGenCount)}
+                        className="h-9 px-3 bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 text-xs font-bold rounded-lg border border-amber-500/30 cursor-pointer transition flex items-center justify-center gap-1.5"
+                      >
+                        <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                        Replace From Pool
+                      </button>
+                    </div>
+
+                    <div className="space-y-2">
+                      <textarea
+                        placeholder="Coding problem statement..."
+                        rows={3}
+                        value={editAsgDsaQuestion}
+                        onChange={e => setEditAsgDsaQuestion(e.target.value)}
+                        className="w-full bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-white/10 p-2.5 text-xs rounded-xl text-slate-700 dark:text-zinc-300"
+                      />
+                      <input
+                        type="text"
+                        placeholder="Constraints..."
+                        value={editAsgDsaConstraints}
+                        onChange={e => setEditAsgDsaConstraints(e.target.value)}
+                        className="w-full bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-white/10 p-2.5 text-xs rounded-xl text-slate-700 dark:text-zinc-300"
+                      />
+                      <textarea
+                        placeholder="Test Cases..."
+                        rows={2}
+                        value={editAsgDsaTestCases}
+                        onChange={e => setEditAsgDsaTestCases(e.target.value)}
+                        className="w-full bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-white/10 p-2.5 text-xs rounded-xl text-slate-700 dark:text-zinc-300"
+                      />
+                      <textarea
+                        placeholder="Starter Code Template..."
+                        rows={3}
+                        value={editAsgDsaTemplateCode}
+                        onChange={e => setEditAsgDsaTemplateCode(e.target.value)}
+                        className="w-full bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-white/10 p-2.5 text-xs font-mono rounded-xl text-slate-700 dark:text-zinc-300"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Proctoring Settings */}
+              <div className="p-3.5 bg-rose-500/5 dark:bg-rose-950/10 border border-rose-500/15 rounded-2xl space-y-2.5">
+                <p className="text-[10px] font-bold text-rose-700 dark:text-rose-400 uppercase tracking-wider">
+                  Proctoring & Security Settings
+                </p>
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                  <label className="flex items-center gap-2 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-white/5 p-2.5 rounded-xl cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={editAsgRequireCamera}
+                      onChange={e => setEditAsgRequireCamera(e.target.checked)}
+                      className="w-3.5 h-3.5 text-rose-500 rounded"
+                    />
+                    <span className="text-[11px] font-bold text-slate-700 dark:text-zinc-200">Camera</span>
+                  </label>
+                  <label className="flex items-center gap-2 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-white/5 p-2.5 rounded-xl cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={editAsgRequireMic}
+                      onChange={e => setEditAsgRequireMic(e.target.checked)}
+                      className="w-3.5 h-3.5 text-rose-500 rounded"
+                    />
+                    <span className="text-[11px] font-bold text-slate-700 dark:text-zinc-200">Mic</span>
+                  </label>
+                  <label className="flex items-center gap-2 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-white/5 p-2.5 rounded-xl cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={editAsgRequireScreenShare}
+                      onChange={e => setEditAsgRequireScreenShare(e.target.checked)}
+                      className="w-3.5 h-3.5 text-rose-500 rounded"
+                    />
+                    <span className="text-[11px] font-bold text-slate-700 dark:text-zinc-200">Screen Share</span>
+                  </label>
+                  <label className="flex items-center gap-2 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-white/5 p-2.5 rounded-xl cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={editAsgRequireRecording}
+                      onChange={e => setEditAsgRequireRecording(e.target.checked)}
+                      className="w-3.5 h-3.5 text-rose-500 rounded"
+                    />
+                    <span className="text-[11px] font-bold text-slate-700 dark:text-zinc-200">Recording</span>
+                  </label>
+                  <label className="flex items-center gap-2 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-white/5 p-2.5 rounded-xl cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={editAsgIsProctored}
+                      onChange={e => setEditAsgIsProctored(e.target.checked)}
+                      className="w-3.5 h-3.5 text-rose-500 rounded"
+                    />
+                    <span className="text-[11px] font-bold text-slate-700 dark:text-zinc-200">AI Proctor</span>
+                  </label>
+                </div>
+              </div>
+
+              <div className="pt-3 border-t border-slate-100 dark:border-white/5 flex justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={() => setEditingActiveAssignment(null)}
+                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-zinc-900 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-300 rounded-xl text-xs font-bold cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:text-slate-900 dark:hover:bg-zinc-200 rounded-xl text-xs font-bold cursor-pointer flex items-center gap-1.5"
+                >
+                  <Check className="w-3.5 h-3.5" />
+                  Save Changes
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
