@@ -162,16 +162,16 @@ export interface SupabaseState {
 }
 
 /**
- * Fetches state for a specific key from Supabase
+ * Fetches state and updated_at metadata for a specific key from Supabase
  */
-export async function getSupabaseState(key: string): Promise<any | null> {
+export async function getSupabaseStateWithMeta(key: string): Promise<{ data: any; updated_at?: string } | null> {
   const reachable = await checkSupabaseReachable();
   if (!supabase || !reachable) return null;
 
   try {
     const { data, error } = await supabase
       .from('app_state')
-      .select('data')
+      .select('data, updated_at')
       .eq('key', key)
       .maybeSingle();
 
@@ -188,7 +188,7 @@ export async function getSupabaseState(key: string): Promise<any | null> {
       }
       return null;
     }
-    return data ? data.data : null;
+    return data ? { data: data.data, updated_at: data.updated_at } : null;
   } catch (err) {
     if (isNetworkOrFetchError(err)) {
       supabaseStatus = 'unreachable';
@@ -197,6 +197,14 @@ export async function getSupabaseState(key: string): Promise<any | null> {
     console.warn(`Failed to fetch state from Supabase for key ${key}; using Firebase fallback.`, err);
     return null;
   }
+}
+
+/**
+ * Fetches state for a specific key from Supabase
+ */
+export async function getSupabaseState(key: string): Promise<any | null> {
+  const res = await getSupabaseStateWithMeta(key);
+  return res ? res.data : null;
 }
 
 /**

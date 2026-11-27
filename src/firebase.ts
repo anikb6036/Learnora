@@ -1,12 +1,21 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth } from 'firebase/auth';
-import { initializeFirestore, persistentLocalCache, doc, getDocFromServer, setLogLevel } from 'firebase/firestore';
+import {
+  initializeFirestore,
+  getFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+  doc,
+  getDocFromServer,
+  setLogLevel,
+  Firestore
+} from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
 
-// Suppress internal Firestore logs about offline mode to prevent error overlays
-setLogLevel('silent');
+// Only log real Firestore errors (suppress noisy debug/info logs)
+setLogLevel('error');
 
-// Determine the active config based on host (support default reliable authDomain to prevent misconfigured custom subdomain issues)
+// Determine the active config based on host
 const activeConfig = {
   ...firebaseConfig,
   authDomain: firebaseConfig.authDomain
@@ -14,14 +23,28 @@ const activeConfig = {
 
 const app = initializeApp(activeConfig);
 
-// Use persistent local cache to enable robust offline storage, data caching, and session stability
 const firestoreDatabaseId =
   (firebaseConfig as { firestoreDatabaseId?: string }).firestoreDatabaseId ||
   'ai-studio-remixcoachingsch-384d86e5-5f79-424a-abbb-33bfb7406874';
 
-export const db = initializeFirestore(app, {
-  localCache: persistentLocalCache({})
-}, firestoreDatabaseId);
+let initializedDb: Firestore;
+try {
+  // Multi-tab IndexedDB persistence prevents exclusive lock hangs when multiple browser tabs are open
+  initializedDb = initializeFirestore(
+    app,
+    {
+      localCache: persistentLocalCache({
+        tabManager: persistentMultipleTabManager()
+      })
+    },
+    firestoreDatabaseId
+  );
+} catch (err) {
+  console.warn('Multi-tab persistent cache unavailable; falling back to default Firestore instance.', err);
+  initializedDb = getFirestore(app, firestoreDatabaseId);
+}
+
+export const db = initializedDb;
 
 export const auth = getAuth(app);
 

@@ -6,7 +6,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { db } from './firebase';
 import { doc, onSnapshot, setDoc } from 'firebase/firestore';
-import { supabase, checkSupabaseReachable, isSupabaseReady, getSupabaseState, setSupabaseState, subscribeSupabaseState } from './supabase';
+import { supabase, checkSupabaseReachable, isSupabaseReady, getSupabaseStateWithMeta, setSupabaseState, subscribeSupabaseState } from './supabase';
 import { UserAccount, ClassSchedule, ProgressRecord, AppNotification, BackupHistory, StudentBatch, Course, MasterCourse, StudentAssignment, AssignmentBankItem, EvolutionBankItem } from './types';
 
 // Initial seed data for the Coaching Center
@@ -289,6 +289,18 @@ export function saveState<T>(key: string, data: T): void {
   }
 }
 
+function stableStringify(value: unknown): string {
+  if (value === null || typeof value !== 'object') {
+    return JSON.stringify(value);
+  }
+  if (Array.isArray(value)) {
+    return '[' + value.map(item => stableStringify(item)).join(',') + ']';
+  }
+  const obj = value as Record<string, unknown>;
+  const keys = Object.keys(obj).sort();
+  return '{' + keys.map(k => JSON.stringify(k) + ':' + stableStringify(obj[k])).join(',') + '}';
+}
+
 export function useFirebaseState<T>(key: string, defaultValue: T): [T, React.Dispatch<React.SetStateAction<T>>, boolean] {
   // Try to load any existing local data while loading server state
   const [state, setState] = useState<T>(() => getSavedState<T>(key, defaultValue));
@@ -299,84 +311,137 @@ export function useFirebaseState<T>(key: string, defaultValue: T): [T, React.Dis
     let active = true;
     let unsubFirebase: (() => void) | null = null;
     let unsubSupabase: (() => void) | null = null;
+    let hasFirebaseDoc = false;
+    let firebaseDataCache: T | null = null;
+    let firebaseUpdatedAt: string | undefined = undefined;
+    let supabaseMetaCache: { data: any; updated_at?: string } | null | undefined = undefined;
+    let syncedOnceWithSupabase = false;
 
-    async function initAndSync() {
-      // 1. If Supabase is configured and reachable, attempt to load from it first
-      let supabaseData: any = null;
-      const canUseSupabase = supabase ? await checkSupabaseReachable() : false;
-      if (canUseSupabase) {
-        supabaseData = await getSupabaseState(key);
-        if (supabaseData !== null && active) {
-          setState(supabaseData);
-          saveState(key, supabaseData);
+    const supabaseLookupPromise: Promise<{ data: any; updated_at?: string } | null> = supabase
+      ? (async () => {
+          try {
+            const canUse = await checkSupabaseReachable();
+            if (!canUse) return null;
+            return await getSupabaseStateWithMeta(key);
+          } catch {
+            return null;
+          }
+        })()
+      : Promise.resolve(null);
+
+    // 1. Subscribe to Firestore immediately without waiting for Supabase network timeouts
+    unsubFirebase = onSnapshot(doc(db, "app_state", key), {
+      next: async (docSnap) => {
+        if (!active) return;
+
+        if (docSnap.exists() && docSnap.data()?.data !== undefined) {
+          const docPayload = docSnap.data();
+          const firebaseData = docPayload.data as T;
+          firebaseUpdatedAt = typeof docPayload.updatedAt === 'string' ? docPayload.updatedAt : undefined;
+          hasFirebaseDoc = true;
+          firebaseDataCache = firebaseData;
+
+          // Update React & local cache with live Firebase data unless Supabase explicitly has newer timestamped data
+          let appliedFromSupabase = false;
+          if (supabaseMetaCache && supabaseMetaCache.data !== null && supabaseMetaCache.updated_at && firebaseUpdatedAt) {
+            const supaMs = Date.parse(supabaseMetaCache.updated_at);
+            const fbMs = Date.parse(firebaseUpdatedAt);
+            if (!Number.isNaN(supaMs) && !Number.isNaN(fbMs) && supaMs > fbMs && stableStringify(firebaseData) !== stableStringify(supabaseMetaCache.data)) {
+              const supaData = supabaseMetaCache.data as T;
+              setState(supaData);
+              saveState(key, supaData);
+              appliedFromSupabase = true;
+              if (!syncedOnceWithSupabase && !docSnap.metadata.fromCache) {
+                syncedOnceWithSupabase = true;
+                const cleanSupabase = JSON.parse(JSON.stringify(supaData));
+                setDoc(doc(db, "app_state", key), { data: cleanSupabase, updatedAt: supabaseMetaCache.updated_at }, { merge: true }).catch(err => {
+                  console.warn(`Failed to sync newer Supabase state to Firebase for ${key}`, err);
+                });
+              }
+            }
+          }
+
+          if (!appliedFromSupabase) {
+            setState(firebaseData);
+            saveState(key, firebaseData);
+          }
+
+          isLoadedRef.current = true;
+          setIsLoaded(true);
+
+          // Once server snapshot arrives, keep Supabase mirror updated if Supabase is empty/stale
+          if (!docSnap.metadata.fromCache && isSupabaseReady() && !syncedOnceWithSupabase) {
+            const supaRes = supabaseMetaCache !== undefined ? supabaseMetaCache : await supabaseLookupPromise;
+            if (!active) return;
+            if (supaRes === null || supaRes.data === null) {
+              syncedOnceWithSupabase = true;
+              setSupabaseState(key, firebaseData).catch(() => {});
+            } else if (stableStringify(firebaseData) !== stableStringify(supaRes.data)) {
+              const supaMs = supaRes.updated_at ? Date.parse(supaRes.updated_at) : 0;
+              const fbMs = firebaseUpdatedAt ? Date.parse(firebaseUpdatedAt) : 0;
+              if (fbMs >= supaMs) {
+                syncedOnceWithSupabase = true;
+                setSupabaseState(key, firebaseData).catch(() => {});
+              }
+            }
+          }
+        } else if (!docSnap.metadata.fromCache) {
+          // Document truly does not exist on Firestore server yet
+          const supaRes = await supabaseLookupPromise;
+          if (!active) return;
+          const currentData = supaRes && supaRes.data !== null ? (supaRes.data as T) : getSavedState<T>(key, defaultValue);
+          const cleanCurrent = JSON.parse(JSON.stringify(currentData));
+          setState(currentData);
+          saveState(key, currentData);
+          setDoc(doc(db, "app_state", key), { data: cleanCurrent, updatedAt: new Date().toISOString() }, { merge: true }).catch(err => {
+            console.warn(`Failed to init remote Firebase state for ${key}`, err);
+          });
           isLoadedRef.current = true;
           setIsLoaded(true);
         }
+      },
+      error: (err) => {
+        console.warn(`Firebase read failed or restricted for ${key}.`, err);
+        // Do NOT mark isLoadedRef.current = true on read failure unless Supabase succeeded,
+        // so default seed state can never overwrite live database records.
+        if (supabaseMetaCache && supabaseMetaCache.data !== null) {
+          isLoadedRef.current = true;
+        }
+        setIsLoaded(true);
+      }
+    });
+
+    // 2. Run Supabase check/fetch concurrently in parallel
+    supabaseLookupPromise.then((supaRes) => {
+      if (!active) return;
+      supabaseMetaCache = supaRes;
+
+      if (supaRes && supaRes.data !== null) {
+        if (!hasFirebaseDoc) {
+          // Firebase hasn't responded yet; show Supabase data immediately
+          setState(supaRes.data as T);
+          saveState(key, supaRes.data as T);
+          isLoadedRef.current = true;
+          setIsLoaded(true);
+        } else if (
+          firebaseDataCache !== null &&
+          !syncedOnceWithSupabase &&
+          supaRes.updated_at &&
+          firebaseUpdatedAt &&
+          Date.parse(supaRes.updated_at) > Date.parse(firebaseUpdatedAt) &&
+          stableStringify(firebaseDataCache) !== stableStringify(supaRes.data)
+        ) {
+          syncedOnceWithSupabase = true;
+          const supaData = supaRes.data as T;
+          setState(supaData);
+          saveState(key, supaData);
+          const cleanSupabase = JSON.parse(JSON.stringify(supaData));
+          setDoc(doc(db, "app_state", key), { data: cleanSupabase, updatedAt: supaRes.updated_at }, { merge: true }).catch(err => {
+            console.warn(`Failed to sync newer Supabase state to Firebase for ${key}`, err);
+          });
+        }
       }
 
-      if (!active) return;
-
-      // 2. Load from Firebase as well (acting as master sync source if Supabase is fresh or unreachable)
-      let restoredSupabaseToFirebase = false;
-      unsubFirebase = onSnapshot(doc(db, "app_state", key), {
-        next: (docSnap) => {
-          if (!active) return;
-          if (docSnap.exists() && docSnap.data()?.data !== undefined) {
-            const firebaseData = docSnap.data().data as T;
-            
-            // If Supabase is connected and empty for this key, migrate Firebase data to Supabase
-            if (isSupabaseReady() && supabaseData === null) {
-              setSupabaseState(key, firebaseData).then((success) => {
-                if (success) {
-                  console.log(`Successfully migrated Firebase state to Supabase for key: ${key}`);
-                  supabaseData = firebaseData; // Mark as populated
-                }
-              });
-            } else if (isSupabaseReady() && supabaseData !== null && !restoredSupabaseToFirebase) {
-              // Supabase is the authoritative restored source; align Firebase if stale/reset
-              restoredSupabaseToFirebase = true;
-              try {
-                if (JSON.stringify(firebaseData) !== JSON.stringify(supabaseData)) {
-                  const cleanSupabase = JSON.parse(JSON.stringify(supabaseData));
-                  setDoc(doc(db, "app_state", key), { data: cleanSupabase }, { merge: true }).catch(err => {
-                    console.warn(`Failed to sync restored Supabase state to Firebase for ${key}`, err);
-                  });
-                }
-              } catch {
-                // Ignore serialization errors
-              }
-            }
-
-            // Only update local state from Firebase if we don't have a newer Supabase state
-            if (!isSupabaseReady() || supabaseData === null) {
-              setState(firebaseData);
-              saveState(key, firebaseData);
-            }
-            
-            isLoadedRef.current = true;
-            setIsLoaded(true);
-          } else if (!docSnap.metadata.fromCache) {
-            // Document doesn't exist on Firebase. Check if we can init it from Supabase or Local
-            const currentData = supabaseData !== null ? supabaseData : getSavedState<T>(key, defaultValue);
-            const cleanCurrent = JSON.parse(JSON.stringify(currentData));
-            setDoc(doc(db, "app_state", key), { data: cleanCurrent }, { merge: true }).catch(err => {
-              console.warn(`Failed to init remote Firebase state for ${key}`, err);
-            });
-            isLoadedRef.current = true;
-            setIsLoaded(true);
-          }
-        },
-        error: (err) => {
-          console.warn(`Firebase read failed or restricted for ${key}.`, err);
-          // If Supabase is loaded, we are good. Otherwise fall back to local
-          if (!isLoadedRef.current) {
-            isLoadedRef.current = true;
-            setIsLoaded(true);
-          }
-        }
-      });
-
-      // 3. Set up real-time subscription for Supabase only if reachable
       if (isSupabaseReady()) {
         unsubSupabase = subscribeSupabaseState(key, (newData) => {
           if (!active) return;
@@ -388,17 +453,14 @@ export function useFirebaseState<T>(key: string, defaultValue: T): [T, React.Dis
           }
         });
       }
-    }
+    });
 
-    initAndSync();
-
-    // Safety fallback: never keep the entire UI stuck on "Synchronizing with Live Database"
-    // if Firestore/network takes too long or is offline. Keep isLoadedRef untouched until real sync.
+    // 3. Safety fallback: unlock UI after 8s if offline/slow without marking remote writes ready
     const loadSafetyTimer = setTimeout(() => {
       if (active) {
         setIsLoaded(true);
       }
-    }, 3500);
+    }, 8000);
 
     return () => {
       active = false;
@@ -414,17 +476,16 @@ export function useFirebaseState<T>(key: string, defaultValue: T): [T, React.Dis
       saveState(key, nextState); // maintain local copy
       
       const cleanState = JSON.parse(JSON.stringify(nextState));
+      const nowIso = new Date().toISOString();
 
-      // Push changes back ONLY after we've finished the initial load!
+      // Push changes back ONLY after confirmed remote sync!
       if (isLoadedRef.current) {
-        // 1. Sync to Supabase if connected
         if (isSupabaseReady()) {
           setSupabaseState(key, cleanState).catch(err => {
             console.warn(`Failed to push sync to Supabase for ${key}`, err);
           });
         }
-        // 2. Sync to Firestore (always do both to prevent any data loss during migration)
-        setDoc(doc(db, "app_state", key), { data: cleanState }, { merge: true }).catch(err => {
+        setDoc(doc(db, "app_state", key), { data: cleanState, updatedAt: nowIso }, { merge: true }).catch(err => {
           console.warn(`Failed to push sync to Firebase for ${key}`, err);
         });
       } else {

@@ -3345,6 +3345,7 @@ function AppContent() {
     setFastCourseError('');
     setFastEmailError('');
     setFastAvatarError('');
+    setFastPhoneError('');
 
     if (fastAvatarError) {
       return;
@@ -3360,6 +3361,18 @@ function AppContent() {
 
     if (!fastCourse) {
       setFastCourseError('Desired course selection is required');
+      return;
+    }
+
+    if (!fastPhone.trim()) {
+      setFastPhoneError('Phone number is required');
+      return;
+    }
+
+    const phoneConfig = COUNTRY_PHONE_CONFIGS.find(c => c.code === fastPhonePrefix);
+    const reqPhoneLen = phoneConfig ? phoneConfig.length : 10;
+    if (fastPhone.trim().length !== reqPhoneLen) {
+      setFastPhoneError(`Phone number must be exactly ${reqPhoneLen} digits for ${fastPhonePrefix}`);
       return;
     }
 
@@ -3379,13 +3392,14 @@ function AppContent() {
       return;
     }
 
+    const calculatedPhone = `${fastPhonePrefix} ${fastPhone.trim()}`;
     const parsedCourse = fastCourse.includes('::') ? fastCourse.split('::')[0] : fastCourse;
     const parsedBatch = fastCourse.includes('::') ? fastCourse.split('::')[1] || '' : '';
 
     const req = handleCreateRegistrationRequest(
       `${fastFirstName.trim()} ${fastLastName.trim()}`, 
       fastEmail, 
-      undefined, // phone
+      calculatedPhone, 
       undefined, // instructorId
       undefined, // fatherName
       undefined, // fatherPhone
@@ -3403,6 +3417,9 @@ function AppContent() {
     setFastFirstName('');
     setFastLastName('');
     setFastEmail('');
+    setFastPhone('');
+    setFastPhonePrefix('+91');
+    setFastPhoneError('');
     setFastCourse('');
     setFastCourseError('');
     setFastAvatarUrl('');
@@ -4070,7 +4087,7 @@ function AppContent() {
                           >
                             <option value="">-- Choose a Course Program --</option>
                             {(() => {
-                              const availableCourses = courses && courses.length > 0 ? courses : [];
+                              const availableCourses = courses && courses.length > 0 ? courses.filter(c => c.status === 'upcoming') : [];
                               if (availableCourses.length > 0) {
                                 return availableCourses.map((c) => (
                                   <option key={c.id} value={`${c.name}::${c.batchNumber || ''}`}>
@@ -4094,12 +4111,15 @@ function AppContent() {
 
                         <div>
                           <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                            Phone Number <span className="text-slate-400 font-normal">(Optional)</span>
+                            Phone Number <span className="text-rose-500">*</span>
                           </label>
                           <div className="flex gap-2 w-full min-w-0">
                             <select
                               value={fastPhonePrefix}
-                              onChange={(e) => setFastPhonePrefix(e.target.value)}
+                              onChange={(e) => {
+                                setFastPhonePrefix(e.target.value);
+                                setFastPhoneError('');
+                              }}
                               className="w-28 shrink-0 px-2 py-2.5 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-slate-700 font-medium cursor-pointer truncate"
                             >
                               {COUNTRY_PHONE_CONFIGS.map((c) => (
@@ -4110,12 +4130,21 @@ function AppContent() {
                             </select>
                             <input
                               type="tel"
+                              required
                               placeholder="9876543210"
                               value={fastPhone}
-                              onChange={(e) => setFastPhone(e.target.value.replace(/\D/g, ''))}
+                              onChange={(e) => {
+                                setFastPhone(e.target.value.replace(/\D/g, ''));
+                                setFastPhoneError('');
+                              }}
                               className="flex-1 min-w-0 w-full px-3.5 py-2.5 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-slate-900 font-medium"
                             />
                           </div>
+                          {fastPhoneError && (
+                            <p className="text-rose-500 text-[11px] font-semibold mt-1">
+                              {fastPhoneError}
+                            </p>
+                          )}
                         </div>
 
                         <button
