@@ -27,7 +27,7 @@ import {
   FileCode 
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { supabase, setSupabaseState, getSupabaseStatus, checkSupabaseReachable, SupabaseConnectionStatus } from '../supabase';
+import { supabase, setSupabaseState, getSupabaseStatus, getSupabaseLastError, checkSupabaseReachable, SupabaseConnectionStatus } from '../supabase';
 
 interface CloudBackupProps {
   students: UserAccount[];
@@ -100,21 +100,28 @@ export default function CloudBackup({
   const [migrationLogs, setMigrationLogs] = useState<string[]>([]);
   const [migratedKeysCount, setMigratedKeysCount] = useState(0);
   const [supabaseConnStatus, setSupabaseConnStatus] = useState<SupabaseConnectionStatus>(() => getSupabaseStatus());
+  const [supabaseErrorDetail, setSupabaseErrorDetail] = useState<string | null>(() => getSupabaseLastError());
   const [isCheckingSupabase, setIsCheckingSupabase] = useState(false);
   const [copiedSql, setCopiedSql] = useState(false);
 
-  useEffect(() => {
-    if (activeSubTab === 'supabase' && supabase) {
-      setSupabaseConnStatus(getSupabaseStatus());
-    }
-  }, [activeSubTab]);
-
-  const handleRecheckSupabase = async () => {
+  const handleRecheckSupabase = async (forceRefresh = true) => {
     setIsCheckingSupabase(true);
-    await checkSupabaseReachable(true);
+    await checkSupabaseReachable(forceRefresh);
     setSupabaseConnStatus(getSupabaseStatus());
+    setSupabaseErrorDetail(getSupabaseLastError());
     setIsCheckingSupabase(false);
   };
+
+  useEffect(() => {
+    if (activeSubTab === 'supabase') {
+      if (supabase) {
+        void handleRecheckSupabase(true);
+      } else {
+        setSupabaseConnStatus(getSupabaseStatus());
+        setSupabaseErrorDetail(getSupabaseLastError());
+      }
+    }
+  }, [activeSubTab]);
 
   const handleFullMigration = async () => {
     if (!supabase) return;
@@ -123,9 +130,14 @@ export default function CloudBackup({
     setMigratedKeysCount(0);
     const reachable = await checkSupabaseReachable(true);
     setSupabaseConnStatus(getSupabaseStatus());
+    setSupabaseErrorDetail(getSupabaseLastError());
     if (!reachable) {
+      const detail = getSupabaseLastError();
       setMigrationStatus('error');
-      setMigrationLogs(prev => [...prev, '✗ Supabase endpoint is currently unreachable or missing the app_state table. Data remains safely stored in Firebase.']);
+      setMigrationLogs(prev => [
+        ...prev,
+        `✗ Supabase connection check failed${detail ? ` (${detail})` : ''}. Data remains safely stored in Firebase.`
+      ]);
       return;
     }
 
@@ -1512,10 +1524,14 @@ export default function CloudBackup({
 
                 <div className="flex items-center gap-3">
                   <div className="flex items-center gap-2">
-                    <span className={`h-2 w-2 rounded-full ${supabaseConnStatus === 'connected' ? 'bg-emerald-500 animate-pulse' : supabaseConnStatus === 'unreachable' ? 'bg-rose-500' : 'bg-amber-500'}`} />
-                    <span className={`text-xs font-bold font-mono ${supabaseConnStatus === 'connected' ? 'text-emerald-500' : supabaseConnStatus === 'unreachable' ? 'text-rose-500' : 'text-amber-500'}`}>
+                    <span className={`h-2 w-2 rounded-full ${supabaseConnStatus === 'connected' ? 'bg-emerald-500 animate-pulse' : (supabaseConnStatus === 'unreachable' || supabaseConnStatus === 'auth_error' || supabaseConnStatus === 'rls_blocked') ? 'bg-rose-500' : 'bg-amber-500'}`} />
+                    <span className={`text-xs font-bold font-mono ${supabaseConnStatus === 'connected' ? 'text-emerald-500' : (supabaseConnStatus === 'unreachable' || supabaseConnStatus === 'auth_error' || supabaseConnStatus === 'rls_blocked') ? 'text-rose-500' : 'text-amber-500'}`}>
                       {supabaseConnStatus === 'connected'
                         ? 'CONNECTED & SYNCHRONIZED'
+                        : supabaseConnStatus === 'auth_error'
+                        ? 'INVALID API KEY (FIREBASE ACTIVE)'
+                        : supabaseConnStatus === 'rls_blocked'
+                        ? 'RLS PERMISSION BLOCKED'
                         : supabaseConnStatus === 'unreachable'
                         ? 'UNREACHABLE (FIREBASE ACTIVE)'
                         : supabaseConnStatus === 'table_missing'
@@ -1528,7 +1544,7 @@ export default function CloudBackup({
                   {supabase && (
                     <button
                       type="button"
-                      onClick={handleRecheckSupabase}
+                      onClick={() => handleRecheckSupabase(true)}
                       disabled={isCheckingSupabase}
                       className="px-2.5 py-1 text-[11px] font-bold rounded-lg border border-slate-200 dark:border-white/10 text-slate-600 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-white/5 transition flex items-center gap-1 cursor-pointer"
                     >
@@ -1551,6 +1567,34 @@ export default function CloudBackup({
                     Any existing Firebase registries will be automatically migrated to Supabase the moment they are loaded.
                   </p>
                 </div>
+              ) : supabaseConnStatus === 'auth_error' ? (
+                <div className="bg-rose-500/5 border border-rose-500/15 p-5 rounded-2xl space-y-2">
+                  <div className="flex items-center gap-2 text-rose-700 dark:text-rose-400 font-bold text-xs select-none">
+                    <AlertCircle className="w-4 h-4" /> Supabase API Key Rejected — Firebase Fallback Active
+                  </div>
+                  <p className="text-xs text-slate-600 dark:text-zinc-300 leading-relaxed select-none">
+                    Supabase rejected the <strong>VITE_SUPABASE_ANON_KEY</strong>. In Supabase Dashboard → <strong>Settings → API Keys</strong>, copy the legacy <strong>anon (public)</strong> JWT key (under &ldquo;View legacy API keys&rdquo;) or verify your publishable key matches project <code>mwsukgjyalxwqbcbwboc</code>, save it in AI Studio Secrets, and click <strong>Test</strong>.
+                  </p>
+                  {supabaseErrorDetail && (
+                    <p className="text-[11px] font-mono text-rose-600 dark:text-rose-300 break-all">
+                      {supabaseErrorDetail}
+                    </p>
+                  )}
+                </div>
+              ) : supabaseConnStatus === 'rls_blocked' ? (
+                <div className="bg-rose-500/5 border border-rose-500/15 p-5 rounded-2xl space-y-2">
+                  <div className="flex items-center gap-2 text-rose-700 dark:text-rose-400 font-bold text-xs select-none">
+                    <AlertCircle className="w-4 h-4" /> Row Level Security (RLS) Blocking Access
+                  </div>
+                  <p className="text-xs text-slate-600 dark:text-zinc-300 leading-relaxed select-none">
+                    Supabase connected, but Row Level Security is blocking read/write access on <strong>app_state</strong>. Run <code>alter table app_state disable row level security;</code> (from the SQL script below) in your Supabase SQL Editor, then click <strong>Test</strong>.
+                  </p>
+                  {supabaseErrorDetail && (
+                    <p className="text-[11px] font-mono text-rose-600 dark:text-rose-300 break-all">
+                      {supabaseErrorDetail}
+                    </p>
+                  )}
+                </div>
               ) : supabaseConnStatus === 'unreachable' ? (
                 <div className="bg-rose-500/5 border border-rose-500/15 p-5 rounded-2xl space-y-2">
                   <div className="flex items-center gap-2 text-rose-700 dark:text-rose-400 font-bold text-xs select-none">
@@ -1560,6 +1604,11 @@ export default function CloudBackup({
                     Supabase credentials are configured, but the Supabase server could not be reached (the project may be paused, deleted, or blocked on this network).
                     Your application is operating normally using <strong>Firebase Firestore</strong> and local caching with zero data loss. Click <strong>Test</strong> once your Supabase project is resumed.
                   </p>
+                  {supabaseErrorDetail && (
+                    <p className="text-[11px] font-mono text-rose-600 dark:text-rose-300 break-all">
+                      {supabaseErrorDetail}
+                    </p>
+                  )}
                 </div>
               ) : supabaseConnStatus === 'table_missing' ? (
                 <div className="bg-amber-500/5 border border-amber-500/10 p-5 rounded-2xl space-y-2">
@@ -1580,6 +1629,11 @@ export default function CloudBackup({
                     please set the <strong>VITE_SUPABASE_URL</strong> and <strong>VITE_SUPABASE_ANON_KEY</strong> environment variables in your workspace settings.
                     Once provided, the application will automatically migrate all existing datasets from Firebase to your Supabase tables upon load.
                   </p>
+                  {supabaseErrorDetail && (
+                    <p className="text-[11px] font-mono text-amber-700 dark:text-amber-300 break-all">
+                      {supabaseErrorDetail}
+                    </p>
+                  )}
                 </div>
               )}
 

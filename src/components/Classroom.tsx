@@ -3,18 +3,26 @@ import {
   Camera, CameraOff, Mic, MicOff, MonitorUp, MonitorOff, PhoneOff, Send, 
   Users, MessageSquare, Paintbrush, ShieldAlert, Award, Grid, Square, 
   UserCheck, Info, Copy, Share2, Circle, Settings, Sparkles, Layout, 
-  Minimize2, Maximize2, MoreVertical, Ban, Volume2, VolumeX, Hand, HelpCircle, X
+  Minimize2, Maximize2, MoreVertical, Ban, Volume2, VolumeX, Hand, HelpCircle, X, QrCode
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { UserAccount, ClassSchedule } from '../types';
+import { UserAccount, ClassSchedule, ProgressRecord } from '../types';
 import { useFirebaseState } from '../utils';
 import { db } from '../firebase';
 import { doc, onSnapshot, setDoc, arrayUnion, deleteDoc } from 'firebase/firestore';
+import QrAttendancePanel from './QrAttendancePanel';
 
 interface ClassroomProps {
   currentUser: UserAccount;
   activeClass: ClassSchedule;
   onLeave: () => void;
+  users?: UserAccount[];
+  progressRecords?: ProgressRecord[];
+  onMarkQrAttendance?: (
+    studentId: string,
+    classId: string,
+    method?: 'qr-camera' | 'qr-upload' | 'qr-code'
+  ) => void;
 }
 
 interface ChatMessage {
@@ -48,7 +56,14 @@ interface WhiteboardStroke {
   points: { x: number; y: number }[];
 }
 
-export default function Classroom({ currentUser, activeClass, onLeave }: ClassroomProps) {
+export default function Classroom({
+  currentUser,
+  activeClass,
+  onLeave,
+  users = [],
+  progressRecords = [],
+  onMarkQrAttendance
+}: ClassroomProps) {
   const isTeacher = currentUser.role === 'instructor' || currentUser.role === 'admin' || currentUser.role === 'sub-admin';
   
   // Real user media state
@@ -62,7 +77,7 @@ export default function Classroom({ currentUser, activeClass, onLeave }: Classro
   const virtualAudioCtxRef = useRef<AudioContext | null>(null);
 
   // Layout states
-  const [activeTab, setActiveTab] = useState<'chat' | 'participants' | 'whiteboard' | 'none'>('none');
+  const [activeTab, setActiveTab] = useState<'chat' | 'participants' | 'whiteboard' | 'qr' | 'none'>('none');
   const [isRecording, setIsRecording] = useState(false);
   const [isMeetingLocked, setIsMeetingLocked] = useState(false);
   const [isSpeakerView, setIsSpeakerView] = useState(false);
@@ -936,12 +951,12 @@ export default function Classroom({ currentUser, activeClass, onLeave }: Classro
         </div>
 
         {/* Info panel */}
-        <div className="hidden md:flex items-center gap-5 text-xs text-zinc-400">
-          <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-4 text-xs text-zinc-400">
+          <div className="hidden md:flex items-center gap-1.5">
             <Users className="w-3.5 h-3.5 text-zinc-500" />
-            <span>{participants.length} Active Participants</span>
+            <span className="tabular-nums">{participants.length} Active Participants</span>
           </div>
-          <div className="flex items-center gap-1.5 border-l border-zinc-800 pl-5">
+          <div className="hidden md:flex items-center gap-1.5 border-l border-zinc-800 pl-4">
             <span className="font-mono">ID: {activeClass.id.substring(6)}</span>
             <button 
               onClick={copyMeetingInvite} 
@@ -951,6 +966,18 @@ export default function Classroom({ currentUser, activeClass, onLeave }: Classro
               {copiedLink ? <span className="text-[10px] text-emerald-400 font-bold">Copied!</span> : <Copy className="w-3.5 h-3.5" />}
             </button>
           </div>
+          <button
+            type="button"
+            onClick={() => setActiveTab(activeTab === 'qr' ? 'none' : 'qr')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 ${
+              activeTab === 'qr'
+                ? 'bg-amber-500 text-amber-950 font-bold'
+                : 'bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border border-zinc-700'
+            }`}
+          >
+            <QrCode className="w-3.5 h-3.5 shrink-0" />
+            <span>QR Attendance</span>
+          </button>
         </div>
       </div>
 
@@ -1229,22 +1256,27 @@ export default function Classroom({ currentUser, activeClass, onLeave }: Classro
           )}
         </div>
 
-        {/* Right Side Panel: Chat, Whiteboard tools or Participant List */}
+        {/* Right Side Panel: Chat, QR Attendance or Participant List */}
         <AnimatePresence>
-          {activeTab !== 'none' && (
+          {activeTab !== 'none' && activeTab !== 'whiteboard' && (
             <motion.div
               initial={{ width: 0, opacity: 0 }}
-              animate={{ width: 340, opacity: 1 }}
+              animate={{ width: activeTab === 'qr' ? 390 : 340, opacity: 1 }}
               exit={{ width: 0, opacity: 0 }}
-              className="h-full bg-[#141417] border-l border-zinc-800 flex flex-col overflow-hidden"
+              className="h-full bg-[#141417] border-l border-zinc-800 flex flex-col overflow-hidden shrink-0"
             >
               
               {/* Tab Header */}
-              <div className="h-12 border-b border-zinc-800 px-4 flex items-center justify-between">
+              <div className="h-12 border-b border-zinc-800 px-4 flex items-center justify-between shrink-0">
                 <span className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
                   {activeTab === 'chat' && <MessageSquare className="w-4 h-4 text-amber-500" />}
                   {activeTab === 'participants' && <Users className="w-4 h-4 text-blue-500" />}
-                  {activeTab === 'chat' ? 'Live Lecture Chat' : 'Participant List'}
+                  {activeTab === 'qr' && <QrCode className="w-4 h-4 text-amber-500" />}
+                  {activeTab === 'chat'
+                    ? 'Live Lecture Chat'
+                    : activeTab === 'qr'
+                      ? 'QR Attendance Scanner'
+                      : 'Participant List'}
                 </span>
                 <button
                   onClick={() => setActiveTab('none')}
@@ -1253,6 +1285,18 @@ export default function Classroom({ currentUser, activeClass, onLeave }: Classro
                   <X className="w-4 h-4" />
                 </button>
               </div>
+
+              {/* Tab Contents: QR Attendance Scanner */}
+              {activeTab === 'qr' && (
+                <QrAttendancePanel
+                  currentUser={currentUser}
+                  activeClass={activeClass}
+                  users={users}
+                  progressRecords={progressRecords}
+                  onMarkQrAttendance={onMarkQrAttendance}
+                  onSystemMessage={addSystemMessage}
+                />
+              )}
 
               {/* Tab Contents: Live Chat */}
               {activeTab === 'chat' && (
@@ -1521,8 +1565,27 @@ export default function Classroom({ currentUser, activeClass, onLeave }: Classro
         </div>
 
         {/* Right block: Drawer / Info toggles */}
-        <div className="flex items-center gap-3">
-          
+        <div className="flex items-center gap-2 sm:gap-3">
+          {/* QR Attendance button */}
+          <button
+            type="button"
+            onClick={() => setActiveTab(activeTab === 'qr' ? 'none' : 'qr')}
+            className={`p-3 rounded-xl transition duration-150 relative cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 ${
+              activeTab === 'qr' ? 'bg-zinc-800 text-amber-500' : 'text-zinc-400 hover:text-white'
+            }`}
+            title="QR Attendance Scanner"
+          >
+            <QrCode className="w-4.5 h-4.5" />
+            {progressRecords.some(
+              (r) =>
+                r.classId === activeClass.id &&
+                r.studentId === currentUser.id &&
+                r.attendanceStatus === 'present'
+            ) && (
+              <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-emerald-500" />
+            )}
+          </button>
+
           {/* Chat drawer button */}
           <button
             onClick={() => setActiveTab(activeTab === 'chat' ? 'none' : 'chat')}

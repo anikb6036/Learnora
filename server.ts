@@ -4,6 +4,7 @@ import { createServer as createViteServer } from "vite";
 import { Resend } from 'resend';
 import dotenv from 'dotenv';
 import { GoogleGenAI, Type } from "@google/genai";
+import { createClient } from "@supabase/supabase-js";
 
 dotenv.config();
 
@@ -1090,6 +1091,109 @@ async function startServer() {
           code: 0,
           output: `[SIMULATED EXECUTION]\nCode executed successfully in simulation mode because the public execution API is currently unreachable.\n\nSimulated output for ${req.body.language} execution...`
         }
+      });
+    }
+  });
+
+  // Safe server-side diagnostic route for Supabase connectivity (never returns secrets/keys)
+  app.get("/api/supabase-health", async (_req, res) => {
+    try {
+      const rawUrl =
+        cleanEnv(process.env.VITE_SUPABASE_URL) ||
+        cleanEnv(process.env.SUPABASE_URL) ||
+        "https://mwsukgjyalxwqbcbwboc.supabase.co";
+      const normalizedUrl = rawUrl.replace(/\/rest\/v1\/?$/i, "").replace(/\/+$/, "");
+      const anonKey =
+        cleanEnv(process.env.VITE_SUPABASE_ANON_KEY) ||
+        cleanEnv(process.env.SUPABASE_ANON_KEY);
+
+      let urlHost = "";
+      let validSupabaseHost = false;
+      try {
+        const parsed = new URL(normalizedUrl);
+        urlHost = parsed.host;
+        validSupabaseHost =
+          (parsed.protocol === "https:" || parsed.protocol === "http:") &&
+          (parsed.hostname.endsWith(".supabase.co") || parsed.hostname.endsWith(".supabase.in"));
+      } catch {
+        validSupabaseHost = false;
+      }
+
+      if (!validSupabaseHost) {
+        return res.status(400).json({
+          configured: false,
+          ok: false,
+          status: "invalid_url",
+          urlHost,
+          errorCode: "INVALID_URL",
+          errorMessage: "VITE_SUPABASE_URL must be a valid Supabase project URL (https://<project>.supabase.co)."
+        });
+      }
+
+      if (!anonKey) {
+        return res.status(200).json({
+          configured: false,
+          ok: false,
+          status: "unconfigured",
+          urlHost,
+          errorCode: "MISSING_KEY",
+          errorMessage: "VITE_SUPABASE_ANON_KEY is not set in environment secrets."
+        });
+      }
+
+      const client = createClient(normalizedUrl, anonKey, {
+        auth: { persistSession: false, autoRefreshToken: false }
+      });
+
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000);
+
+      const { data, error, status: httpStatus } = await client
+        .from("app_state")
+        .select("key, updated_at")
+        .limit(20)
+        .abortSignal(controller.signal);
+
+      clearTimeout(timeoutId);
+
+      if (error) {
+        let mappedStatus = "unreachable";
+        if (error.code === "42P01" || error.code === "PGRST205") {
+          mappedStatus = "table_missing";
+        } else if (error.code === "42501" || httpStatus === 403 || /permission denied|row-level security/i.test(error.message || "")) {
+          mappedStatus = "rls_blocked";
+        } else if (httpStatus === 401 || /invalid api key|jwt/i.test(error.message || "")) {
+          mappedStatus = "auth_error";
+        }
+
+        return res.status(200).json({
+          configured: true,
+          ok: false,
+          status: mappedStatus,
+          httpStatus: httpStatus ?? null,
+          urlHost,
+          errorCode: error.code || null,
+          errorMessage: error.message || "Unknown Supabase query error"
+        });
+      }
+
+      const keys = Array.isArray(data) ? data.map((row: any) => String(row.key)) : [];
+      return res.status(200).json({
+        configured: true,
+        ok: true,
+        status: "connected",
+        httpStatus: httpStatus ?? 200,
+        urlHost,
+        rowCount: keys.length,
+        keys
+      });
+    } catch (err: any) {
+      return res.status(200).json({
+        configured: Boolean(cleanEnv(process.env.VITE_SUPABASE_ANON_KEY) || cleanEnv(process.env.SUPABASE_ANON_KEY)),
+        ok: false,
+        status: "unreachable",
+        errorCode: "EXCEPTION",
+        errorMessage: err?.message || "Failed to reach Supabase endpoint"
       });
     }
   });

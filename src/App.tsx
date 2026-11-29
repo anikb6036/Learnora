@@ -1105,6 +1105,7 @@ function AppContent() {
         '/courses': 'courses-directory',
         '/courses-directory': 'courses-directory',
         '/progress': 'progress',
+        '/reports': 'reports',
         '/inbox': 'inbox',
         '/messages': 'inbox',
         '/backup': 'backup',
@@ -1162,6 +1163,7 @@ function AppContent() {
       'lectures': '/lectures',
       'courses-directory': '/courses',
       'progress': '/progress',
+      'reports': '/reports',
       'inbox': '/inbox',
       'backup': '/backup',
       'assignment-pipeline': '/assignment-pipeline',
@@ -2581,6 +2583,53 @@ function AppContent() {
     triggerToast(notif);
   };
 
+  const handleQrAttendanceCheckIn = (
+    studentId: string,
+    classId: string,
+    method: 'qr-camera' | 'qr-upload' | 'qr-code' = 'qr-camera'
+  ) => {
+    const cl = schedules.find(s => s.id === classId) || (activeClassroomSession?.id === classId ? activeClassroomSession : undefined);
+    if (!cl) return;
+
+    const student = users.find(u => u.id === studentId);
+    const studentName = student ? student.name : 'Unknown Student';
+    const scanTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const methodLabel = method === 'qr-upload' ? 'QR Image Scan' : method === 'qr-code' ? 'Session Check-In Code' : 'QR Camera Scan';
+
+    setProgressRecords(prev => {
+      const existing = prev.find(r => r.studentId === studentId && r.classId === classId);
+      const filtered = prev.filter(r => !(r.studentId === studentId && r.classId === classId));
+      const newRecord: ProgressRecord = {
+        id: existing?.id || generateUniqueId('progress'),
+        studentId,
+        studentName,
+        classId: cl.id,
+        className: cl.title,
+        instructorId: cl.instructorId || 'admin-1',
+        instructorName: cl.instructorName || 'Center Administrator',
+        evaluationDate: new Date().toISOString().slice(0, 10),
+        subject: cl.subject,
+        score: existing ? Math.max(existing.score, 100) : 100,
+        attendanceStatus: 'present',
+        feedback: `Marked Present via Classroom ${methodLabel} at ${scanTime}.`,
+        academicPerformance: existing?.academicPerformance || 'good'
+      };
+      return [newRecord, ...filtered];
+    });
+
+    const notif: AppNotification = {
+      id: generateUniqueId('notif'),
+      title: 'QR Attendance Logged',
+      message: `${studentName} was marked "Present" for "${cl.title}" via ${methodLabel}.`,
+      timestamp: new Date().toISOString(),
+      read: false,
+      type: 'enrollment',
+      channel: 'system'
+    };
+    setNotifications(prev => [notif, ...prev]);
+    triggerToast(notif);
+  };
+
   const handleTriggerBackup = () => {
     const timestamp = new Date().toISOString();
     const newBackup: BackupHistory = {
@@ -3577,6 +3626,9 @@ function AppContent() {
       <Classroom
         currentUser={currentUser}
         activeClass={activeClassroomSession}
+        users={users}
+        progressRecords={progressRecords}
+        onMarkQrAttendance={handleQrAttendanceCheckIn}
         onLeave={() => setActiveClassroomSession(null)}
       />
     );
@@ -5115,6 +5167,33 @@ function AppContent() {
                               {!isActuallyCollapsed && <span className="truncate animate-fadeIn">Academic Course Roadmap</span>}
                             </motion.button>
                           )}
+
+                          <motion.button
+                            type="button"
+                            onClick={() => {
+                              setActiveTab('reports');
+                              if (window.innerWidth < 768) setIsSidebarCollapsed(true);
+                            }}
+                            whileHover={{ x: isActuallyCollapsed ? 0 : 6 }}
+                            whileTap={{ scale: 0.98 }}
+                            transition={{ type: 'spring', stiffness: 400, damping: 25 }}
+                            className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none transition-colors duration-200 ${
+                              activeTab === 'reports'
+                                ? 'text-slate-900 dark:text-white font-bold shadow-sm'
+                                : 'text-slate-500 dark:text-gray-400 hover:text-slate-900 dark:hover:text-gray-100 border border-transparent'
+                            }`}
+                            title={isActuallyCollapsed ? "Reports & Analytics" : undefined}
+                          >
+                            {activeTab === 'reports' && (
+                              <motion.div
+                                layoutId="active-nav-pill"
+                                className="absolute inset-0 bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 rounded-xl -z-10 shadow-xs"
+                                transition={{ type: "spring", stiffness: 380, damping: 30 }}
+                              />
+                            )}
+                            <BarChart3 className="w-4 h-4 flex-shrink-0" />
+                            {!isActuallyCollapsed && <span className="truncate animate-fadeIn">Reports & Analytics</span>}
+                          </motion.button>
 
                           <motion.button
                             type="button"
@@ -6724,6 +6803,18 @@ function AppContent() {
                 onUpdateStudentEvolutions={setStudentEvolutions}
                 onSendEmail={handleSendEmail}
                 onUpdateUsers={setUsers}
+              />
+            )}
+
+            {activeTab === 'reports' && (
+              <ReportingDashboard
+                currentUser={currentUser}
+                users={users}
+                students={users.filter(u => u.role === 'student')}
+                schedules={schedules}
+                progressRecords={progressRecords}
+                batches={batches}
+                courses={courses}
               />
             )}
 
