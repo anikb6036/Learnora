@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { StudentAssignment, StudentEvolution } from '../types';
+import { StudentAssignment, StudentEvolution, StudentSubmission } from '../types';
 import { motion } from 'motion/react';
-import { X, CheckCircle, FileText, Code, Send, Layout, PenTool, LayoutTemplate, Activity, RotateCcw, Play, Terminal } from 'lucide-react';
+import { X, CheckCircle, FileText, Code, Send, Layout, PenTool, LayoutTemplate, Activity, RotateCcw, Play, Terminal, Upload, Link as LinkIcon, Trash2 } from 'lucide-react';
 
 
 const highlightCode = (code: string, lang: string): string => {
@@ -239,7 +239,15 @@ interface StudentHomeworkModalProps {
   onClose: () => void;
   assignment?: StudentAssignment;
   evolution?: StudentEvolution;
-  onSubmit: (assignmentId: string, submissionText: string, fileUrn?: string, proctoringLogs?: any[], recordedVideoUrl?: string) => void;
+  existingSubmission?: StudentSubmission;
+  onSubmit: (
+    assignmentId: string,
+    submissionText: string,
+    fileUrn?: string,
+    proctoringLogs?: any[],
+    recordedVideoUrl?: string,
+    filePayload?: { dataUrl?: string; mimeType?: string; size?: number }
+  ) => void;
 }
 
 export default function StudentHomeworkModal({
@@ -247,9 +255,10 @@ export default function StudentHomeworkModal({
   onClose,
   assignment,
   evolution,
+  existingSubmission,
   onSubmit
 }: StudentHomeworkModalProps) {
-  const [submissionText, setSubmissionText] = useState('');
+  const [submissionText, setSubmissionText] = useState(existingSubmission?.answerText || '');
   const [cursorLine, setCursorLine] = useState<number>(1);
   const [cursorCol, setCursorCol] = useState<number>(1);
   const editorRef = React.useRef<HTMLTextAreaElement>(null);
@@ -269,8 +278,62 @@ export default function StudentHomeworkModal({
     }
   };
 
-  const [fileUrn, setFileUrn] = useState('');
+  const [fileUrn, setFileUrn] = useState(existingSubmission?.fileUrn || '');
+  const [uploadedFilePayload, setUploadedFilePayload] = useState<{ dataUrl?: string; mimeType?: string; size?: number } | undefined>(
+    existingSubmission?.fileDataUrl
+      ? { dataUrl: existingSubmission.fileDataUrl, mimeType: existingSubmission.fileMimeType, size: existingSubmission.fileSize }
+      : undefined
+  );
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
   const [errorMessage, setErrorMessage] = useState('');
+
+  React.useEffect(() => {
+    if (isOpen) {
+      setSubmissionText(existingSubmission?.answerText || '');
+      setFileUrn(existingSubmission?.fileUrn || '');
+      setUploadedFilePayload(
+        existingSubmission?.fileDataUrl
+          ? { dataUrl: existingSubmission.fileDataUrl, mimeType: existingSubmission.fileMimeType, size: existingSubmission.fileSize }
+          : undefined
+      );
+      setErrorMessage('');
+    }
+  }, [isOpen, assignment?.id, evolution?.id, existingSubmission]);
+
+  const handleFileAttachmentChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const maxBytes = 450 * 1024; // Keep cloud state compact
+    if (file.size > maxBytes) {
+      setErrorMessage(`File "${file.name}" exceeds 450 KB direct upload limit. Upload larger files to Google Drive and paste the link below.`);
+      e.target.value = '';
+      return;
+    }
+    const lowerName = file.name.toLowerCase();
+    const blockedExts = ['.html', '.htm', '.svg', '.exe', '.bat', '.cmd', '.sh'];
+    if (blockedExts.some(ext => lowerName.endsWith(ext))) {
+      setErrorMessage('This file type is not allowed for direct upload. Please share via Google Drive or upload a PDF, image, Word doc, ZIP, or text file.');
+      e.target.value = '';
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === 'string' ? reader.result : '';
+      if (result) {
+        setFileUrn(file.name);
+        setUploadedFilePayload({
+          dataUrl: result,
+          mimeType: file.type || 'application/octet-stream',
+          size: file.size
+        });
+        setErrorMessage('');
+      }
+    };
+    reader.onerror = () => {
+      setErrorMessage('Failed to read selected file. Please try again or paste a Google Drive link.');
+    };
+    reader.readAsDataURL(file);
+  };
   const [isRunning, setIsRunning] = useState(false);
   const [consoleHeight, setConsoleHeight] = useState(250);
   const [selectedTestCase, setSelectedTestCase] = useState(0);
@@ -981,8 +1044,8 @@ print("TEST_RESULTS_JSON_END")
   };
 
   const handleSubmit = async () => {
-    if (!submissionText.trim() && !fileUrn.trim()) {
-      setErrorMessage('Please provide a submission text or attach a file.');
+    if (!submissionText.trim() && !fileUrn.trim() && !uploadedFilePayload?.dataUrl) {
+      setErrorMessage('Please write your answer, paste a shared link (e.g. Google Drive), or upload a file.');
       return;
     }
     
@@ -1015,10 +1078,11 @@ print("TEST_RESULTS_JSON_END")
 
     onSubmit(
       idToSubmit, 
-      submissionText, 
-      fileUrn, 
+      submissionText.trim(), 
+      fileUrn.trim() || undefined, 
       isProctored ? proctorLogs : undefined, 
-      videoUrl
+      videoUrl,
+      uploadedFilePayload
     );
   };
 
@@ -1074,12 +1138,12 @@ print("TEST_RESULTS_JSON_END")
           </div>
         )}
 
-        {/* Content Area - Split Pane for DSA, Centered for Normal */}
-        <div className="flex-1 flex flex-col md:flex-row overflow-hidden bg-slate-100 dark:bg-zinc-950/50">
+        {/* Content Area - Split Pane for DSA, Responsive Dual/Stacked for Normal */}
+        <div className={`flex-1 flex flex-col md:flex-row ${isDSA ? 'overflow-hidden' : 'overflow-y-auto md:overflow-hidden'} bg-slate-100 dark:bg-zinc-950/50`}>
           
           {/* Left Pane: Instructions */}
           <div 
-            className={`${isDSA ? 'border-b md:border-b-0 flex-shrink-0' : 'w-full max-w-4xl mx-auto border-x'} bg-white dark:bg-[#161618] border-slate-200 dark:border-white/10 flex flex-col h-full`}
+            className={`${isDSA ? 'border-b md:border-b-0 flex-shrink-0 h-full' : 'w-full md:w-[42%] shrink-0 md:h-full max-h-[38vh] md:max-h-none border-b md:border-b-0 md:border-r'} bg-white dark:bg-[#161618] border-slate-200 dark:border-white/10 flex flex-col`}
             style={isDSA ? { width: `${leftPaneWidth}%` } : {}}
           >
             <div className="flex bg-slate-50 dark:bg-[#121315] border-b border-slate-200 dark:border-white/10">
@@ -1412,15 +1476,15 @@ print("TEST_RESULTS_JSON_END")
 
           {/* Alternative Right Pane: Form Submission for non-DSA */}
           {!isDSA && (
-             <div className="w-full max-w-4xl mx-auto flex-1 flex flex-col bg-slate-50 dark:bg-zinc-950 p-6">
-                <div className="flex-1 flex flex-col bg-white dark:bg-[#161618] border border-slate-200 dark:border-white/10 rounded-2xl shadow-sm overflow-hidden mb-6">
+             <div className="w-full flex-1 flex flex-col bg-slate-50 dark:bg-zinc-950 p-4 md:p-6 overflow-y-auto">
+                <div className="flex-1 min-h-[220px] flex flex-col bg-white dark:bg-[#161618] border border-slate-200 dark:border-white/10 rounded-2xl shadow-sm overflow-hidden mb-4">
                   <div className="p-3 border-b border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-zinc-900 flex justify-between items-center">
                     <label className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-gray-400 pl-1 flex items-center gap-2">
-                      <Layout className="w-4 h-4" /> Submission Text
+                      <Layout className="w-4 h-4" /> Written Answer / Notes
                     </label>
                   </div>
                   <textarea
-                    placeholder="Type your structured solution answers here..."
+                    placeholder="Write your assignment answer, notes, or explanation here..."
                     className="flex-1 w-full p-4 text-sm bg-transparent text-slate-800 dark:text-zinc-200 focus:outline-none resize-none font-mono leading-relaxed custom-scrollbar"
                     value={submissionText}
                     onChange={(e) => {
@@ -1430,18 +1494,58 @@ print("TEST_RESULTS_JSON_END")
                   />
                 </div>
 
-                <div className="bg-white dark:bg-[#161618] border border-slate-200 dark:border-white/10 rounded-2xl p-5 shadow-sm">
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-gray-400 mb-2 pl-1">Document File Name / Reference (Optional)</label>
+                <div className="bg-white dark:bg-[#161618] border border-slate-200 dark:border-white/10 rounded-2xl p-4 md:p-5 shadow-sm space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <label className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-gray-400 pl-1 flex items-center gap-1.5">
+                      <LinkIcon className="w-3.5 h-3.5" /> Shared Link (Google Drive / URL) or File Upload
+                    </label>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept=".pdf,.doc,.docx,.txt,.md,.csv,.json,.zip,.png,.jpg,.jpeg,.webp"
+                      onChange={handleFileAttachmentChange}
+                      className="hidden"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-50 text-indigo-600 hover:bg-indigo-100 dark:bg-indigo-500/10 dark:text-indigo-400 dark:hover:bg-indigo-500/20 border border-indigo-200 dark:border-indigo-500/20 transition flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
+                    >
+                      <Upload className="w-3.5 h-3.5" /> Upload File (max 450 KB)
+                    </button>
+                  </div>
+
                   <input
                     type="text"
-                    placeholder="e.g. workspace_dump_final.pdf"
+                    placeholder="Paste Google Drive share link (https://drive.google.com/...) or filename..."
                     className="w-full px-4 py-3 rounded-xl text-sm border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-zinc-900/50 text-slate-800 dark:text-zinc-200 focus:outline-none focus:border-indigo-500 transition-colors font-mono"
                     value={fileUrn}
                     onChange={(e) => {
                       setFileUrn(e.target.value);
+                      if (uploadedFilePayload) setUploadedFilePayload(undefined);
                       if (errorMessage) setErrorMessage('');
                     }}
                   />
+
+                  {uploadedFilePayload?.dataUrl && (
+                    <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 text-xs">
+                      <span className="text-emerald-700 dark:text-emerald-300 font-medium truncate">
+                        Attached: <strong>{fileUrn}</strong>{uploadedFilePayload.size ? ` (${Math.max(1, Math.round(uploadedFilePayload.size / 1024))} KB)` : ''}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setUploadedFilePayload(undefined);
+                          setFileUrn('');
+                          if (fileInputRef.current) fileInputRef.current.value = '';
+                        }}
+                        className="text-rose-500 hover:text-rose-600 p-1 rounded cursor-pointer"
+                        title="Remove attachment"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
                 </div>
              </div>
           )}

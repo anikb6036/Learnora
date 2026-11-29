@@ -5,7 +5,7 @@
  */
 
 import React, { useState, useEffect, useRef } from 'react';
-import { UserAccount, ClassSchedule, ProgressRecord, AppNotification, BackupHistory, RegistrationRequest, SimulatedEmail, StudentBatch, Course, MasterCourse, StudentAssignment, AssignmentBankItem, StudentEvolution, EvolutionBankItem } from './types';
+import { UserAccount, ClassSchedule, ProgressRecord, AppNotification, BackupHistory, RegistrationRequest, SimulatedEmail, StudentBatch, Course, MasterCourse, StudentAssignment, StudentSubmission, AssignmentBankItem, StudentEvolution, EvolutionBankItem } from './types';
 import {
   INITIAL_USERS,
   INITIAL_SCHEDULES,
@@ -1614,6 +1614,29 @@ function AppContent() {
     
     // 2. Update the user account in our central databases
     setUsers(prev => prev.map(u => u.id === updatedUser.id ? updatedUser : u));
+
+    // 3. Keep existing assignment submissions aligned with updated student identity fields
+    const normUpdatedId = (updatedUser.id || '').trim().toLowerCase();
+    const normUpdatedEmail = (updatedUser.email || '').trim().toLowerCase();
+    setAssignments(prev => prev.map(asg => {
+      if (!Array.isArray(asg.submissions) || asg.submissions.length === 0) return asg;
+      let changed = false;
+      const nextSubs = asg.submissions.map(sub => {
+        const matchesSub =
+          (sub.studentId || '').trim().toLowerCase() === normUpdatedId ||
+          (!!normUpdatedEmail && (sub.studentEmail || '').trim().toLowerCase() === normUpdatedEmail);
+        if (!matchesSub) return sub;
+        changed = true;
+        return {
+          ...sub,
+          studentName: updatedUser.name ? updatedUser.name.trim().replace(/\s+/g, ' ') : sub.studentName,
+          studentEmail: updatedUser.email || sub.studentEmail,
+          studentUsername: updatedUser.username || sub.studentUsername,
+          studentUniversalId: updatedUser.universalId || sub.studentUniversalId,
+        };
+      });
+      return changed ? { ...asg, submissions: nextSubs } : asg;
+    }));
   };
 
   // State modification Handlers
@@ -2304,30 +2327,87 @@ function AppContent() {
     triggerToast(toastNotif);
   };
 
+  const areBatchesEquivalentForStudent = (batchA?: string, batchB?: string): boolean => {
+    if (!batchA || !batchB) return false;
+    const a = batchA.toLowerCase().trim();
+    const b = batchB.toLowerCase().trim();
+    if (a === b) return true;
+    const groups = [
+      ['stb_001', 'batch a', 'batch-1', 'batch_a'],
+      ['stb_002', 'batch b', 'batch-2', 'batch_b'],
+      ['stb_003', 'batch c', 'batch-3', 'batch_c'],
+      ['stb_004', 'batch d', 'batch-4', 'batch_d'],
+    ];
+    return groups.some(group => group.includes(a) && group.includes(b));
+  };
+
+  const normalizeIdentityText = (val?: string | null) =>
+    String(val || '').trim().replace(/\s+/g, ' ').toLowerCase();
+
+  const isSubmissionForUser = (sub: StudentSubmission, user: UserAccount): boolean => {
+    const subId = (sub.studentId || '').trim().toLowerCase();
+    const userId = (user.id || '').trim().toLowerCase();
+    if (subId && userId && subId === userId) return true;
+
+    const userEmail = (user.email || '').trim().toLowerCase();
+    const subEmail = (sub.studentEmail || '').trim().toLowerCase();
+    if (userEmail && (subEmail === userEmail || subId === userEmail)) return true;
+
+    const userUid = (user.universalId || '').trim().toLowerCase();
+    const subUid = (sub.studentUniversalId || '').trim().toLowerCase();
+    if (userUid && (subUid === userUid || subId === userUid)) return true;
+
+    const userUsername = (user.username || '').trim().toLowerCase();
+    const subUsername = (sub.studentUsername || '').trim().toLowerCase();
+    if (userUsername && (subUsername === userUsername || subId === userUsername)) return true;
+
+    const subName = normalizeIdentityText(sub.studentName);
+    const userName = normalizeIdentityText(user.name);
+    if (subName && userName && subName === userName) return true;
+
+    return false;
+  };
+
+  const findStudentSubmissionIndex = (subs: StudentSubmission[], user: UserAccount): number =>
+    subs.findIndex(sub => isSubmissionForUser(sub, user));
+
+  const findStudentSubmission = (subs: StudentSubmission[], user: UserAccount): StudentSubmission | undefined =>
+    subs.find(sub => isSubmissionForUser(sub, user));
+
   const handleStudentSubmitAssignment = (
     asgId: string,
     ansText: string,
     fileUrnVal?: string,
     proctoringLogs?: any[],
-    recordedVideoUrl?: string
+    recordedVideoUrl?: string,
+    filePayload?: { dataUrl?: string; mimeType?: string; size?: number }
   ) => {
     if (!currentUser) return;
     setAssignments(prev => prev.map(asg => {
       if (asg.id === asgId) {
-        const existingSubIdx = asg.submissions.findIndex(s => s.studentId === currentUser.id);
-        const newSub = {
-          id: generateUniqueId('sub'),
+        const currentSubs = Array.isArray(asg.submissions) ? asg.submissions : [];
+        const existingSubIdx = findStudentSubmissionIndex(currentSubs, currentUser);
+        const cleanedFileUrn = fileUrnVal?.trim() || undefined;
+        const normalizedStudentName = (currentUser.name || currentUser.username || 'Student').trim().replace(/\s+/g, ' ');
+        const newSub: StudentSubmission = {
+          id: existingSubIdx >= 0 ? currentSubs[existingSubIdx].id : generateUniqueId('sub'),
           studentId: currentUser.id,
-          studentName: currentUser.name,
+          studentName: normalizedStudentName,
+          studentEmail: currentUser.email,
+          studentUsername: currentUser.username,
+          studentUniversalId: currentUser.universalId,
           submittedDate: new Date().toISOString(),
           answerText: ansText,
-          fileUrn: fileUrnVal || 'homework_solution_uploaded.pdf',
+          fileUrn: cleanedFileUrn,
+          fileDataUrl: filePayload?.dataUrl,
+          fileMimeType: filePayload?.mimeType,
+          fileSize: filePayload?.size,
           status: 'pending' as const,
           proctoringLogs,
           recordedVideoUrl
         };
 
-        let updatedSubmissions = [...asg.submissions];
+        let updatedSubmissions = [...currentSubs];
         if (existingSubIdx >= 0) {
           updatedSubmissions[existingSubIdx] = newSub;
         } else {
@@ -5842,9 +5922,8 @@ function AppContent() {
 
                             {(() => {
                               const studentAssignments = assignments.filter(asg => {
-                                // Must match course and batch
                                 const matchesCourse = !asg.course || asg.course === 'All' || (currentUser.course && asg.course.toLowerCase() === currentUser.course.toLowerCase());
-                                const matchesBatch = !asg.batch || asg.batch === 'All' || (currentUser.batch && asg.batch.toLowerCase() === currentUser.batch.toLowerCase());
+                                const matchesBatch = !asg.batch || asg.batch === 'All' || (currentUser.batch && (asg.batch.toLowerCase() === currentUser.batch.toLowerCase() || areBatchesEquivalentForStudent(asg.batch, currentUser.batch)));
                                 
                                 // Alternatively, check if explicitly enrolled in the scheduling class
                                 const matchingClass = schedules.find(s => s.id === asg.classId);
@@ -5865,7 +5944,7 @@ function AppContent() {
                               return (
                                 <div className="space-y-6">
                                   {studentAssignments.map(asg => {
-                                    const submission = asg.submissions.find(s => s.studentId === currentUser.id);
+                                    const submission = findStudentSubmission(asg.submissions || [], currentUser);
                                     const isSubmitted = !!submission;
                                     const isGraded = submission?.status === 'graded';
 
@@ -5994,10 +6073,32 @@ function AppContent() {
                                               </div>
 
                                               {submission.fileUrn && (
-                                                <div className="text-[11px] text-slate-600 dark:text-slate-400 flex items-center gap-1.5 bg-white dark:bg-slate-900 p-2.5 rounded-lg border border-slate-200 dark:border-white/10 shadow-sm">
-                                                  <FileText className="w-4 h-4 text-slate-400" />
-                                                  <span>Solution Document:</span>
-                                                  <span className="font-sans text-indigo-600 dark:text-indigo-400 font-semibold underline">{submission.fileUrn}</span>
+                                                <div className="text-[11px] text-slate-600 dark:text-slate-400 flex items-center justify-between gap-2 bg-white dark:bg-slate-900 p-2.5 rounded-lg border border-slate-200 dark:border-white/10 shadow-sm">
+                                                  <div className="flex items-center gap-1.5 min-w-0">
+                                                    <FileText className="w-4 h-4 text-slate-400 shrink-0" />
+                                                    <span className="shrink-0">Solution Document:</span>
+                                                    {/^https?:\/\//i.test(submission.fileUrn) ? (
+                                                      <a
+                                                        href={submission.fileUrn}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className="font-sans text-indigo-600 dark:text-indigo-400 font-semibold underline truncate"
+                                                      >
+                                                        {submission.fileUrn}
+                                                      </a>
+                                                    ) : (
+                                                      <span className="font-sans text-indigo-600 dark:text-indigo-400 font-semibold truncate">{submission.fileUrn}</span>
+                                                    )}
+                                                  </div>
+                                                  {submission.fileDataUrl && submission.fileDataUrl.startsWith('data:') && (
+                                                    <a
+                                                      href={submission.fileDataUrl}
+                                                      download={submission.fileUrn || 'submission_file'}
+                                                      className="text-[10px] font-bold px-2 py-1 rounded bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400 shrink-0"
+                                                    >
+                                                      Download
+                                                    </a>
+                                                  )}
                                                 </div>
                                               )}
                                               
@@ -6053,14 +6154,14 @@ function AppContent() {
                             {(() => {
                               const studentAssignments = assignments.filter(asg => {
                                 const matchesCourse = !asg.course || asg.course === 'All' || (currentUser.course && asg.course.toLowerCase() === currentUser.course.toLowerCase());
-                                const matchesBatch = !asg.batch || asg.batch === 'All' || (currentUser.batch && asg.batch.toLowerCase() === currentUser.batch.toLowerCase());
+                                const matchesBatch = !asg.batch || asg.batch === 'All' || (currentUser.batch && (asg.batch.toLowerCase() === currentUser.batch.toLowerCase() || areBatchesEquivalentForStudent(asg.batch, currentUser.batch)));
                                 const matchingClass = schedules.find(s => s.id === asg.classId);
                                 const isEnrolledInClass = matchingClass?.enrolledStudentIds?.includes(currentUser.id);
                                 return (matchesCourse && matchesBatch) || isEnrolledInClass;
                               });
 
                               const pendingTasks = studentAssignments.filter(asg => {
-                                const submission = asg.submissions.find(s => s.studentId === currentUser.id);
+                                const submission = findStudentSubmission(asg.submissions || [], currentUser);
                                 return !submission;
                               });
 
@@ -7052,9 +7153,14 @@ function AppContent() {
           }}
           assignment={activeStudentModalAssignment}
           evolution={activeStudentModalEvolution}
-          onSubmit={(id, text, fileUrn, proctorLogs, videoUrl) => {
+          existingSubmission={
+            activeStudentModalAssignment && currentUser
+              ? findStudentSubmission(activeStudentModalAssignment.submissions || [], currentUser)
+              : undefined
+          }
+          onSubmit={(id, text, fileUrn, proctorLogs, videoUrl, filePayload) => {
              if (activeStudentModalAssignment) {
-               handleStudentSubmitAssignment(id, text, fileUrn, proctorLogs, videoUrl);
+               handleStudentSubmitAssignment(id, text, fileUrn, proctorLogs, videoUrl, filePayload);
              } else if (activeStudentModalEvolution) {
                setStudentEvolutions(prev => prev.map(ev => {
                  if (ev.id === id) {

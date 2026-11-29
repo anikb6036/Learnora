@@ -1,6 +1,18 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { UserAccount, Course, StudentBatch, StudentAssignment, StudentSubmission } from '../types';
-import { ClipboardList, CheckCircle2, AlertCircle, Clock, Mail, MessageSquare, Award, AlertTriangle } from 'lucide-react';
+import { ClipboardList, CheckCircle2, AlertCircle, Clock, Mail, MessageSquare, Award, AlertTriangle, ExternalLink, Download, Copy, FileText, ChevronDown, ChevronUp, Eye, X, Image as ImageIcon } from 'lucide-react';
+
+interface PreviewAttachment {
+  title: string;
+  studentName: string;
+  kind: 'image' | 'pdf' | 'unavailable';
+  src: string;
+  isGoogleDrive?: boolean;
+  externalUrl?: string | null;
+  downloadUrl?: string | null;
+  fileSize?: number;
+  unavailableReason?: string;
+}
 
 interface AssignmentTrackerProps {
   currentUser: UserAccount;
@@ -36,15 +48,227 @@ export default function AssignmentTracker({
   const [selectedCourse, setSelectedCourse] = useState<string>('');
   const [selectedBatch, setSelectedBatch] = useState<string>('');
   const [selectedAsgId, setSelectedAsgId] = useState<string>('');
-  const [filterOption, setFilterOption] = useState<'submitted' | 'not-submitted'>('submitted');
+  const [filterOption, setFilterOption] = useState<'all' | 'submitted' | 'not-submitted'>('all');
+  const [reviewStatusFilter, setReviewStatusFilter] = useState<'all' | 'pending' | 'graded'>('all');
 
-  // Inline grading state
+  // Inline grading & UI state
   const [gradingSubId, setGradingSubId] = useState<string | null>(null);
   const [playingVideoSubId, setPlayingVideoSubId] = useState<string | null>(null);
+  const [expandedAnswerIds, setExpandedAnswerIds] = useState<Record<string, boolean>>({});
   const [inlineScore, setInlineScore] = useState<number>(100);
   const [inlineFeedback, setInlineFeedback] = useState<string>('');
   const [sendingReminderId, setSendingReminderId] = useState<string | null>(null);
   const [notification, setNotification] = useState<{ message: string; type: 'success' | 'info' } | null>(null);
+  const [previewFile, setPreviewFile] = useState<PreviewAttachment | null>(null);
+  const [previewBlobUrl, setPreviewBlobUrl] = useState<string | null>(null);
+  const [previewImageError, setPreviewImageError] = useState<boolean>(false);
+
+  useEffect(() => {
+    setPreviewImageError(false);
+    if (!previewFile || previewFile.kind !== 'pdf' || !previewFile.src.startsWith('data:')) {
+      setPreviewBlobUrl(null);
+      return;
+    }
+    let revoked = false;
+    let objectUrl: string | null = null;
+    try {
+      const commaIdx = previewFile.src.indexOf(',');
+      if (commaIdx !== -1) {
+        const meta = previewFile.src.slice(0, commaIdx);
+        const payload = previewFile.src.slice(commaIdx + 1);
+        const mimeMatch = /^data:([^;]+)/i.exec(meta);
+        const mime = mimeMatch ? mimeMatch[1] : 'application/pdf';
+        if (/;base64/i.test(meta)) {
+          const binaryStr = atob(payload);
+          const bytes = new Uint8Array(binaryStr.length);
+          for (let i = 0; i < binaryStr.length; i++) {
+            bytes[i] = binaryStr.charCodeAt(i);
+          }
+          const blob = new Blob([bytes], { type: mime });
+          objectUrl = URL.createObjectURL(blob);
+        } else {
+          const blob = new Blob([decodeURIComponent(payload)], { type: mime });
+          objectUrl = URL.createObjectURL(blob);
+        }
+        if (!revoked) {
+          setPreviewBlobUrl(objectUrl);
+        }
+      }
+    } catch {
+      setPreviewBlobUrl(null);
+    }
+    return () => {
+      revoked = true;
+      if (objectUrl) {
+        URL.revokeObjectURL(objectUrl);
+      }
+    };
+  }, [previewFile]);
+
+  useEffect(() => {
+    if (!previewFile) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setPreviewFile(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [previewFile]);
+
+  const getSafeExternalUrl = (raw?: string): string | null => {
+    if (!raw) return null;
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    try {
+      const candidate = /^https?:\/\//i.test(trimmed)
+        ? trimmed
+        : /^(drive\.google\.com|docs\.google\.com|github\.com|gitlab\.com|dropbox\.com|onedrive\.live\.com)/i.test(trimmed)
+        ? `https://${trimmed}`
+        : '';
+      if (!candidate) return null;
+      const parsed = new URL(candidate);
+      return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.toString() : null;
+    } catch {
+      return null;
+    }
+  };
+
+  const getSafeDataUrl = (raw?: string): string | null => {
+    if (!raw || typeof raw !== 'string') return null;
+    const lower = raw.trim().toLowerCase();
+    if (!lower.startsWith('data:')) return null;
+    if (lower.startsWith('data:text/html') || lower.startsWith('data:image/svg+xml')) return null;
+    return raw.trim();
+  };
+
+  const getUrlOrFilenameExtension = (value?: string | null): string => {
+    if (!value) return '';
+    const clean = value.split('#')[0].split('?')[0].trim().toLowerCase();
+    const match = /\.([a-z0-9]+)$/i.exec(clean);
+    return match ? match[1] : '';
+  };
+
+  const getGoogleDrivePreviewUrl = (url: string): string | null => {
+    try {
+      const parsed = new URL(url);
+      if (!parsed.hostname.toLowerCase().includes('drive.google.com')) return null;
+      const fileIdMatch = /\/file\/d\/([a-zA-Z0-9_-]{10,})/i.exec(parsed.pathname);
+      const queryId = parsed.searchParams.get('id');
+      const fileId = fileIdMatch?.[1] || (queryId && /^[a-zA-Z0-9_-]{10,}$/.test(queryId) ? queryId : null);
+      return fileId ? `https://drive.google.com/file/d/${fileId}/preview` : null;
+    } catch {
+      return null;
+    }
+  };
+
+  const resolvePreviewAttachment = (
+    submission: StudentSubmission,
+    studentName: string,
+    safeLinkUrl: string | null,
+    safeDataUrl: string | null
+  ): PreviewAttachment | null => {
+    const ext = getUrlOrFilenameExtension(submission.fileUrn) || getUrlOrFilenameExtension(safeLinkUrl);
+    const mime = (submission.fileMimeType || '').trim().toLowerCase();
+    const imageExts = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'avif']);
+    const isImageMime = mime.startsWith('image/') && mime !== 'image/svg+xml';
+    const isPdfMime = mime === 'application/pdf';
+
+    if (safeDataUrl) {
+      const lowerData = safeDataUrl.toLowerCase();
+      if (lowerData.startsWith('data:image/') || isImageMime || imageExts.has(ext)) {
+        return {
+          title: submission.fileUrn || 'Uploaded Image',
+          studentName,
+          kind: 'image',
+          src: safeDataUrl,
+          externalUrl: safeLinkUrl,
+          downloadUrl: safeDataUrl,
+          fileSize: submission.fileSize,
+        };
+      }
+      if (lowerData.startsWith('data:application/pdf') || isPdfMime || ext === 'pdf') {
+        return {
+          title: submission.fileUrn || 'Uploaded PDF Document',
+          studentName,
+          kind: 'pdf',
+          src: safeDataUrl,
+          externalUrl: safeLinkUrl,
+          downloadUrl: safeDataUrl,
+          fileSize: submission.fileSize,
+        };
+      }
+    }
+
+    if (safeLinkUrl) {
+      const drivePreviewUrl = getGoogleDrivePreviewUrl(safeLinkUrl);
+      if (drivePreviewUrl) {
+        return {
+          title: submission.fileUrn || 'Google Drive Document',
+          studentName,
+          kind: 'pdf',
+          src: drivePreviewUrl,
+          isGoogleDrive: true,
+          externalUrl: safeLinkUrl,
+        };
+      }
+      if (imageExts.has(ext)) {
+        return {
+          title: submission.fileUrn || 'Image Attachment',
+          studentName,
+          kind: 'image',
+          src: safeLinkUrl,
+          externalUrl: safeLinkUrl,
+        };
+      }
+      if (ext === 'pdf') {
+        return {
+          title: submission.fileUrn || 'PDF Document',
+          studentName,
+          kind: 'pdf',
+          src: safeLinkUrl,
+          externalUrl: safeLinkUrl,
+        };
+      }
+    }
+
+    if (submission.fileUrn && (ext === 'pdf' || imageExts.has(ext))) {
+      return {
+        title: submission.fileUrn,
+        studentName,
+        kind: 'unavailable',
+        src: '',
+        fileSize: submission.fileSize,
+        unavailableReason:
+          'Only the filename reference was recorded for this submission—no uploaded file data or external URL is attached.',
+      };
+    }
+
+    return null;
+  };
+
+  const renderTextWithLinks = (text: string) => {
+    const urlRegex = /(https?:\/\/[^\s<>"']+)/gi;
+    const parts = text.split(urlRegex);
+    return parts.map((part, idx) => {
+      const safeHref = /^https?:\/\//i.test(part) ? getSafeExternalUrl(part) : null;
+      if (safeHref) {
+        return (
+          <a
+            key={idx}
+            href={safeHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-indigo-600 dark:text-indigo-400 underline hover:text-indigo-500 break-all inline-flex items-center gap-1"
+          >
+            {part}
+            <ExternalLink className="w-3 h-3 inline shrink-0" />
+          </a>
+        );
+      }
+      return <React.Fragment key={idx}>{part}</React.Fragment>;
+    });
+  };
 
   // Filter students (students only)
   const allStudents = users.filter((u) => u.role === 'student');
@@ -191,19 +415,49 @@ export default function AssignmentTracker({
     }
   }, [activeBatches, selectedBatch]);
 
-  // Filter students based on selected Course & Batch
-  const filteredStudents = allStudents.filter(
-    (s) =>
-      s.course?.toLowerCase() === selectedCourse?.toLowerCase() &&
-      (s.batch === selectedBatch || areBatchesEquivalent(s.batch, selectedBatch))
-  );
+  const normalizeText = (val?: string | null): string =>
+    String(val || '').trim().replace(/\s+/g, ' ').toLowerCase();
 
-  // Filter assignments based on selected Course & Batch
-  const matchedAssignments = assignments.filter(
-    (asg) =>
-      asg.course?.toLowerCase() === selectedCourse?.toLowerCase() &&
-      (asg.batch === selectedBatch || areBatchesEquivalent(asg.batch, selectedBatch))
-  );
+  const normalizeKey = (val?: string | null): string =>
+    String(val || '').trim().toLowerCase();
+
+  const normalizePhone = (val?: string | null): string =>
+    String(val || '').replace(/\D/g, '');
+
+  // Filter students based on selected Course & Batch (and deduplicate duplicate records sharing email/id)
+  const filteredStudents = React.useMemo(() => {
+    const selectedCourseNorm = (selectedCourse || '').replace(/\.+$/, '').trim().toLowerCase();
+    const seenKeys = new Set<string>();
+    const list: UserAccount[] = [];
+    for (const s of allStudents) {
+      const sCourseNorm = (s.course || '').replace(/\.+$/, '').trim().toLowerCase();
+      const matchesCourse = sCourseNorm === selectedCourseNorm;
+      const matchesBatch = s.batch === selectedBatch || areBatchesEquivalent(s.batch, selectedBatch);
+      if (!matchesCourse || !matchesBatch) continue;
+
+      const dedupeKey = normalizeKey(s.email) || normalizeKey(s.id);
+      if (dedupeKey && seenKeys.has(dedupeKey)) continue;
+      if (dedupeKey) seenKeys.add(dedupeKey);
+      list.push(s);
+    }
+    return list;
+  }, [allStudents, selectedCourse, selectedBatch]);
+
+  // Filter assignments based on selected Course & Batch (including 'All' wildcard assignments)
+  const matchedAssignments = assignments.filter((asg) => {
+    const matchesCourse =
+      !selectedCourse ||
+      !asg.course ||
+      asg.course === 'All' ||
+      asg.course?.toLowerCase() === selectedCourse?.toLowerCase();
+    const matchesBatch =
+      !selectedBatch ||
+      !asg.batch ||
+      asg.batch === 'All' ||
+      asg.batch === selectedBatch ||
+      areBatchesEquivalent(asg.batch, selectedBatch);
+    return matchesCourse && matchesBatch;
+  });
 
   // Automatically select the first matched assignment if current selection is invalid
   React.useEffect(() => {
@@ -220,15 +474,202 @@ export default function AssignmentTracker({
   // Retrieve current selected assignment details
   const activeAsg = assignments.find((asg) => asg.id === selectedAsgId);
 
-  // Calculate who has submitted and who has not
-  const submittedSubmissions = activeAsg ? activeAsg.submissions : [];
-  const submittedStudentIds = new Set(submittedSubmissions.map((sub) => sub.studentId));
+  const getSubmissionReviewMeta = (submission: StudentSubmission) => {
+    const isGraded = submission.status === 'graded';
+    const submittedMs = Date.parse(submission.submittedDate);
+    const nowMs = Date.now();
+    const hoursWaiting = !Number.isNaN(submittedMs) ? Math.max(0, (nowMs - submittedMs) / (1000 * 60 * 60)) : 0;
+    const dueMs = activeAsg?.dueDate ? Date.parse(`${activeAsg.dueDate}T23:59:59`) : NaN;
+    const isPastDue = !Number.isNaN(dueMs) && nowMs > dueMs;
+    const isUrgent = !isGraded && (hoursWaiting >= 48 || isPastDue);
 
-  // Students who submitted
-  const submittedStudents = filteredStudents.filter((s) => submittedStudentIds.has(s.id));
+    let waitLabel = 'Just submitted';
+    if (hoursWaiting >= 24) {
+      const days = Math.floor(hoursWaiting / 24);
+      waitLabel = `Waiting ${days}d`;
+    } else if (hoursWaiting >= 1) {
+      waitLabel = `Waiting ${Math.floor(hoursWaiting)}h`;
+    }
+
+    return { isGraded, isUrgent, hoursWaiting, waitLabel };
+  };
+
+  const formatSubmittedAt = (rawDate?: string): string => {
+    if (!rawDate) return 'Timestamp unavailable';
+    const parsed = new Date(rawDate);
+    if (Number.isNaN(parsed.getTime())) return 'Timestamp unavailable';
+    return parsed.toLocaleString([], {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  };
+
+  const findMatchingUserForSubmission = (pool: UserAccount[], sub: StudentSubmission): UserAccount | undefined => {
+    const subId = normalizeKey(sub.studentId);
+    const subEmail = normalizeKey(sub.studentEmail);
+    const subUsername = normalizeKey(sub.studentUsername);
+    const subUid = normalizeKey(sub.studentUniversalId);
+    const subName = normalizeText(sub.studentName);
+
+    return (
+      pool.find((u) => subId && normalizeKey(u.id) === subId) ||
+      pool.find((u) => {
+        const uEmail = normalizeKey(u.email);
+        return Boolean(uEmail) && (uEmail === subEmail || uEmail === subId || uEmail === subName);
+      }) ||
+      pool.find((u) => {
+        const uUid = normalizeKey(u.universalId);
+        return Boolean(uUid) && (uUid === subUid || uUid === subId);
+      }) ||
+      pool.find((u) => {
+        const uUsername = normalizeKey(u.username);
+        return Boolean(uUsername) && (uUsername === subUsername || uUsername === subId || uUsername === subName);
+      }) ||
+      pool.find((u) => Boolean(subName) && normalizeText(u.name) === subName)
+    );
+  };
+
+  // Calculate who has submitted and who has not:
+  // ALWAYS render every submission recorded on activeAsg (never drop submissions due to cohort/id drift).
+  const submittedSubmissions = activeAsg && Array.isArray(activeAsg.submissions) ? activeAsg.submissions : [];
+  const submissionEntriesWithMeta = submittedSubmissions
+    .map((submission) => {
+      const matchedAnyUser = findMatchingUserForSubmission(users, submission);
+      let matchedStudent = findMatchingUserForSubmission(allStudents, submission);
+      if (!matchedStudent && matchedAnyUser) {
+        const linkedEmail = normalizeKey(matchedAnyUser.email);
+        const linkedUid = normalizeKey(matchedAnyUser.universalId);
+        const linkedUsername = normalizeKey(matchedAnyUser.username);
+        const linkedPhone = normalizePhone(matchedAnyUser.phone);
+        const linkedName = normalizeText(matchedAnyUser.name);
+        matchedStudent = allStudents.find(
+          (s) =>
+            (linkedEmail && normalizeKey(s.email) === linkedEmail) ||
+            (linkedUid && normalizeKey(s.universalId) === linkedUid) ||
+            (linkedUsername && normalizeKey(s.username) === linkedUsername) ||
+            (linkedPhone.length >= 7 && normalizePhone(s.phone) === linkedPhone) ||
+            (linkedName && normalizeText(s.name) === linkedName)
+        );
+      }
+
+      const displayStudent: UserAccount = matchedStudent || matchedAnyUser || {
+        id: submission.studentId,
+        name: submission.studentName || 'Student',
+        email: submission.studentEmail || submission.studentId,
+        role: 'student',
+        course: activeAsg?.course,
+        batch: activeAsg?.batch,
+        joinedDate: submission.submittedDate || '',
+      };
+      return {
+        student: displayStudent,
+        matchedAnyUser,
+        submission,
+        meta: getSubmissionReviewMeta(submission),
+      };
+    })
+    .sort((a, b) => {
+      // Pending urgent feedback first, then regular pending (oldest first), then graded (newest first)
+      if (a.meta.isGraded !== b.meta.isGraded) return a.meta.isGraded ? 1 : -1;
+      if (a.meta.isUrgent !== b.meta.isUrgent) return a.meta.isUrgent ? -1 : 1;
+      if (!a.meta.isGraded) return b.meta.hoursWaiting - a.meta.hoursWaiting;
+      return Date.parse(b.submission.submittedDate || '') - Date.parse(a.submission.submittedDate || '');
+    });
+
+  const submissionEntries = submissionEntriesWithMeta.map(({ student, submission, meta }) => ({
+    student,
+    submission,
+    meta,
+  }));
+
+  const pendingReviewCount = submissionEntries.filter((e) => !e.meta.isGraded).length;
+  const urgentFeedbackCount = submissionEntries.filter((e) => e.meta.isUrgent).length;
+  const gradedCount = submissionEntries.filter((e) => e.meta.isGraded).length;
+  const visibleSubmissionEntries = submissionEntries.filter((e) => {
+    if (filterOption === 'all') return true;
+    if (reviewStatusFilter === 'pending') return !e.meta.isGraded;
+    if (reviewStatusFilter === 'graded') return e.meta.isGraded;
+    return true;
+  });
+
+  const submittedStudentIds = new Set<string>();
+  const submittedStudentEmails = new Set<string>();
+  const submittedStudentUsernames = new Set<string>();
+  const submittedStudentUniversalIds = new Set<string>();
+  const submittedStudentPhones = new Set<string>();
+  const submittedStudentNames = new Set<string>();
+
+  for (const { student, matchedAnyUser, submission } of submissionEntriesWithMeta) {
+    const addId = (v?: string | null) => {
+      const k = normalizeKey(v);
+      if (k) submittedStudentIds.add(k);
+    };
+    const addEmail = (v?: string | null) => {
+      const k = normalizeKey(v);
+      if (k) submittedStudentEmails.add(k);
+    };
+    const addUsername = (v?: string | null) => {
+      const k = normalizeKey(v);
+      if (k) submittedStudentUsernames.add(k);
+    };
+    const addUid = (v?: string | null) => {
+      const k = normalizeKey(v);
+      if (k) submittedStudentUniversalIds.add(k);
+    };
+    const addPhone = (v?: string | null) => {
+      const p = normalizePhone(v);
+      if (p.length >= 7) submittedStudentPhones.add(p);
+    };
+    const addName = (v?: string | null) => {
+      const n = normalizeText(v);
+      if (n) submittedStudentNames.add(n);
+    };
+
+    addId(submission.studentId);
+    if ((submission.studentId || '').includes('@')) addEmail(submission.studentId);
+    addEmail(submission.studentEmail);
+    addUsername(submission.studentUsername);
+    addUid(submission.studentUniversalId);
+    addName(submission.studentName);
+
+    addId(student.id);
+    addEmail(student.email);
+    addUsername(student.username);
+    addUid(student.universalId);
+    addPhone(student.phone);
+    addName(student.name);
+
+    if (matchedAnyUser) {
+      addId(matchedAnyUser.id);
+      addEmail(matchedAnyUser.email);
+      addUsername(matchedAnyUser.username);
+      addUid(matchedAnyUser.universalId);
+      addPhone(matchedAnyUser.phone);
+      addName(matchedAnyUser.name);
+    }
+  }
 
   // Students who haven't submitted
-  const notSubmittedStudents = filteredStudents.filter((s) => !submittedStudentIds.has(s.id));
+  const notSubmittedStudents = filteredStudents.filter((s) => {
+    const sId = normalizeKey(s.id);
+    const sEmail = normalizeKey(s.email);
+    const sUsername = normalizeKey(s.username);
+    const sUid = normalizeKey(s.universalId);
+    const sPhone = normalizePhone(s.phone);
+    const sName = normalizeText(s.name);
+
+    if (sId && submittedStudentIds.has(sId)) return false;
+    if (sEmail && submittedStudentEmails.has(sEmail)) return false;
+    if (sUsername && submittedStudentUsernames.has(sUsername)) return false;
+    if (sUid && submittedStudentUniversalIds.has(sUid)) return false;
+    if (sPhone.length >= 7 && submittedStudentPhones.has(sPhone)) return false;
+    if (sName && submittedStudentNames.has(sName)) return false;
+    return true;
+  });
+  const totalCohortCount = submissionEntries.length + notSubmittedStudents.length;
 
   // Handle grade submission
   const handleGradeSubmission = (submissionId: string) => {
@@ -433,9 +874,10 @@ export default function AssignmentTracker({
                           <div className="flex justify-between items-center mb-1">
                             <span className="text-[10px] font-bold text-slate-400 dark:text-gray-500 uppercase tracking-widest">Starter Template:</span>
                             <button
+                              type="button"
                               onClick={() => {
                                 navigator.clipboard.writeText(activeAsg.dsaTemplateCode || '');
-                                alert('Starter code copied to clipboard!');
+                                showNotification('Starter code copied to clipboard!', 'success');
                               }}
                               className="text-[10px] bg-slate-100 hover:bg-slate-200 dark:bg-white/5 dark:hover:bg-white/10 text-slate-600 dark:text-zinc-300 font-bold px-2 py-0.5 rounded transition cursor-pointer"
                             >
@@ -503,7 +945,7 @@ export default function AssignmentTracker({
                     <path
                       className="text-amber-550"
                       strokeWidth="3.5"
-                      strokeDasharray={`${filteredStudents.length > 0 ? (submittedStudents.length / filteredStudents.length) * 100 : 0}, 100`}
+                      strokeDasharray={`${totalCohortCount > 0 ? (submissionEntries.length / totalCohortCount) * 100 : 0}, 100`}
                       strokeLinecap="square"
                       stroke="currentColor"
                       fill="none"
@@ -511,8 +953,8 @@ export default function AssignmentTracker({
                     />
                   </svg>
                   <div className="absolute inset-0 flex items-center justify-center text-sm font-bold text-slate-800 dark:text-gray-200">
-                    {filteredStudents.length > 0
-                      ? Math.round((submittedStudents.length / filteredStudents.length) * 100)
+                    {totalCohortCount > 0
+                      ? Math.round((submissionEntries.length / totalCohortCount) * 100)
                       : 0}%
                   </div>
                 </div>
@@ -520,11 +962,19 @@ export default function AssignmentTracker({
                 <div className="text-sm text-slate-500 space-y-1 flex-1">
                   <div className="flex justify-between">
                     <span>Enrolled:</span>
-                    <strong className="text-slate-850 dark:text-white">{filteredStudents.length}</strong>
+                    <strong className="text-slate-850 dark:text-white">{totalCohortCount}</strong>
                   </div>
                   <div className="flex justify-between">
                     <span>Submitted:</span>
-                    <strong className="text-emerald-600">{submittedStudents.length}</strong>
+                    <strong className="text-emerald-600">{submissionEntries.length}</strong>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Needs Feedback:</span>
+                    <strong className={urgentFeedbackCount > 0 ? 'text-rose-600' : 'text-amber-600'}>{pendingReviewCount}</strong>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Graded:</span>
+                    <strong className="text-emerald-600">{gradedCount}</strong>
                   </div>
                   <div className="flex justify-between">
                     <span>Not Submitted:</span>
@@ -542,7 +992,10 @@ export default function AssignmentTracker({
             <div className="flex bg-slate-50 dark:bg-[#070708] p-1 rounded-md border border-slate-200 dark:border-white/10 gap-2">
               <button
                 type="button"
-                onClick={() => setFilterOption('submitted')}
+                onClick={() => {
+                  setFilterOption('submitted');
+                  setReviewStatusFilter('all');
+                }}
                 className={`flex-1 flex items-center justify-center gap-2 py-2 text-sm font-medium rounded transition cursor-pointer ${
                   filterOption === 'submitted'
                     ? 'bg-white dark:bg-zinc-800 text-slate-900 dark:text-white shadow-xs border border-slate-200 dark:border-white/10'
@@ -550,12 +1003,15 @@ export default function AssignmentTracker({
                 }`}
               >
                 <CheckCircle2 className="w-4 h-4 text-emerald-550" />
-                Submitted ({submittedStudents.length})
+                Submitted ({submissionEntries.length})
               </button>
 
               <button
                 type="button"
-                onClick={() => setFilterOption('not-submitted')}
+                onClick={() => {
+                  setFilterOption('not-submitted');
+                  setReviewStatusFilter('all');
+                }}
                 className={`flex-1 flex items-center justify-center gap-2 py-2 text-sm font-medium rounded transition cursor-pointer ${
                   filterOption === 'not-submitted'
                     ? 'bg-white dark:bg-zinc-800 text-slate-900 dark:text-white shadow-xs border border-slate-200 dark:border-white/10'
@@ -567,78 +1023,353 @@ export default function AssignmentTracker({
               </button>
             </div>
 
+            {/* Unified Filter Bar: Submission Status & Grading Queue */}
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 dark:bg-[#070708] px-3 py-2 rounded-md border border-slate-200 dark:border-white/10">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFilterOption('all');
+                    setReviewStatusFilter('all');
+                  }}
+                  className={`px-2.5 py-1 rounded text-xs font-semibold transition cursor-pointer ${
+                    filterOption === 'all'
+                      ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+                      : 'text-slate-600 dark:text-zinc-400 hover:bg-slate-200/60 dark:hover:bg-white/5'
+                  }`}
+                >
+                  All ({totalCohortCount})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFilterOption('submitted');
+                    setReviewStatusFilter('all');
+                  }}
+                  className={`px-2.5 py-1 rounded text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 ${
+                    filterOption === 'submitted' && reviewStatusFilter === 'all'
+                      ? 'bg-indigo-600 text-white'
+                      : 'bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-500/20'
+                  }`}
+                >
+                  <span className="w-2 h-2 rounded-full bg-indigo-500" />
+                  Submitted ({submissionEntries.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFilterOption('not-submitted');
+                    setReviewStatusFilter('all');
+                  }}
+                  className={`px-2.5 py-1 rounded text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 ${
+                    filterOption === 'not-submitted'
+                      ? 'bg-rose-600 text-white'
+                      : 'bg-rose-500/10 text-rose-700 dark:text-rose-300 hover:bg-rose-500/20'
+                  }`}
+                >
+                  <span className="w-2 h-2 rounded-full bg-rose-500" />
+                  Not Submitted ({notSubmittedStudents.length})
+                </button>
+
+                <span className="h-4 w-px bg-slate-200 dark:bg-white/10 mx-0.5 hidden sm:inline-block" aria-hidden="true" />
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFilterOption('submitted');
+                    setReviewStatusFilter('pending');
+                  }}
+                  className={`px-2.5 py-1 rounded text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 ${
+                    filterOption === 'submitted' && reviewStatusFilter === 'pending'
+                      ? 'bg-amber-600 text-white'
+                      : 'bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20'
+                  }`}
+                >
+                  <span className={`w-2 h-2 rounded-full ${urgentFeedbackCount > 0 ? 'bg-rose-500 animate-pulse' : 'bg-amber-500'}`} />
+                  Needs Feedback ({pendingReviewCount})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFilterOption('submitted');
+                    setReviewStatusFilter('graded');
+                  }}
+                  className={`px-2.5 py-1 rounded text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 ${
+                    filterOption === 'submitted' && reviewStatusFilter === 'graded'
+                      ? 'bg-emerald-600 text-white'
+                      : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20'
+                  }`}
+                >
+                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                  Graded ({gradedCount})
+                </button>
+              </div>
+
+              {urgentFeedbackCount > 0 && (
+                <span className="text-[11px] font-bold text-rose-600 dark:text-rose-400 flex items-center gap-1">
+                  <AlertTriangle className="w-3.5 h-3.5" />
+                  {urgentFeedbackCount} urgent {urgentFeedbackCount === 1 ? 'review' : 'reviews'} (&ge;48h or past due)
+                </span>
+              )}
+            </div>
+
             {/* Rendering matching lists */}
-            {filterOption === 'submitted' ? (
+            {filterOption !== 'not-submitted' && (
               <div className="space-y-3">
-                {submittedStudents.length === 0 ? (
+                {filterOption === 'all' && visibleSubmissionEntries.length > 0 && notSubmittedStudents.length > 0 && (
+                  <div className="flex items-center justify-between pt-1">
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+                      Submitted ({visibleSubmissionEntries.length})
+                    </h4>
+                  </div>
+                )}
+
+                {filterOption === 'submitted' && visibleSubmissionEntries.length === 0 ? (
                   <div className="bg-white dark:bg-[#070708] rounded-lg border border-slate-200/80 dark:border-white/10 p-10 text-center text-slate-400">
                     <CheckCircle2 className="w-10 h-10 text-slate-350 dark:text-slate-700 mx-auto mb-2.5" />
-                    <p className="text-sm font-medium">No students in this cohort have submitted this assignment yet.</p>
+                    <p className="text-sm font-medium">
+                      {submissionEntries.length === 0
+                        ? 'No students in this cohort have submitted this assignment yet.'
+                        : reviewStatusFilter === 'pending'
+                        ? 'All submitted assignments have already been graded!'
+                        : 'No graded submissions match this filter yet.'}
+                    </p>
                   </div>
                 ) : (
-                  submittedStudents.map((student) => {
-                    const submission = submittedSubmissions.find((sub) => sub.studentId === student.id);
-                    if (!submission) return null;
-
+                  visibleSubmissionEntries.map(({ student, submission, meta }) => {
                     const isGradingNow = gradingSubId === submission.id;
+                    const isAnswerExpanded = Boolean(expandedAnswerIds[submission.id]);
+                    const safeLinkUrl = getSafeExternalUrl(submission.fileUrn);
+                    const safeDataUrl = getSafeDataUrl(submission.fileDataUrl);
+                    const previewAttachment = resolvePreviewAttachment(
+                      submission,
+                      student.name,
+                      safeLinkUrl,
+                      safeDataUrl
+                    );
+
+                    const cardBorderTone = meta.isGraded
+                      ? 'border-slate-200 dark:border-white/10 border-l-4 border-l-emerald-500'
+                      : meta.isUrgent
+                      ? 'border-rose-200 dark:border-rose-500/30 border-l-4 border-l-rose-500 bg-rose-500/[0.015]'
+                      : 'border-amber-200 dark:border-amber-500/30 border-l-4 border-l-amber-500 bg-amber-500/[0.015]';
+
+                    const avatarTone = meta.isGraded
+                      ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                      : meta.isUrgent
+                      ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                      : 'bg-amber-500/15 text-amber-700 dark:text-amber-300';
 
                     return (
                       <div
-                        key={student.id}
-                        className="bg-white dark:bg-[#070708] p-5 rounded-lg border border-slate-200 dark:border-white/10 shadow-xs space-y-4"
+                        key={submission.id || student.id}
+                        className={`bg-white dark:bg-[#070708] p-5 rounded-lg border shadow-xs space-y-4 transition-colors ${cardBorderTone}`}
                       >
                         {/* Student avatar and layout */}
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-white/10">
                           <div className="flex items-center gap-3">
-                            <div className="w-9 h-9 rounded bg-[#f3f4f6] dark:bg-[#1f1f23] text-slate-700 dark:text-zinc-200 font-bold text-sm flex items-center justify-center">
+                            <div className={`w-9 h-9 rounded font-bold text-sm flex items-center justify-center shrink-0 ${avatarTone}`}>
                               {student.name.charAt(0)}
                             </div>
                             <div>
-                              <h4 className="text-sm font-bold text-slate-900 dark:text-white">{student.name}</h4>
-                              <p className="text-xs text-slate-400">{student.email}</p>
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <h4 className="text-sm font-bold text-slate-900 dark:text-white">{student.name}</h4>
+                                {meta.isUrgent && (
+                                  <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-rose-600 text-white">
+                                    <AlertTriangle className="w-3 h-3" /> Urgent Feedback
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-xs text-slate-400">
+                                {student.email}
+                                {student.batch ? ` • Batch: ${student.batch}` : ''}
+                              </p>
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs text-slate-500 flex items-center gap-1 bg-slate-50 dark:bg-white/5 py-0.5 px-2.5 rounded border border-slate-200 dark:border-white/10">
-                              <Clock className="w-3.5 h-3.5 text-slate-400" />
-                              {new Date(submission.submittedDate).toLocaleDateString([], {
-                                month: 'short',
-                                day: 'numeric',
-                                hour: '2-digit',
-                                minute: '2-digit',
-                              })}
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span
+                              title={submission.submittedDate ? new Date(submission.submittedDate).toLocaleString() : undefined}
+                              className="text-xs text-slate-600 dark:text-zinc-300 flex items-center gap-1.5 bg-slate-50 dark:bg-white/5 py-1 px-2.5 rounded border border-slate-200 dark:border-white/10"
+                            >
+                              <Clock className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                              <span className="font-semibold text-slate-500 dark:text-zinc-400">Submitted At:</span>
+                              <span className="font-medium text-slate-800 dark:text-zinc-100">
+                                {formatSubmittedAt(submission.submittedDate)}
+                              </span>
                             </span>
 
-                            {submission.status === 'graded' ? (
-                              <span className="text-xs font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400 py-0.5 px-2.5 rounded border border-emerald-150 dark:border-emerald-500/20">
+                            {meta.isGraded ? (
+                              <span className="inline-flex items-center gap-1.5 text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 py-1 px-2.5 rounded border border-emerald-300/70 dark:border-emerald-500/30">
+                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                                 Graded • {submission.score}/{activeAsg.maxPoints} pts
                               </span>
+                            ) : meta.isUrgent ? (
+                              <span className="inline-flex items-center gap-1.5 text-xs font-bold bg-rose-100 text-rose-800 dark:bg-rose-500/15 dark:text-rose-300 py-1 px-2.5 rounded border border-rose-300 dark:border-rose-500/30">
+                                <span className="w-2 h-2 rounded-full bg-rose-600 animate-pulse" />
+                                Pending Review • {meta.waitLabel}
+                              </span>
                             ) : (
-                              <span className="text-xs font-bold bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-400 py-0.5 px-2.5 rounded border border-amber-150 dark:border-amber-500/20">
-                                Pending Review
+                              <span className="inline-flex items-center gap-1.5 text-xs font-bold bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300 py-1 px-2.5 rounded border border-amber-300 dark:border-amber-500/30">
+                                <Clock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                                Pending Review • {meta.waitLabel}
                               </span>
                             )}
                           </div>
                         </div>
 
                         {/* Submission Deliverables Answer contents */}
-                        <div className="space-y-2.5">
+                        <div className="space-y-3">
                           <div className="text-sm text-slate-650 dark:text-slate-400">
-                            <p className="text-xs uppercase font-bold text-slate-500 tracking-wider mb-1">Attached Answers:</p>
+                            <div className="flex items-center justify-between gap-2 mb-1.5">
+                              <p className="text-xs uppercase font-bold text-slate-500 tracking-wider">Student Written Answer / Code:</p>
+                              {submission.answerText && (
+                                <div className="flex items-center gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      navigator.clipboard.writeText(submission.answerText || '');
+                                      showNotification('Student answer copied to clipboard.', 'info');
+                                    }}
+                                    className="text-[11px] font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-white flex items-center gap-1 cursor-pointer"
+                                  >
+                                    <Copy className="w-3 h-3" /> Copy
+                                  </button>
+                                  {submission.answerText.length > 260 && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setExpandedAnswerIds((prev) => ({ ...prev, [submission.id]: !isAnswerExpanded }))
+                                      }
+                                      className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-0.5 cursor-pointer"
+                                    >
+                                      {isAnswerExpanded ? (
+                                        <>
+                                          Collapse <ChevronUp className="w-3 h-3" />
+                                        </>
+                                      ) : (
+                                        <>
+                                          View Full Answer <ChevronDown className="w-3 h-3" />
+                                        </>
+                                      )}
+                                    </button>
+                                  )}
+                                </div>
+                              )}
+                            </div>
                             {submission.answerText ? (
-                              <div className="p-3 bg-slate-50 dark:bg-[#0F0F11] rounded border border-slate-200 dark:border-white/5 text-slate-700 dark:text-gray-300 whitespace-pre-line leading-relaxed max-h-48 overflow-y-auto font-mono text-xs">
-                                {submission.answerText}
+                              <div
+                                className={`p-3.5 bg-slate-50 dark:bg-[#0F0F11] rounded border border-slate-200 dark:border-white/5 text-slate-800 dark:text-gray-200 whitespace-pre-wrap break-words leading-relaxed font-mono text-xs ${
+                                  isAnswerExpanded ? '' : 'max-h-60 overflow-y-auto'
+                                }`}
+                              >
+                                {renderTextWithLinks(submission.answerText)}
                               </div>
                             ) : (
-                              <p className="italic text-slate-400 text-xs">No text answer provided.</p>
+                              <p className="italic text-slate-400 text-xs">No written text answer provided.</p>
                             )}
                           </div>
 
-                          {submission.fileUrn && (
-                            <div className="flex items-center gap-2 p-2 bg-blue-500/5 rounded border border-blue-100 dark:border-blue-500/10 max-w-sm">
-                              <span className="text-xs text-blue-600 font-bold bg-blue-100 dark:bg-[#070708] px-1.5 py-0.5 rounded">ZIP</span>
-                              <span className="text-xs text-slate-700 dark:text-gray-300 truncate">{submission.fileUrn}</span>
+                          {(submission.fileUrn || safeDataUrl) && (
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 bg-blue-500/5 rounded-lg border border-blue-200/70 dark:border-blue-500/20">
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <span className="text-[10px] text-blue-700 dark:text-blue-300 font-bold bg-blue-100 dark:bg-blue-500/20 px-2 py-0.5 rounded uppercase shrink-0">
+                                  {previewAttachment?.kind === 'image'
+                                    ? 'Image'
+                                    : previewAttachment?.kind === 'pdf'
+                                    ? 'PDF'
+                                    : safeLinkUrl
+                                    ? 'Link'
+                                    : 'File'}
+                                </span>
+                                {previewAttachment?.kind === 'image' ? (
+                                  <ImageIcon className="w-4 h-4 text-blue-500 shrink-0" />
+                                ) : (
+                                  <FileText className="w-4 h-4 text-blue-500 shrink-0" />
+                                )}
+                                {previewAttachment ? (
+                                  safeLinkUrl ? (
+                                    <a
+                                      href={safeLinkUrl}
+                                      onClick={(e) => {
+                                        e.preventDefault();
+                                        setPreviewFile(previewAttachment);
+                                      }}
+                                      title="Click to preview inside dashboard"
+                                      className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline break-all text-left cursor-pointer"
+                                    >
+                                      {submission.fileUrn}
+                                    </a>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => setPreviewFile(previewAttachment)}
+                                      title="Click to preview inside dashboard"
+                                      className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline break-all text-left cursor-pointer"
+                                    >
+                                      {submission.fileUrn || 'Uploaded attachment'}
+                                      {submission.fileSize ? ` (${Math.max(1, Math.round(submission.fileSize / 1024))} KB)` : ''}
+                                    </button>
+                                  )
+                                ) : safeLinkUrl ? (
+                                  <a
+                                    href={safeLinkUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline break-all"
+                                  >
+                                    {submission.fileUrn}
+                                  </a>
+                                ) : (
+                                  <span className="text-xs font-medium text-slate-700 dark:text-gray-200 break-all">
+                                    {submission.fileUrn || 'Uploaded attachment'}
+                                    {submission.fileSize ? ` (${Math.max(1, Math.round(submission.fileSize / 1024))} KB)` : ''}
+                                  </span>
+                                )}
+                              </div>
+
+                              <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                                {previewAttachment && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setPreviewFile(previewAttachment)}
+                                    className="px-2.5 py-1 text-[11px] font-bold bg-blue-600 hover:bg-blue-700 text-white rounded flex items-center gap-1 transition cursor-pointer"
+                                  >
+                                    <Eye className="w-3 h-3" /> Preview
+                                  </button>
+                                )}
+                                {safeLinkUrl && (
+                                  <a
+                                    href={safeLinkUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="px-2.5 py-1 text-[11px] font-bold bg-indigo-600 hover:bg-indigo-700 text-white rounded flex items-center gap-1 transition"
+                                  >
+                                    <ExternalLink className="w-3 h-3" /> Open Link
+                                  </a>
+                                )}
+                                {safeDataUrl && (
+                                  <a
+                                    href={safeDataUrl}
+                                    download={submission.fileUrn || 'student_submission'}
+                                    className="px-2.5 py-1 text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded flex items-center gap-1 transition"
+                                  >
+                                    <Download className="w-3 h-3" /> Download File
+                                  </a>
+                                )}
+                                {submission.fileUrn && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      navigator.clipboard.writeText(submission.fileUrn || '');
+                                      showNotification('File reference/link copied to clipboard.', 'info');
+                                    }}
+                                    className="px-2 py-1 text-[11px] font-semibold text-slate-600 dark:text-zinc-300 bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded hover:bg-slate-50 cursor-pointer flex items-center gap-1"
+                                  >
+                                    <Copy className="w-3 h-3" /> Copy
+                                  </button>
+                                )}
+                              </div>
                             </div>
                           )}
 
@@ -808,10 +1539,20 @@ export default function AssignmentTracker({
                             <button
                               type="button"
                               onClick={() => startGrading(submission, activeAsg.maxPoints)}
-                              className="px-3 py-1.5 text-xs font-bold text-amber-600 hover:text-white hover:bg-amber-600 rounded border border-amber-500/15 transition flex items-center gap-1 cursor-pointer"
+                              className={`px-3.5 py-1.5 text-xs font-bold rounded border transition flex items-center gap-1.5 cursor-pointer ${
+                                meta.isGraded
+                                  ? 'text-emerald-700 dark:text-emerald-300 border-emerald-500/20 hover:bg-emerald-600 hover:text-white'
+                                  : meta.isUrgent
+                                  ? 'bg-rose-600 hover:bg-rose-700 text-white border-rose-600 shadow-xs'
+                                  : 'bg-amber-500 hover:bg-amber-600 text-white border-amber-500 shadow-xs'
+                              }`}
                             >
                               <Award className="w-3.5 h-3.5" />
-                              {submission.status === 'graded' ? 'Modify Grade / Feedback' : 'Grade Assignment'}
+                              {meta.isGraded
+                                ? 'Modify Grade / Feedback'
+                                : meta.isUrgent
+                                ? 'Give Urgent Feedback'
+                                : 'Grade & Give Feedback'}
                             </button>
                           </div>
                         )}
@@ -821,8 +1562,18 @@ export default function AssignmentTracker({
                   })
                 )}
               </div>
-            ) : (
+            )}
+
+            {(filterOption === 'not-submitted' || (filterOption === 'all' && notSubmittedStudents.length > 0)) && (
               <div className="space-y-3">
+                {filterOption === 'all' && visibleSubmissionEntries.length > 0 && (
+                  <div className="flex items-center justify-between pt-2">
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">
+                      Haven't Submitted Yet ({notSubmittedStudents.length})
+                    </h4>
+                  </div>
+                )}
+
                 {notSubmittedStudents.length === 0 ? (
                   <div className="bg-white dark:bg-[#070708] rounded-lg border border-slate-200/80 dark:border-white/10 p-10 text-center text-slate-400">
                     <CheckCircle2 className="w-10 h-10 text-emerald-500 mx-auto mb-2.5" />
@@ -879,11 +1630,156 @@ export default function AssignmentTracker({
               </div>
             )}
 
+            {filterOption === 'all' && totalCohortCount === 0 && (
+              <div className="bg-white dark:bg-[#070708] rounded-lg border border-slate-200/80 dark:border-white/10 p-10 text-center text-slate-400">
+                <CheckCircle2 className="w-10 h-10 text-slate-350 dark:text-slate-700 mx-auto mb-2.5" />
+                <p className="text-sm font-medium">No students enrolled or submitted in this cohort yet.</p>
+              </div>
+            )}
+
           </div>
 
         </div>
       )}
 
+      {/* In-Dashboard Image & PDF Preview Modal */}
+      {previewFile && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Preview of ${previewFile.title}`}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setPreviewFile(null);
+            }
+          }}
+        >
+          <div className="w-full max-w-4xl bg-white dark:bg-[#0D0D10] rounded-xl border border-slate-200 dark:border-white/15 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+            <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.03]">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                  {previewFile.kind === 'image' ? (
+                    <ImageIcon className="w-5 h-5" />
+                  ) : (
+                    <FileText className="w-5 h-5" />
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-white truncate max-w-md">
+                      {previewFile.title}
+                    </h3>
+                    <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300">
+                      {previewFile.kind === 'image'
+                        ? 'Image Preview'
+                        : previewFile.isGoogleDrive
+                        ? 'Google Drive Preview'
+                        : previewFile.kind === 'pdf'
+                        ? 'PDF Document'
+                        : 'Attachment'}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-500 dark:text-zinc-400">
+                    Submitted by {previewFile.studentName}
+                    {previewFile.fileSize ? ` • ${Math.max(1, Math.round(previewFile.fileSize / 1024))} KB` : ''}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                {previewFile.externalUrl && (
+                  <a
+                    href={previewFile.externalUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-3 py-1.5 text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-md flex items-center gap-1.5 transition"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" /> Open in New Tab
+                  </a>
+                )}
+                {previewFile.downloadUrl && (
+                  <a
+                    href={previewFile.downloadUrl}
+                    download={previewFile.title || 'student_submission'}
+                    className="px-3 py-1.5 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-md flex items-center gap-1.5 transition"
+                  >
+                    <Download className="w-3.5 h-3.5" /> Download
+                  </a>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setPreviewFile(null)}
+                  aria-label="Close preview"
+                  className="p-1.5 text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white rounded-md hover:bg-slate-200/70 dark:hover:bg-white/10 transition cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            <div className="p-4 sm:p-6 overflow-auto bg-slate-100/80 dark:bg-[#070709] flex-1 flex flex-col items-center justify-center min-h-[340px]">
+              {previewFile.kind === 'image' && !previewImageError ? (
+                <img
+                  src={previewFile.src}
+                  alt={previewFile.title}
+                  onError={() => setPreviewImageError(true)}
+                  className="max-w-full max-h-[70vh] object-contain rounded-lg border border-slate-200 dark:border-white/10 shadow-md bg-white dark:bg-zinc-900"
+                />
+              ) : previewFile.kind === 'image' && previewImageError ? (
+                <div className="text-center max-w-md space-y-3 p-6 bg-white dark:bg-[#0D0D10] rounded-lg border border-slate-200 dark:border-white/10">
+                  <AlertTriangle className="w-9 h-9 text-amber-500 mx-auto" />
+                  <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                    Unable to load image preview inline
+                  </p>
+                  <p className="text-xs text-slate-500 dark:text-zinc-400">
+                    The remote host may restrict hotlinking or require sign-in.
+                  </p>
+                  {previewFile.externalUrl && (
+                    <a
+                      href={previewFile.externalUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white rounded-md"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" /> Open Image Link
+                    </a>
+                  )}
+                </div>
+              ) : previewFile.kind === 'pdf' ? (
+                <div className="w-full space-y-2.5">
+                  {(previewBlobUrl || !previewFile.src.startsWith('data:')) ? (
+                    <iframe
+                      src={previewBlobUrl || previewFile.src}
+                      title={previewFile.title}
+                      referrerPolicy="no-referrer"
+                      className="w-full h-[68vh] rounded-lg border border-slate-200 dark:border-white/10 bg-white shadow-sm"
+                    />
+                  ) : (
+                    <div className="h-[40vh] flex flex-col items-center justify-center text-slate-500 text-xs gap-2">
+                      <span className="w-5 h-5 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+                      Preparing PDF preview...
+                    </div>
+                  )}
+                  {previewFile.externalUrl && (
+                    <p className="text-[11px] text-center text-slate-500 dark:text-zinc-400">
+                      If the remote provider restricts embedded previews or requires permissions, use <span className="font-semibold">Open in New Tab</span> above.
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <div className="text-center max-w-md space-y-2.5 p-6 bg-white dark:bg-[#0D0D10] rounded-lg border border-slate-200 dark:border-white/10">
+                  <FileText className="w-10 h-10 text-slate-400 mx-auto" />
+                  <p className="text-sm font-bold text-slate-900 dark:text-white">Preview Unavailable</p>
+                  <p className="text-xs text-slate-500 dark:text-zinc-400 leading-relaxed">
+                    {previewFile.unavailableReason || 'No previewable content is attached to this submission.'}
+                  </p>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

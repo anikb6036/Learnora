@@ -2025,6 +2025,8 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                               <span>Target Batch: <b className="text-slate-705 dark:text-zinc-300">{getBatchDisplayName(asg.batch)}</b></span>
                               <span>•</span>
                               <span>Due: {asg.dueDate}</span>
+                              <span>•</span>
+                              <span>Submitted: <b className="text-emerald-600 dark:text-emerald-400">{(asg.submissions || []).length}</b></span>
                             </div>
                           </div>
 

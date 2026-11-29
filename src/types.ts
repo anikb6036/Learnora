@@ -192,9 +192,15 @@ export interface StudentSubmission {
   id: string;
   studentId: string;
   studentName: string;
+  studentEmail?: string;
+  studentUsername?: string;
+  studentUniversalId?: string;
   submittedDate: string;
   answerText?: string;
-  fileUrn?: string; // Optional simulated file name/url
+  fileUrn?: string; // Optional file name or shared link (e.g. Google Drive / GitHub)
+  fileDataUrl?: string; // Optional base64 Data URL for directly uploaded files
+  fileMimeType?: string;
+  fileSize?: number;
   score?: number; // Graded score
   feedback?: string; // Instructor feedback
   status: 'pending' | 'graded';
