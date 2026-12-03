@@ -1312,7 +1312,7 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                           </div>
                         </div>
 
-                        <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed font-sans line-clamp-3">
+                        <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed font-sans line-clamp-3 whitespace-pre-wrap break-words">
                           {item.description}
                         </p>
 

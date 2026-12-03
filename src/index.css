@@ -102,7 +102,7 @@
 /* Backgrounds */
 .bg-indigo-600, .bg-indigo-500 {
   background-color: var(--brand-yellow) !important;
-  color: hsl(0, 0%, 3%) !important; /* Ensure high-contrast dark text on yellow background */
+  color: #000000 !important; /* Ensure high-contrast dark text on yellow background */
 }
 .bg-indigo-600:hover, .bg-indigo-500:hover {
   background-color: #e6c71e !important;

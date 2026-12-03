@@ -850,7 +850,7 @@ export default function AssignmentTracker({
                         <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
                         DSA Coding Problem
                       </div>
-                      <div className="text-xs text-slate-700 dark:text-zinc-200 leading-relaxed font-sans whitespace-pre-wrap">
+                      <div className="text-xs text-slate-700 dark:text-zinc-200 leading-relaxed font-sans whitespace-pre-wrap break-words">
                         {activeAsg.dsaQuestion || activeAsg.description}
                       </div>
                       {activeAsg.dsaConstraints && (
@@ -892,9 +892,9 @@ export default function AssignmentTracker({
                     </div>
                   </div>
                 ) : (
-                  <p className="leading-relaxed bg-slate-50 dark:bg-[#0f0f11] p-3 rounded border border-slate-200 dark:border-white/5 italic">
-                    "{activeAsg.description}"
-                  </p>
+                  <div className="leading-relaxed bg-slate-50 dark:bg-[#0f0f11] p-3 rounded border border-slate-200 dark:border-white/5 whitespace-pre-wrap break-words text-slate-700 dark:text-slate-200 font-sans">
+                    {activeAsg.description}
+                  </div>
                 )}
 
                 <div className="grid grid-cols-2 gap-3 pt-2">

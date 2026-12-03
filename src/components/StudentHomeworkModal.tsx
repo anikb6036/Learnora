@@ -1154,7 +1154,7 @@ print("TEST_RESULTS_JSON_END")
             
             <div className="flex-1 overflow-y-auto p-5 md:p-6 custom-scrollbar">
               <div className="prose dark:prose-invert max-w-none">
-                <div className="text-sm text-slate-700 dark:text-zinc-300 leading-relaxed mb-6">
+                <div className="text-sm text-slate-700 dark:text-zinc-300 leading-relaxed mb-6 whitespace-pre-wrap break-words">
                   {itemDesc || 'No general description provided.'}
                 </div>
 

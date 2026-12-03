@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { 
   ArrowLeft, Clock, BookOpen, ArrowRight, CheckCircle2, ShieldCheck, 
-  Award, Users, Calendar, HelpCircle, Star, Play, 
+  Award, Users, Calendar, HelpCircle, Play, 
   ChevronDown, ChevronUp, Layers, Briefcase, GraduationCap 
 } from 'lucide-react';
 import { Course } from '../types';
@@ -223,9 +223,26 @@ export default function CourseDetailsPage({ courseId, courses, onBack, onEnroll,
             <span className="px-3 py-1 bg-transparent border border-indigo-200/60 dark:border-indigo-500/20 text-indigo-700 dark:text-indigo-400 font-bold text-xs rounded-lg uppercase tracking-wider">
               {selectedCourse.code || 'COHORT_REG'}
             </span>
-            <span className="flex items-center gap-1 text-xs font-bold text-amber-600 dark:text-amber-400">
-              <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-              <span>4.9 / 5.0 Rating</span>
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-zinc-200">
+              <span className="inline-flex items-center gap-0.5" aria-label="Rated 4.9 out of 5 stars">
+                {[0, 1, 2, 3, 4].map((idx) => (
+                  <svg
+                    key={idx}
+                    viewBox="0 0 24 24"
+                    className="w-4 h-4 shrink-0"
+                    aria-hidden="true"
+                  >
+                    <polygon
+                      points="12,1.8 15.1,8.1 22,9.1 17,14 18.2,20.9 12,17.6 5.8,20.9 7,14 2,9.1 8.9,8.1"
+                      fill={idx < 4 ? '#FF5500' : 'none'}
+                      stroke="#FF5500"
+                      strokeWidth="1.75"
+                      strokeLinejoin="miter"
+                    />
+                  </svg>
+                ))}
+              </span>
+              <span className="text-[#FF5500] dark:text-[#FF6B2B]">4.9 / 5.0 Rating</span>
             </span>
             <span className="text-slate-400 text-xs">•</span>
             <span className="text-xs text-slate-500 dark:text-zinc-400 font-medium flex items-center gap-1">

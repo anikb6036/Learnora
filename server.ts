@@ -1198,13 +1198,30 @@ async function startServer() {
     }
   });
 
-  // Vite middleware for development
+  // Start listening immediately so port 3000 is open without waiting for Vite cold-start
   if (process.env.NODE_ENV !== "production") {
-    const vite = await createViteServer({
+    let viteInstance: Awaited<ReturnType<typeof createViteServer>> | null = null;
+    const vitePromise = createViteServer({
       server: { middlewareMode: true },
       appType: "spa",
+    })
+      .then((vite) => {
+        viteInstance = vite;
+        return vite;
+      })
+      .catch((err) => {
+        console.error("Failed to initialize Vite dev middleware:", err);
+        throw err;
+      });
+
+    app.use(async (req, res, next) => {
+      try {
+        const vite = viteInstance || (await vitePromise);
+        return vite.middlewares(req, res, next);
+      } catch (err) {
+        return next(err);
+      }
     });
-    app.use(vite.middlewares);
   } else {
     // In Express v4 we use * instead of *all
     const distPath = path.join(process.cwd(), 'dist');

@@ -6014,7 +6014,7 @@ function AppContent() {
                                           <h5 className="text-[10px] uppercase font-bold text-slate-400 tracking-wider mb-1.5 flex items-center gap-1.5">
                                             <Code className="w-3.5 h-3.5 text-slate-400" /> Instructions & Description
                                           </h5>
-                                          <p className="text-xs text-slate-600 dark:text-slate-350 bg-slate-50/50 dark:bg-slate-950/20 p-4 rounded-xl border border-slate-200 dark:border-white/5 leading-relaxed whitespace-pre-line font-medium text-left">
+                                          <p className="text-xs text-slate-600 dark:text-slate-350 bg-slate-50/50 dark:bg-slate-950/20 p-4 rounded-xl border border-slate-200 dark:border-white/5 leading-relaxed whitespace-pre-wrap break-words font-medium text-left">
                                             {asg.description}
                                           </p>
                                         </div>
@@ -6223,7 +6223,7 @@ function AppContent() {
                                           <h5 className="text-[10px] uppercase font-bold text-slate-400 tracking-wider mb-1.5 flex items-center gap-1.5">
                                             <Code className="w-3.5 h-3.5 text-slate-400" /> Instructions & Description
                                           </h5>
-                                          <p className="text-xs text-slate-600 dark:text-slate-350 bg-slate-50/50 dark:bg-slate-950/20 p-4 rounded-xl border border-slate-200 dark:border-white/5 leading-relaxed whitespace-pre-line font-medium text-left">
+                                          <p className="text-xs text-slate-600 dark:text-slate-350 bg-slate-50/50 dark:bg-slate-950/20 p-4 rounded-xl border border-slate-200 dark:border-white/5 leading-relaxed whitespace-pre-wrap break-words font-medium text-left">
                                             {asg.description}
                                           </p>
                                         </div>
