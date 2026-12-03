@@ -1509,7 +1509,7 @@ print("TEST_RESULTS_JSON_END")
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-50 text-indigo-600 hover:bg-indigo-100 dark:bg-indigo-500/10 dark:text-indigo-400 dark:hover:bg-indigo-500/20 border border-indigo-200 dark:border-indigo-500/20 transition flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
+                      className="px-3 py-1.5 rounded-lg text-xs font-bold bg-transparent text-indigo-600 hover:bg-slate-100/60 dark:text-indigo-400 dark:hover:bg-white/5 border border-indigo-200 dark:border-indigo-500/20 transition flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
                     >
                       <Upload className="w-3.5 h-3.5" /> Upload File (max 450 KB)
                     </button>

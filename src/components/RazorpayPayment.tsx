@@ -20,6 +20,8 @@ import {
   Info
 } from 'lucide-react';
 import { UserAccount, Course, AppNotification } from '../types';
+import Logo from './Logo';
+import learnoraRazorpayLogo from '../assets/images/learnora_razorpay_logo.png';
 
 interface RazorpayPaymentProps {
   currentUser: UserAccount;
@@ -138,6 +140,27 @@ export const RazorpayPayment: React.FC<RazorpayPaymentProps> = ({
     });
   };
 
+  const resolveCheckoutLogoDataUrl = async (): Promise<string> => {
+    const fallbackUrl = `${window.location.origin}/logo-512.png`;
+    if (learnoraRazorpayLogo.startsWith('data:')) {
+      return learnoraRazorpayLogo;
+    }
+    try {
+      const resp = await fetch(learnoraRazorpayLogo);
+      if (!resp.ok) return fallbackUrl;
+      const blob = await resp.blob();
+      return await new Promise<string>((resolve) => {
+        const reader = new FileReader();
+        reader.onloadend = () =>
+          resolve(typeof reader.result === 'string' ? reader.result : fallbackUrl);
+        reader.onerror = () => resolve(fallbackUrl);
+        reader.readAsDataURL(blob);
+      });
+    } catch {
+      return fallbackUrl;
+    }
+  };
+
   const executeRealPaymentSuccess = (paymentId: string) => {
     setLoading(false);
     const currentDate = new Date().toISOString().split('T')[0];
@@ -203,8 +226,11 @@ export const RazorpayPayment: React.FC<RazorpayPaymentProps> = ({
         throw new Error('Invalid order response structure from back-end.');
       }
 
-      // 2. Load the checkout.js CDN script
-      const scriptLoaded = await loadRazorpayScript();
+      // 2. Load the checkout.js CDN script and resolve the Learnora checkout logo in parallel
+      const [scriptLoaded, logoImage] = await Promise.all([
+        loadRazorpayScript(),
+        resolveCheckoutLogoDataUrl()
+      ]);
       if (!scriptLoaded) {
         throw new Error('Failed to load Razorpay checkout SDK script.');
       }
@@ -216,6 +242,7 @@ export const RazorpayPayment: React.FC<RazorpayPaymentProps> = ({
         currency: orderData.currency || "INR",
         name: "Learnora",
         description: `Enrollment Fee: ${courseName}`,
+        image: logoImage,
         order_id: orderData.orderId,
         handler: function (response: any) {
           console.log("[Razorpay] Payment Success details:", response);
@@ -565,9 +592,9 @@ export const RazorpayPayment: React.FC<RazorpayPaymentProps> = ({
             >
               {/* Razorpay Top Bar branding */}
               <div className="bg-[#12121a] px-6 py-4 flex items-center justify-between border-b border-white/5">
-                <div className="flex items-center gap-2">
-                  <div className="w-6 h-6 bg-indigo-600 rounded-lg flex items-center justify-center font-bold font-sans text-white text-xs leading-none">
-                    R
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 bg-white rounded-lg flex items-center justify-center p-1 shrink-0">
+                    <Logo onlyIcon size="sm" className="[&>div]:h-6" />
                   </div>
                   <div>
                     <h4 className="text-xs font-black tracking-tight leading-none text-slate-200">Razorpay Secure Checkout</h4>
