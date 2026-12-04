@@ -3407,29 +3407,32 @@ export default function ScheduleManager({
         );
       })()}
 
-      {notesModalClass && (
-        <ClassNotesModal
-          schedule={notesModalClass}
-          currentUser={currentUser}
-          mode={
-            ['admin', 'sub-admin'].includes(currentUser.role) ||
-            (currentUser.role === 'instructor' && currentUser.id === notesModalClass.instructorId)
-              ? 'edit'
-              : 'view'
-          }
-          onClose={() => setNotesModalClass(null)}
-          onSaveNotes={(updatedClass) => {
-            if (onSaveClassNotes) {
-              onSaveClassNotes(updatedClass);
-            } else if (onUpdateClass) {
-              onUpdateClass(updatedClass);
+      {notesModalClass && (() => {
+        const liveNotesClass = schedules.find(s => s.id === notesModalClass.id) || notesModalClass;
+        return (
+          <ClassNotesModal
+            schedule={liveNotesClass}
+            currentUser={currentUser}
+            mode={
+              ['admin', 'sub-admin'].includes(currentUser.role) ||
+              (currentUser.role === 'instructor' && currentUser.id === liveNotesClass.instructorId)
+                ? 'edit'
+                : 'view'
             }
-          }}
-          onOpenClassroom={(targetClass) => {
-            if (onJoinClassroom) onJoinClassroom(targetClass);
-          }}
-        />
-      )}
+            onClose={() => setNotesModalClass(null)}
+            onSaveNotes={(updatedClass) => {
+              if (onSaveClassNotes) {
+                onSaveClassNotes(updatedClass);
+              } else if (onUpdateClass) {
+                onUpdateClass(updatedClass);
+              }
+            }}
+            onOpenClassroom={(targetClass) => {
+              if (onJoinClassroom) onJoinClassroom(targetClass);
+            }}
+          />
+        );
+      })()}
 
     </div>
   );

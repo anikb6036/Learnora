@@ -76,7 +76,7 @@ import CourseDetailsPage from './components/CourseDetailsPage';
 import Logo from './components/Logo';
 import AdmissionsExamModal from './components/AdmissionsExamModal';
 import StudentHomeworkModal from './components/StudentHomeworkModal';
-import ClassNotesModal from './components/ClassNotesModal';
+import ClassNotesModal, { sanitizeSafeUrl } from './components/ClassNotesModal';
 import { RazorpayPayment } from './components/RazorpayPayment';
 import { getStudentPaymentAccess, getCourseTrialInfo, getStudentEnrolledCourse as findEnrolledCourse } from './utils/paymentUtils';
 import learnoraOnboardingImg from './assets/images/learnora_onboarding_1784966250477.jpg';
@@ -6497,6 +6497,35 @@ function AppContent() {
                                                   <p className="text-xs text-slate-600 dark:text-gray-300 whitespace-pre-wrap break-words line-clamp-3 font-normal leading-relaxed">
                                                     {cl.classNotes}
                                                   </p>
+                                                )}
+                                                {cl.classNotesAttachments && cl.classNotesAttachments.length > 0 && (
+                                                  <div className="flex flex-wrap gap-2 pt-1">
+                                                    {cl.classNotesAttachments.map(att => {
+                                                      const safeLink = sanitizeSafeUrl(att.url);
+                                                      const safeFile = sanitizeSafeUrl(att.fileDataUrl);
+                                                      if (!safeLink && !safeFile) return null;
+                                                      return safeLink ? (
+                                                        <a
+                                                          key={att.id}
+                                                          href={safeLink}
+                                                          target="_blank"
+                                                          rel="noopener noreferrer"
+                                                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/10 text-[11px] font-medium text-blue-600 dark:text-blue-400 hover:underline"
+                                                        >
+                                                          <ExternalLink className="w-3 h-3" /> {att.title}
+                                                        </a>
+                                                      ) : (
+                                                        <a
+                                                          key={att.id}
+                                                          href={safeFile!}
+                                                          download={att.fileName || att.title || 'class-notes'}
+                                                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/10 text-[11px] font-medium text-emerald-700 dark:text-emerald-400 hover:underline"
+                                                        >
+                                                          <Download className="w-3 h-3" /> {att.title}
+                                                        </a>
+                                                      );
+                                                    })}
+                                                  </div>
                                                 )}
                                               </div>
                                             )}
