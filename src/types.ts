@@ -90,6 +90,16 @@ export interface SimulatedEmail {
 }
 
 
+export interface ClassNoteAttachment {
+  id: string;
+  title: string;
+  url?: string;
+  fileDataUrl?: string;
+  fileName?: string;
+  fileMimeType?: string;
+  fileSize?: number;
+}
+
 export interface ClassSchedule {
   id: string;
   title: string;
@@ -109,6 +119,10 @@ export interface ClassSchedule {
   meetingLink?: string;
   meetSpaceName?: string;
   meetCode?: string;
+  classNotes?: string;
+  classNotesUpdatedAt?: string;
+  classNotesUpdatedBy?: string;
+  classNotesAttachments?: ClassNoteAttachment[];
 }
 
 export interface ProgressRecord {

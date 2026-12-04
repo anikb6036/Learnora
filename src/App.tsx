@@ -76,6 +76,7 @@ import CourseDetailsPage from './components/CourseDetailsPage';
 import Logo from './components/Logo';
 import AdmissionsExamModal from './components/AdmissionsExamModal';
 import StudentHomeworkModal from './components/StudentHomeworkModal';
+import ClassNotesModal from './components/ClassNotesModal';
 import { RazorpayPayment } from './components/RazorpayPayment';
 import { getStudentPaymentAccess, getCourseTrialInfo, getStudentEnrolledCourse as findEnrolledCourse } from './utils/paymentUtils';
 import learnoraOnboardingImg from './assets/images/learnora_onboarding_1784966250477.jpg';
@@ -382,6 +383,7 @@ function AppContent() {
 
   // Active integrated classroom session
   const [activeClassroomSession, setActiveClassroomSession] = useState<ClassSchedule | null>(null);
+  const [activeClassNotesSession, setActiveClassNotesSession] = useState<{ schedule: ClassSchedule; mode: 'edit' | 'view' } | null>(null);
 
   // Control individual show variables inside ScheduleManager from the main sidebar
   const [scheduleShowAddForm, setScheduleShowAddForm] = useState(false);
@@ -1810,6 +1812,22 @@ function AppContent() {
       read: false,
       type: 'general',
       channel: 'system'
+    };
+    setNotifications(prev => [notif, ...prev]);
+    triggerToast(notif);
+  };
+
+  const handleSaveClassNotes = (updatedClass: ClassSchedule) => {
+    setSchedules(prev => prev.map(cl => cl.id === updatedClass.id ? updatedClass : cl));
+
+    const notif: AppNotification = {
+      id: generateUniqueId('notif'),
+      title: 'Post-Class Notes Published',
+      message: `Notes for "${updatedClass.title}" (${updatedClass.subject}) were saved by ${updatedClass.classNotesUpdatedBy || updatedClass.instructorName}.`,
+      timestamp: new Date().toISOString(),
+      read: false,
+      type: 'general',
+      channel: 'push'
     };
     setNotifications(prev => [notif, ...prev]);
     triggerToast(notif);
@@ -6377,6 +6395,7 @@ function AppContent() {
                                       filteredClasses.map(cl => {
                                         const { icon: SubjectIcon, color: iconColor } = getSubjectIconObj(cl.subject);
                                         const record = studentRecords.find(r => r.classId === cl.id);
+                                        const hasNotes = Boolean(cl.classNotes?.trim() || (cl.classNotesAttachments && cl.classNotesAttachments.length > 0));
 
                                         return (
                                           <div key={cl.id} className="p-5 bg-white border border-slate-200 rounded-2xl hover:border-slate-300 shadow-sm hover:shadow-md transition-all duration-200 dark:bg-slate-900/10 dark:border-white/5 dark:hover:border-white/10 text-left space-y-4">
@@ -6393,6 +6412,11 @@ function AppContent() {
                                                     <span className="text-[10px] font-normal text-emerald-700 dark:text-emerald-400 bg-white dark:bg-emerald-500/10 border border-emerald-300 dark:border-emerald-500/20 px-2 py-0.5 rounded-full flex items-center gap-1">
                                                       <CheckCircle2 className="w-3 h-3 text-emerald-500" /> Completed
                                                     </span>
+                                                    {hasNotes && (
+                                                      <span className="text-[10px] font-normal text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/20 px-2 py-0.5 rounded-full flex items-center gap-1">
+                                                        <FileText className="w-3 h-3" /> Notes Available
+                                                      </span>
+                                                    )}
                                                   </div>
                                                   <p className="text-xs text-slate-500 dark:text-gray-400 font-normal">
                                                     Instructor: <span className="text-slate-800 dark:text-gray-200 font-normal">{cl.instructorName}</span> • Subject: <span className="text-slate-800 dark:text-gray-200 font-normal">{cl.subject}</span>
@@ -6455,23 +6479,38 @@ function AppContent() {
                                               </div>
                                             )}
 
-                                            {/* Quick Action Button */}
-                                            {(cl.meetingLink || cl.meetingType === 'own_classroom') && (
-                                              <div className="pt-2 flex justify-end">
-                                                <button
-                                                  onClick={() => {
-                                                    if (cl.meetingType === 'own_classroom') {
-                                                      setActiveClassroomSession(cl);
-                                                    } else if (cl.meetingLink) {
-                                                      window.open(cl.meetingLink, '_blank', 'noopener,noreferrer');
-                                                    }
-                                                  }}
-                                                  className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100 rounded-xl text-xs font-normal transition-all flex items-center gap-1.5 shadow-sm cursor-pointer"
-                                                >
-                                                  <BookOpen className="w-3.5 h-3.5" /> Open Class Workspace & Notes
-                                                </button>
+                                            {/* Post-Class Instructor Notes Preview */}
+                                            {hasNotes && (
+                                              <div className="bg-slate-50/70 dark:bg-slate-900/40 p-3.5 rounded-xl border border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-gray-200 space-y-1.5">
+                                                <div className="flex items-center justify-between gap-2">
+                                                  <span className="font-medium text-slate-900 dark:text-white flex items-center gap-1.5">
+                                                    <FileText className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                                                    Instructor Class Notes
+                                                  </span>
+                                                  {cl.classNotesAttachments && cl.classNotesAttachments.length > 0 && (
+                                                    <span className="text-[10.5px] text-slate-500 dark:text-gray-400">
+                                                      {cl.classNotesAttachments.length} attachment{cl.classNotesAttachments.length > 1 ? 's' : ''}
+                                                    </span>
+                                                  )}
+                                                </div>
+                                                {cl.classNotes?.trim() && (
+                                                  <p className="text-xs text-slate-600 dark:text-gray-300 whitespace-pre-wrap break-words line-clamp-3 font-normal leading-relaxed">
+                                                    {cl.classNotes}
+                                                  </p>
+                                                )}
                                               </div>
                                             )}
+
+                                            {/* Class Workspace & Notes Button */}
+                                            <div className="pt-2 flex justify-end">
+                                              <button
+                                                type="button"
+                                                onClick={() => setActiveClassNotesSession({ schedule: cl, mode: 'view' })}
+                                                className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100 rounded-xl text-xs font-normal transition-all flex items-center gap-1.5 shadow-sm cursor-pointer"
+                                              >
+                                                <BookOpen className="w-3.5 h-3.5" /> Open Class Workspace & Notes
+                                              </button>
+                                            </div>
                                           </div>
                                         );
                                       })
@@ -6603,6 +6642,11 @@ function AppContent() {
                                           {daySchedules.map(cl => {
                                             const { icon: SubjectIcon, color: iconColor, bg: iconBg } = getSubjectIconObj(cl.subject);
                                             const isOwnClassroom = cl.meetingType === 'own_classroom';
+                                            const [ch, cm] = cl.time.split(':').map(Number);
+                                            const classStart = new Date(`${cl.date}T${String(ch || 0).padStart(2, '0')}:${String(cm || 0).padStart(2, '0')}:00`);
+                                            const isTimeOver = ((new Date().getTime() - classStart.getTime()) / (1000 * 60)) > Number(cl.duration || 60);
+                                            const isCompletedSession = cl.status === 'completed' || (cl.status === 'scheduled' && isTimeOver);
+                                            const hasClassNotes = Boolean(cl.classNotes?.trim() || (cl.classNotesAttachments && cl.classNotesAttachments.length > 0));
 
                                             return (
                                               <div 
@@ -6629,13 +6673,13 @@ function AppContent() {
                                                 {/* Status Pill */}
                                                 <div className="md:col-span-2">
                                                   <span className={`inline-flex items-center px-2.5 py-0.5 rounded border text-[10px] font-bold uppercase tracking-wider ${
-                                                    cl.status === 'scheduled'
-                                                      ? 'bg-slate-50 text-slate-700 border-slate-200 dark:bg-slate-800/50 dark:text-slate-300 dark:border-slate-700'
-                                                      : cl.status === 'completed'
+                                                    cl.status === 'cancelled'
+                                                      ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-500/10 dark:text-rose-400 dark:border-rose-500/25'
+                                                      : isCompletedSession
                                                         ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/25'
-                                                        : 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-500/10 dark:text-rose-455 dark:border-rose-500/25'
+                                                        : 'bg-slate-50 text-slate-700 border-slate-200 dark:bg-slate-800/50 dark:text-slate-300 dark:border-slate-700'
                                                   }`}>
-                                                    {cl.status}
+                                                    {cl.status === 'cancelled' ? 'cancelled' : isCompletedSession ? 'completed' : cl.status}
                                                   </span>
                                                 </div>
 
@@ -6648,11 +6692,23 @@ function AppContent() {
                                                         <AlertCircle className="w-3.5 h-3.5" /> Cancelled
                                                       </span>
                                                     </div>
-                                                  ) : cl.status === 'completed' ? (
-                                                    <div className="flex items-center gap-2 mt-0.5">
+                                                  ) : isCompletedSession ? (
+                                                    <div className="flex items-center gap-2 flex-wrap mt-0.5">
                                                       <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
                                                         <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> Completed
                                                       </span>
+                                                      <button
+                                                        type="button"
+                                                        onClick={() => setActiveClassNotesSession({ schedule: cl, mode: 'edit' })}
+                                                        className={`px-3 py-1 rounded-lg text-[11px] font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs ${
+                                                          hasClassNotes
+                                                            ? 'bg-emerald-50 border border-emerald-200 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-500/10 dark:border-emerald-500/25 dark:text-emerald-400'
+                                                            : 'bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100'
+                                                        }`}
+                                                      >
+                                                        <FileText className="w-3.5 h-3.5" />
+                                                        {hasClassNotes ? 'Edit Notes' : 'Add Notes'}
+                                                      </button>
                                                     </div>
                                                   ) : (
                                                     <div className="flex items-center gap-2 flex-wrap mt-0.5">
@@ -6721,6 +6777,96 @@ function AppContent() {
                           </div>
                         </div>
                       </div>
+
+                      {/* Completed Classes & Post-Class Notes Section for Instructor */}
+                      {(() => {
+                        const instructorCompleted = schedules
+                          .filter(s => {
+                            if (s.instructorId !== currentUser.id) return false;
+                            const [ch, cm] = s.time.split(':').map(Number);
+                            const classStart = new Date(`${s.date}T${String(ch || 0).padStart(2, '0')}:${String(cm || 0).padStart(2, '0')}:00`);
+                            const isTimeOver = ((new Date().getTime() - classStart.getTime()) / (1000 * 60)) > Number(s.duration || 60);
+                            return s.status === 'completed' || (s.status === 'scheduled' && isTimeOver);
+                          })
+                          .sort((a, b) => `${b.date}T${b.time}`.localeCompare(`${a.date}T${a.time}`));
+
+                        return (
+                          <div className="space-y-4 pt-2 font-sans mb-8">
+                            <div className="border border-slate-200 dark:border-white/10 rounded-2xl bg-white dark:bg-[#070708] p-4 md:p-6 shadow-sm space-y-5">
+                              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-white/10 pb-4">
+                                <div>
+                                  <span className="px-2 py-0.5 bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/20 rounded text-[10px] font-bold tracking-wider uppercase">
+                                    Post-Class Study Notes
+                                  </span>
+                                  <h3 className="text-lg font-bold text-slate-900 dark:text-white mt-1.5">
+                                    Completed Classes & Shared Notes
+                                  </h3>
+                                  <p className="text-xs text-slate-500 dark:text-gray-400 mt-0.5">
+                                    Write or attach post-class notes after finishing a session. Enrolled students receive these notes in their Completed Classes workspace.
+                                  </p>
+                                </div>
+                                <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 self-start sm:self-center">
+                                  {instructorCompleted.length} Completed Session{instructorCompleted.length === 1 ? '' : 's'}
+                                </span>
+                              </div>
+
+                              {instructorCompleted.length === 0 ? (
+                                <div className="py-10 text-center text-xs text-slate-400 border border-dashed border-slate-200 dark:border-white/10 rounded-2xl">
+                                  Completed classes will appear here so you can publish post-class notes for students.
+                                </div>
+                              ) : (
+                                <div className="space-y-3">
+                                  {instructorCompleted.map(cl => {
+                                    const hasNotes = Boolean(cl.classNotes?.trim() || (cl.classNotesAttachments && cl.classNotesAttachments.length > 0));
+                                    return (
+                                      <div
+                                        key={cl.id}
+                                        className="p-4 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/40 dark:bg-white/[0.02] flex flex-col md:flex-row md:items-center justify-between gap-4"
+                                      >
+                                        <div className="space-y-1 min-w-0 flex-1">
+                                          <div className="flex items-center gap-2 flex-wrap">
+                                            <h4 className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                                              {cl.title}
+                                            </h4>
+                                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                                              hasNotes
+                                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/25'
+                                                : 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:border-amber-500/25'
+                                            }`}>
+                                              {hasNotes ? 'Notes Posted' : 'Pending Notes'}
+                                            </span>
+                                          </div>
+                                          <p className="text-xs text-slate-500 dark:text-gray-400">
+                                            {cl.subject} {cl.course && cl.course !== 'All' ? `• ${cl.course}` : ''} {cl.batch && cl.batch !== 'All' ? `• Batch ${cl.batch}` : ''} • {cl.date} at {cl.time} ({cl.duration} mins)
+                                          </p>
+                                          {cl.classNotes?.trim() && (
+                                            <p className="text-xs text-slate-600 dark:text-gray-300 whitespace-pre-wrap break-words line-clamp-2 pt-1">
+                                              {cl.classNotes}
+                                            </p>
+                                          )}
+                                        </div>
+
+                                        <button
+                                          type="button"
+                                          onClick={() => setActiveClassNotesSession({ schedule: cl, mode: 'edit' })}
+                                          className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shrink-0 cursor-pointer shadow-xs ${
+                                            hasNotes
+                                              ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                                              : 'bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100'
+                                          }`}
+                                        >
+                                          <FileText className="w-3.5 h-3.5" />
+                                          {hasNotes ? 'Edit Post-Class Notes' : 'Add Post-Class Notes'}
+                                        </button>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })()}
                     </>
                   )}
 
@@ -6768,6 +6914,7 @@ function AppContent() {
                 onSaveClassAttendance={handleSaveClassAttendance}
                 onAddClass={handleAddClass}
                 onUpdateClass={handleUpdateClass}
+                onSaveClassNotes={handleSaveClassNotes}
                 onUpdateStatus={handleUpdateClassStatus}
                 onSelfEnroll={handleSelfEnroll}
                 onAddBatch={handleAddBatch}
@@ -6807,6 +6954,7 @@ function AppContent() {
                 onSaveClassAttendance={handleSaveClassAttendance}
                 onAddClass={handleAddClass}
                 onUpdateClass={handleUpdateClass}
+                onSaveClassNotes={handleSaveClassNotes}
                 onUpdateStatus={handleUpdateClassStatus}
                 onSelfEnroll={handleSelfEnroll}
                 onAddBatch={handleAddBatch}
@@ -7167,6 +7315,20 @@ function AppContent() {
              setActiveStudentModalAssignment(undefined);
              setActiveStudentModalEvolution(undefined);
           }}
+        />
+      )}
+
+      {activeClassNotesSession && currentUser && (
+        <ClassNotesModal
+          schedule={
+            schedules.find(s => s.id === activeClassNotesSession.schedule.id) ||
+            activeClassNotesSession.schedule
+          }
+          currentUser={currentUser}
+          mode={activeClassNotesSession.mode}
+          onClose={() => setActiveClassNotesSession(null)}
+          onSaveNotes={handleSaveClassNotes}
+          onOpenClassroom={(targetClass) => setActiveClassroomSession(targetClass)}
         />
       )}
 

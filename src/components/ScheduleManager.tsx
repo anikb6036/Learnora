@@ -5,9 +5,10 @@
 
 import React, { useState } from 'react';
 import { UserAccount, ClassSchedule, StudentBatch, Course, MasterCourse, ProgressRecord, PaymentMode } from '../types';
-import { Calendar, Clock, MapPin, Users, Plus, CheckCircle, Ban, Filter, Search, User, Trash2, GraduationCap, Sparkles, Pencil, Download, BookOpen, GitBranch, GitCommit, X, Image as ImageIcon, Upload, Video, ExternalLink, Settings, CreditCard, Repeat } from 'lucide-react';
+import { Calendar, Clock, MapPin, Users, Plus, CheckCircle, Ban, Filter, Search, User, Trash2, GraduationCap, Sparkles, Pencil, Download, BookOpen, GitBranch, GitCommit, X, Image as ImageIcon, Upload, Video, ExternalLink, Settings, CreditCard, Repeat, FileText } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import GoogleSignInButton from './GoogleSignInButton';
+import ClassNotesModal from './ClassNotesModal';
 import { createMeetSpace, getMeetAccessToken, signInWithGoogleMeet, MeetAccessType } from '../googleMeet';
 
 interface ScheduleManagerProps {
@@ -32,6 +33,7 @@ interface ScheduleManagerProps {
   onUpdateMasterCourse?: (updatedMaster: MasterCourse) => void;
   onDeleteMasterCourse?: (id: string) => void;
   onUpdateClass?: (updatedClass: ClassSchedule) => void;
+  onSaveClassNotes?: (updatedClass: ClassSchedule) => void;
   showAddForm?: boolean;
   setShowAddForm?: (val: boolean) => void;
   showBatchManager?: boolean;
@@ -131,6 +133,7 @@ export default function ScheduleManager({
   onUpdateMasterCourse,
   onDeleteMasterCourse,
   onUpdateClass,
+  onSaveClassNotes,
   showAddForm: controlledShowAddForm,
   setShowAddForm: controlledSetShowAddForm,
   showBatchManager: controlledShowBatchManager,
@@ -144,6 +147,7 @@ export default function ScheduleManager({
 }: ScheduleManagerProps) {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedAttendanceClassId, setSelectedAttendanceClassId] = useState<string | null>(null);
+  const [notesModalClass, setNotesModalClass] = useState<ClassSchedule | null>(null);
   const [localAttendance, setLocalAttendance] = useState<{ [studentId: string]: 'present' | 'absent' | 'excused' }>({});
   const [attendanceSearchQuery, setAttendanceSearchQuery] = useState('');
 
@@ -2829,6 +2833,12 @@ export default function ScheduleManager({
                             Batch: {cl.batch}
                           </div>
                         )}
+
+                        {(cl.classNotes?.trim() || (cl.classNotesAttachments && cl.classNotesAttachments.length > 0)) && (
+                          <div className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold flex items-center gap-1 border border-emerald-200 bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/20 tracking-tight">
+                            <FileText className="w-3 h-3" /> Notes Posted
+                          </div>
+                        )}
                       </div>
                     </div>
 
@@ -3009,53 +3019,84 @@ export default function ScheduleManager({
                         )}
 
                         {(cl.status === 'completed' || (cl.status === 'scheduled' && isTimeOver)) && (
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
                             <span className="px-2.5 py-1 bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400 rounded-md text-[10px] font-bold border border-blue-100 dark:border-blue-500/10 uppercase tracking-wider select-none">
                               Completed
                             </span>
 
                             {['admin', 'sub-admin'].includes(currentUser.role) || (currentUser.role === 'instructor' && currentUser.id === cl.instructorId) ? (
-                              <button
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setSelectedAttendanceClassId(cl.id);
-                                }}
-                                className="px-2.5 py-1.5 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 rounded-lg text-[10.5px] font-bold transition flex items-center gap-1 cursor-pointer font-sans"
-                                title="Manage attendance records for this completed session"
-                              >
-                                <Users className="w-3.5 h-3.5" /> Attendance Sheet
-                              </button>
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setNotesModalClass(cl);
+                                  }}
+                                  className={`px-2.5 py-1.5 rounded-lg text-[10.5px] font-bold transition flex items-center gap-1 cursor-pointer font-sans ${
+                                    cl.classNotes?.trim() || (cl.classNotesAttachments && cl.classNotesAttachments.length > 0)
+                                      ? 'bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20'
+                                      : 'bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100'
+                                  }`}
+                                  title="Add or edit post-class notes for students"
+                                >
+                                  <FileText className="w-3.5 h-3.5" />
+                                  {cl.classNotes?.trim() || (cl.classNotesAttachments && cl.classNotesAttachments.length > 0) ? 'Edit Notes' : 'Add Notes'}
+                                </button>
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setSelectedAttendanceClassId(cl.id);
+                                  }}
+                                  className="px-2.5 py-1.5 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 rounded-lg text-[10.5px] font-bold transition flex items-center gap-1 cursor-pointer font-sans"
+                                  title="Manage attendance records for this completed session"
+                                >
+                                  <Users className="w-3.5 h-3.5" /> Attendance Sheet
+                                </button>
+                              </>
                             ) : currentUser.role === 'student' ? (
-                              (() => {
-                                const record = (progressRecords || []).find(r => r.studentId === currentUser.id && r.classId === cl.id);
-                                if (record) {
-                                  if (record.attendanceStatus === 'present') {
-                                    return (
-                                      <span className="px-2 py-1 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 rounded-md text-[10px] font-bold border border-emerald-500/15 dark:border-emerald-500/10 uppercase tracking-wider">
-                                        ✓ Present
-                                      </span>
-                                    );
-                                  } else if (record.attendanceStatus === 'absent') {
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setNotesModalClass(cl);
+                                  }}
+                                  className="px-2.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100 rounded-lg text-[10.5px] font-bold transition flex items-center gap-1 cursor-pointer font-sans"
+                                  title="Open class workspace and instructor notes"
+                                >
+                                  <BookOpen className="w-3.5 h-3.5" /> View Notes
+                                </button>
+                                {(() => {
+                                  const record = (progressRecords || []).find(r => r.studentId === currentUser.id && r.classId === cl.id);
+                                  if (record) {
+                                    if (record.attendanceStatus === 'present') {
+                                      return (
+                                        <span className="px-2 py-1 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 rounded-md text-[10px] font-bold border border-emerald-500/15 dark:border-emerald-500/10 uppercase tracking-wider">
+                                          ✓ Present
+                                        </span>
+                                      );
+                                    } else if (record.attendanceStatus === 'absent') {
+                                      return (
+                                        <span className="px-2 py-1 bg-rose-500/10 text-rose-600 dark:text-rose-400 rounded-md text-[10px] font-bold border border-rose-500/15 dark:border-rose-500/10 uppercase tracking-wider">
+                                          ❌ Absent
+                                        </span>
+                                      );
+                                    } else {
+                                      return (
+                                        <span className="px-2 py-1 bg-amber-500/10 text-amber-600 dark:text-amber-400 rounded-md text-[10px] font-bold border border-amber-500/15 dark:border-amber-500/10 uppercase tracking-wider">
+                                          ⚪ Excused
+                                        </span>
+                                      );
+                                    }
+                                  } else {
                                     return (
                                       <span className="px-2 py-1 bg-rose-500/10 text-rose-600 dark:text-rose-400 rounded-md text-[10px] font-bold border border-rose-500/15 dark:border-rose-500/10 uppercase tracking-wider">
                                         ❌ Absent
                                       </span>
                                     );
-                                  } else {
-                                    return (
-                                      <span className="px-2 py-1 bg-amber-500/10 text-amber-600 dark:text-amber-400 rounded-md text-[10px] font-bold border border-amber-500/15 dark:border-amber-500/10 uppercase tracking-wider">
-                                        ⚪ Excused
-                                      </span>
-                                    );
                                   }
-                                } else {
-                                  return (
-                                    <span className="px-2 py-1 bg-rose-500/10 text-rose-600 dark:text-rose-400 rounded-md text-[10px] font-bold border border-rose-500/15 dark:border-rose-500/10 uppercase tracking-wider">
-                                      ❌ Absent
-                                    </span>
-                                  );
-                                }
-                              })()
+                                })()}
+                              </>
                             ) : null}
                           </div>
                         )}
@@ -3365,6 +3406,30 @@ export default function ScheduleManager({
           </div>
         );
       })()}
+
+      {notesModalClass && (
+        <ClassNotesModal
+          schedule={notesModalClass}
+          currentUser={currentUser}
+          mode={
+            ['admin', 'sub-admin'].includes(currentUser.role) ||
+            (currentUser.role === 'instructor' && currentUser.id === notesModalClass.instructorId)
+              ? 'edit'
+              : 'view'
+          }
+          onClose={() => setNotesModalClass(null)}
+          onSaveNotes={(updatedClass) => {
+            if (onSaveClassNotes) {
+              onSaveClassNotes(updatedClass);
+            } else if (onUpdateClass) {
+              onUpdateClass(updatedClass);
+            }
+          }}
+          onOpenClassroom={(targetClass) => {
+            if (onJoinClassroom) onJoinClassroom(targetClass);
+          }}
+        />
+      )}
 
     </div>
   );
