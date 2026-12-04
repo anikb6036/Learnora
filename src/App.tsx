@@ -77,6 +77,7 @@ import Logo from './components/Logo';
 import AdmissionsExamModal from './components/AdmissionsExamModal';
 import StudentHomeworkModal from './components/StudentHomeworkModal';
 import { RazorpayPayment } from './components/RazorpayPayment';
+import { getStudentPaymentAccess, getCourseTrialInfo, getStudentEnrolledCourse as findEnrolledCourse } from './utils/paymentUtils';
 import learnoraOnboardingImg from './assets/images/learnora_onboarding_1784966250477.jpg';
 import admissionHeroImg from './assets/images/admission_hero_1781153839906.png';
 import heroCoupleImg from './assets/images/hero_couple_illustration_1781084705355.png';
@@ -360,74 +361,11 @@ function AppContent() {
     name: c.name ? c.name.replace(/\.+$/, '').trim() : ''
   }));
 
-  const getStudentEnrolledCourse = (user: UserAccount | null) => {
-    if (!user || !user.course || !courses || courses.length === 0) return undefined;
-    const userCourseClean = user.course.trim().replace(/\.+$/, "").toLowerCase();
-    const userBatchClean = user.batch?.trim().toLowerCase() || "";
-    
-    if (userBatchClean) {
-      const batchMatched = courses.find(c => {
-        const cId = c.id?.trim().toLowerCase() || "";
-        const cName = c.name.trim().replace(/\.+$/, "").toLowerCase();
-        const cCode = c.code?.trim().toLowerCase() || "";
-        const cBatch = c.batchNumber?.trim().toLowerCase() || "";
-        const isCourseMatch = cId === userCourseClean || cName === userCourseClean || cCode === userCourseClean;
-        const isBatchMatch = cBatch === userBatchClean || cCode === userBatchClean;
-        return isCourseMatch && isBatchMatch;
-      });
-      if (batchMatched) return batchMatched;
-    }
-    
-    let matched = courses.find(c => {
-      const cId = c.id?.trim().toLowerCase() || "";
-      const cName = c.name.trim().replace(/\.+$/, "").toLowerCase();
-      const cCode = c.code?.trim().toLowerCase() || "";
-      return cId === userCourseClean || cName === userCourseClean || cCode === userCourseClean;
-    });
-    if (matched) return matched;
-    
-    matched = courses.find(c => {
-      const cName = c.name.trim().replace(/\.+$/, "").toLowerCase();
-      return cName.includes(userCourseClean) || userCourseClean.includes(cName);
-    });
-    return matched;
-  };
+  const getStudentEnrolledCourse = (user: UserAccount | null) =>
+    findEnrolledCourse(user, courses);
 
-  const getTrialInfo = (user: UserAccount | null) => {
-    const course = getStudentEnrolledCourse(user);
-    if (!course || !course.trialDays) {
-      return { hasTrial: false, isTrialActive: false, daysLeft: 0, startDate: null, endDate: null };
-    }
-
-    const startDateStr = course.publishDate || course.createdDate || '';
-    if (!startDateStr) {
-      return { hasTrial: true, isTrialActive: false, daysLeft: 0, startDate: null, endDate: null };
-    }
-
-    const startDate = new Date(startDateStr);
-    startDate.setHours(0, 0, 0, 0);
-
-    const now = new Date();
-    
-    const endDate = new Date(startDate);
-    endDate.setDate(endDate.getDate() + course.trialDays);
-    endDate.setHours(23, 59, 59, 999);
-
-    const diffTime = endDate.getTime() - now.getTime();
-    const daysLeft = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-
-    // trial starts on the course starting day.
-    // If we are before the startDate, the trial is also active.
-    const isTrialActive = now.getTime() <= endDate.getTime();
-
-    return {
-      hasTrial: true,
-      isTrialActive: isTrialActive,
-      daysLeft: daysLeft > 0 ? daysLeft : 0,
-      startDate,
-      endDate
-    };
-  };
+  const getTrialInfo = (user: UserAccount | null) =>
+    getCourseTrialInfo(user, courses);
 
   // Master base courses bank
   const [masterCourses, setMasterCourses, masterCoursesLoaded] = useFirebaseState<MasterCourse[]>('db-master-courses', INITIAL_MASTER_COURSES);
@@ -4668,7 +4606,9 @@ function AppContent() {
 
                 {/* Central Navigation lists */}
                 <nav className="space-y-1">
-                  {currentUser && currentUser.role === 'student' && currentUser.paymentStatus !== 'paid' && !getTrialInfo(currentUser).isTrialActive ? (
+                  {(() => {
+                    const studentAccess = getStudentPaymentAccess(currentUser, courses);
+                    return currentUser && currentUser.role === 'student' && studentAccess.isLocked ? (
                     <motion.button
                       type="button"
                       whileHover={{ scale: 1.02 }}
@@ -4676,9 +4616,14 @@ function AppContent() {
                       className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs bg-rose-50 border border-rose-100 text-rose-600 dark:bg-rose-500/10 dark:border-rose-500/20 dark:text-rose-400 font-bold cursor-pointer"
                     >
                       <Lock className="w-4 h-4 text-rose-500 flex-shrink-0 animate-pulse" />
-                      {!isActuallyCollapsed && <span className="truncate animate-fadeIn">Fee Settle Required</span>}
+                      {!isActuallyCollapsed && (
+                        <span className="truncate animate-fadeIn">
+                          {studentAccess.lockReason === 'monthly-due' ? 'Monthly Payout Due' : 'Fee Settle Required'}
+                        </span>
+                      )}
                     </motion.button>
-                  ) : (
+                    ) : null;
+                  })() || (
                     <>
                       {/* Student Academic Sub-Menu */}
                       {currentUser && currentUser.role === 'student' ? (
@@ -5362,7 +5307,7 @@ function AppContent() {
 
           {/* Main Context Stage */}
           <main className="flex-1 relative z-10 p-5 md:p-8 overflow-y-auto max-w-7xl mx-auto w-full">
-            {currentUser && currentUser.role === 'student' && currentUser.paymentStatus !== 'paid' && !getTrialInfo(currentUser).isTrialActive ? (
+            {currentUser && currentUser.role === 'student' && getStudentPaymentAccess(currentUser, courses).isLocked ? (
               <RazorpayPayment
                 currentUser={currentUser}
                 users={users}
@@ -5539,7 +5484,8 @@ function AppContent() {
                           })();
                           if (!enrolledCourseConfig) return null;
 
-                          const trial = getTrialInfo(currentUser);
+                          const paymentAccess = getStudentPaymentAccess(currentUser, courses);
+                          const trial = paymentAccess.trial;
 
                           return (
                             <div className="space-y-4 animate-fadeIn">
@@ -5559,7 +5505,7 @@ function AppContent() {
                                 </div>
                               )}
 
-                              {currentUser.paymentStatus !== 'paid' && trial.isTrialActive && (
+                              {!paymentAccess.isPaidForCurrentCycle && trial.isTrialActive && (
                                 <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 flex flex-col md:flex-row md:items-center justify-between gap-4">
                                   <div className="flex items-center gap-3">
                                     <div>
@@ -5569,7 +5515,10 @@ function AppContent() {
                                       <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
                                         You have full, unlocked access to classes, assessments, and curriculum features. 
                                         Your trial ends on <strong className="font-semibold">{trial.endDate?.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</strong> 
-                                        {' '}(<span className="font-bold text-amber-700 dark:text-amber-400">{trial.daysLeft} {trial.daysLeft === 1 ? 'day' : 'days'} remaining</span>).
+                                        {' '}(<span className="font-bold text-amber-700 dark:text-amber-400">{trial.daysLeft} {trial.daysLeft === 1 ? 'day' : 'days'} remaining</span>)
+                                        {paymentAccess.paymentMode === 'monthly'
+                                          ? ` • Monthly payout plan (₹${paymentAccess.payableAmount.toLocaleString('en-IN')}/mo) begins afterward.`
+                                          : '.'}
                                       </p>
                                     </div>
                                   </div>
@@ -5579,6 +5528,33 @@ function AppContent() {
                                   >
                                     Secure Academic Gateway Pass
                                   </button>
+                                </div>
+                              )}
+
+                              {paymentAccess.paymentMode === 'monthly' && paymentAccess.isPaidForCurrentCycle && (
+                                <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                                  <div>
+                                    <h3 className="font-bold text-emerald-800 dark:text-emerald-400 text-sm">
+                                      Monthly Subscription Active — Month {paymentAccess.currentBillingCycle} Unlocked
+                                    </h3>
+                                    <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
+                                      Next monthly payout due on{' '}
+                                      <strong className="font-semibold text-slate-900 dark:text-white">
+                                        {paymentAccess.nextPaymentDueDate
+                                          ? new Date(`${paymentAccess.nextPaymentDueDate}T00:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+                                          : 'Next Month'}
+                                      </strong>
+                                      {typeof paymentAccess.daysUntilDue === 'number' && (
+                                        <span className="ml-1 font-bold text-emerald-700 dark:text-emerald-400">
+                                          ({paymentAccess.daysUntilDue} {paymentAccess.daysUntilDue === 1 ? 'day' : 'days'} remaining)
+                                        </span>
+                                      )}
+                                      {' '}• Panel locks automatically on due date until renewed.
+                                    </p>
+                                  </div>
+                                  <span className="text-xs font-bold px-3 py-1 rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 self-start md:self-auto whitespace-nowrap">
+                                    ₹{paymentAccess.payableAmount.toLocaleString('en-IN')} / month
+                                  </span>
                                 </div>
                               )}
                             </div>

@@ -9,6 +9,7 @@ import { UserPlus, Search, User, Filter, Trash2, Mail, Phone, Calendar, ArrowRig
 import { motion, AnimatePresence } from 'motion/react';
 import { COUNTRY_PHONE_CONFIGS } from '../countryPhoneData';
 import { compressImage } from '../imageUtils';
+import { getStudentPaymentAccess, buildPaidUserUpdate, buildLockedMonthlyUserUpdate } from '../utils/paymentUtils';
 
 interface EnrollmentManagerProps {
   currentUser: UserAccount;
@@ -1374,63 +1375,71 @@ export default function EnrollmentManager({
                         <div className="flex items-center gap-1.5">
                           <span className="text-[12px] font-medium text-slate-700 dark:text-slate-300">Registered</span>
                         </div>
-                        {student.paymentStatus === 'paid' ? (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (['admin', 'sub-admin'].includes(currentUser.role)) {
-                                setPaymentSettleStudent(student);
+                        {(() => {
+                          const studentAccess = getStudentPaymentAccess(student, courses);
+                          const isMonthly = studentAccess.paymentMode === 'monthly';
+                          const isPaidNow = studentAccess.isPaidForCurrentCycle;
+                          const displayFee = studentAccess.payableAmount;
+
+                          if (isPaidNow) {
+                            return (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (['admin', 'sub-admin'].includes(currentUser.role)) {
+                                    setPaymentSettleStudent(student);
+                                  }
+                                }}
+                                className={`text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1 text-left ${
+                                  ['admin', 'sub-admin'].includes(currentUser.role) ? 'hover:text-emerald-600 dark:hover:text-emerald-400 cursor-pointer' : ''
+                                }`}
+                                title={
+                                  ['admin', 'sub-admin'].includes(currentUser.role)
+                                    ? isMonthly
+                                      ? `Monthly Month ${studentAccess.currentBillingCycle} Paid • Next due: ${studentAccess.nextPaymentDueDate || 'N/A'} — Click to lock for next month`
+                                      : `Click to mark as UNPAID (Ref: ${student.paymentId || 'N/A'})`
+                                    : `Transaction Ref: ${student.paymentId || 'N/A'}`
+                                }
+                              >
+                                <span>
+                                  ₹{(student.paidAmount || displayFee).toLocaleString('en-IN')} Paid
+                                  {isMonthly ? ` • M${studentAccess.currentBillingCycle}` : ''}
+                                </span>
+                                {['admin', 'sub-admin'].includes(currentUser.role) && <Pencil className="w-2.5 h-2.5 opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />}
+                              </button>
+                            );
+                          }
+
+                          return (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (['admin', 'sub-admin'].includes(currentUser.role)) {
+                                  setPaymentSettleStudent(student);
+                                }
+                              }}
+                              className={`text-[11px] font-medium flex items-center gap-1 text-left ${
+                                studentAccess.lockReason === 'monthly-due'
+                                  ? 'text-rose-600 dark:text-rose-400 hover:text-rose-700'
+                                  : 'text-amber-600 dark:text-amber-400 hover:text-amber-700'
+                              } ${['admin', 'sub-admin'].includes(currentUser.role) ? 'cursor-pointer' : ''}`}
+                              title={
+                                ['admin', 'sub-admin'].includes(currentUser.role)
+                                  ? isMonthly
+                                    ? `Click to settle Month ${studentAccess.currentBillingCycle} & unlock panel`
+                                    : 'Click to settle fees & mark as PAID'
+                                  : 'Payment Pending'
                               }
-                            }}
-                            className={`text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1 ${
-                              ['admin', 'sub-admin'].includes(currentUser.role) ? 'hover:text-emerald-600 dark:hover:text-emerald-400 cursor-pointer' : ''
-                            }`}
-                            title={
-                              ['admin', 'sub-admin'].includes(currentUser.role)
-                                ? `Click to mark as UNPAID (Ref: ${student.paymentId || 'N/A'})`
-                                : `Transaction Ref: ${student.paymentId || 'N/A'}`
-                            }
-                          >
-                            ₹{(student.paidAmount || 9999).toLocaleString('en-IN')} Paid
-                            {['admin', 'sub-admin'].includes(currentUser.role) && <Pencil className="w-2.5 h-2.5 opacity-0 group-hover:opacity-100 transition-opacity" />}
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (['admin', 'sub-admin'].includes(currentUser.role)) {
-                                setPaymentSettleStudent(student);
-                              }
-                            }}
-                            className={`text-[11px] text-amber-600 dark:text-amber-400 font-medium flex items-center gap-1 ${
-                              ['admin', 'sub-admin'].includes(currentUser.role) ? 'hover:text-amber-700 cursor-pointer' : ''
-                            }`}
-                            title={
-                              ['admin', 'sub-admin'].includes(currentUser.role)
-                                ? 'Click to settle fees & mark as PAID'
-                                : 'Payment Pending'
-                            }
-                          >
-                            Unpaid (₹{(() => {
-                              if (!student.course || !courses || courses.length === 0) return 9999;
-                              const userCourseClean = student.course.trim().replace(/\.+$/, "").toLowerCase(); const userBatchClean = student.batch?.trim().toLowerCase() || ""; let batchMatched = undefined; if (userBatchClean) { batchMatched = courses.find(c => { const cId = c.id?.trim().toLowerCase() || ""; const cName = c.name.trim().replace(/\.+$/, "").toLowerCase(); const cCode = c.code?.trim().toLowerCase() || ""; const cBatch = c.batchNumber?.trim().toLowerCase() || ""; const isCourseMatch = cId === userCourseClean || cName === userCourseClean || cCode === userCourseClean; const isBatchMatch = cBatch === userBatchClean || cCode === userBatchClean; return isCourseMatch && isBatchMatch; }); } if (batchMatched) return batchMatched.fee || 9999;
-                              
-                              let matched = courses.find(c => {
-                                const cId = c.id?.trim().toLowerCase() || "";
-                                const cName = c.name.trim().replace(/\.+$/, "").toLowerCase();
-                                const cCode = c.code?.trim().toLowerCase() || "";
-                                return cId === userCourseClean || cName === userCourseClean || cCode === userCourseClean;
-                              });
-                              if (matched) return matched.fee || 9999;
-                              matched = courses.find(c => {
-                                const cName = c.name.trim().replace(/\.+$/, "").toLowerCase();
-                                return cName.includes(userCourseClean) || userCourseClean.includes(cName);
-                              });
-                              return (matched || courses[0])?.fee || 9999;
-                            })().toLocaleString('en-IN')})
-                            {['admin', 'sub-admin'].includes(currentUser.role) && <Pencil className="w-2.5 h-2.5 opacity-0 group-hover:opacity-100 transition-opacity" />}
-                          </button>
-                        )}
+                            >
+                              <span>
+                                {isMonthly
+                                  ? `${studentAccess.lockReason === 'monthly-due' ? `M${studentAccess.currentBillingCycle} Due` : 'Monthly Unpaid'} (₹${displayFee.toLocaleString('en-IN')}/mo)`
+                                  : `Unpaid (₹${displayFee.toLocaleString('en-IN')})`}
+                              </span>
+                              {['admin', 'sub-admin'].includes(currentUser.role) && <Pencil className="w-2.5 h-2.5 opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />}
+                            </button>
+                          );
+                        })()}
                         {student.phone && (
                           <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5" title={student.phone}>
                             {student.phone}
@@ -1932,7 +1941,7 @@ export default function EnrollmentManager({
                   const finalPhone = editPhoneRaw.replace(/\D/g, '') ? `${editPhonePrefix}${editPhoneRaw.replace(/\D/g, '')}` : '';
                   const finalFatherPhone = editFatherPhoneRaw.replace(/\D/g, '') ? `${editFatherPhonePrefix}${editFatherPhoneRaw.replace(/\D/g, '')}` : '';
 
-                  const updatedStudent: UserAccount = {
+                  const baseUpdated: UserAccount = {
                     ...editingStudent,
                     name: editName.trim(),
                     email: editEmail.trim(),
@@ -1949,11 +1958,25 @@ export default function EnrollmentManager({
                     password: editPassword.trim() || undefined,
                     batch: editBatch,
                     course: editCourse || undefined,
-                    paymentStatus: editPaymentStatus,
-                    paidAmount: editPaymentStatus === 'paid' ? (editingStudent.paidAmount || 9999) : undefined,
-                    paymentId: editPaymentStatus === 'paid' ? (editingStudent.paymentId || 'ADMIN_VERIFIED') : undefined,
                     specialization: editSpecialization.trim() || undefined,
                   };
+                  const editAccess = getStudentPaymentAccess(baseUpdated, courses);
+                  const updatedStudent: UserAccount =
+                    editPaymentStatus === 'paid'
+                      ? (editingStudent.paymentStatus === 'paid' && !editAccess.isLocked
+                          ? {
+                              ...baseUpdated,
+                              paymentStatus: 'paid',
+                              paidAmount: editingStudent.paidAmount || editAccess.payableAmount,
+                              paymentId: editingStudent.paymentId || 'ADMIN_VERIFIED',
+                            }
+                          : buildPaidUserUpdate(
+                              baseUpdated,
+                              courses,
+                              editAccess.payableAmount,
+                              editingStudent.paymentId || `ADMIN_VERIFIED_${Math.random().toString(36).substr(2, 9).toUpperCase()}`
+                            ))
+                      : buildLockedMonthlyUserUpdate(baseUpdated);
 
                   setPendingStudentUpdate(updatedStudent);
                 }}
@@ -2373,7 +2396,12 @@ export default function EnrollmentManager({
           )}
 
           {/* Quick Payment Settlement Modal */}
-          {paymentSettleStudent && (
+          {paymentSettleStudent && (() => {
+            const settleAccess = getStudentPaymentAccess(paymentSettleStudent, courses);
+            const isMonthly = settleAccess.paymentMode === 'monthly';
+            const isCurrentlyUnlockedPaid = settleAccess.isPaidForCurrentCycle;
+
+            return (
             <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
               <motion.div
                 initial={{ opacity: 0, scale: 0.95 }}
@@ -2381,7 +2409,7 @@ export default function EnrollmentManager({
                 exit={{ opacity: 0, scale: 0.95 }}
                 className="w-full max-w-md bg-white dark:bg-[#161618] rounded-2xl border border-slate-100 dark:border-white/5 p-6 shadow-2xl relative"
               >
-                {paymentSettleStudent.paymentStatus === 'paid' ? (
+                {isCurrentlyUnlockedPaid ? (
                   <>
                     <div className="flex items-center gap-3 text-rose-500 mb-4">
                       <div className="p-2.5 bg-rose-500/10 rounded-xl">
@@ -2389,7 +2417,7 @@ export default function EnrollmentManager({
                       </div>
                       <div>
                         <h3 className="text-base font-serif font-bold text-slate-900 dark:text-white">
-                          Revert Student Payment Status
+                          {isMonthly ? 'Lock Panel for Next Monthly Payout' : 'Revert Student Payment Status'}
                         </h3>
                         <p className="text-xs text-slate-400">
                           Lock Access Ledger
@@ -2398,8 +2426,17 @@ export default function EnrollmentManager({
                     </div>
 
                     <p className="text-xs text-slate-600 dark:text-gray-350 leading-relaxed mb-6">
-                      Are you sure you want to mark <strong className="font-bold text-slate-900 dark:text-white">{paymentSettleStudent.name}</strong> as <strong className="text-rose-500 font-bold">Unpaid</strong>? 
-                      This will lock them out of their student dashboard panel, requiring payment resolution or administrator override to restore access.
+                      {isMonthly ? (
+                        <>
+                          Lock <strong className="font-bold text-slate-900 dark:text-white">{paymentSettleStudent.name}</strong>'s panel and mark <strong className="text-rose-500 font-bold">Month {settleAccess.currentBillingCycle + 1} Monthly Payout Due</strong>? 
+                          Their student dashboard will stay locked until they complete the next monthly subscription payment.
+                        </>
+                      ) : (
+                        <>
+                          Are you sure you want to mark <strong className="font-bold text-slate-900 dark:text-white">{paymentSettleStudent.name}</strong> as <strong className="text-rose-500 font-bold">Unpaid</strong>? 
+                          This will lock them out of their student dashboard panel, requiring payment resolution or administrator override to restore access.
+                        </>
+                      )}
                     </p>
 
                     <div className="flex justify-end gap-3">
@@ -2414,19 +2451,13 @@ export default function EnrollmentManager({
                         type="button"
                         onClick={() => {
                           if (onUpdateStudent) {
-                            const updated: UserAccount = {
-                              ...paymentSettleStudent,
-                              paymentStatus: 'pending',
-                              paidAmount: undefined,
-                              paymentId: undefined,
-                            };
-                            onUpdateStudent(updated);
+                            onUpdateStudent(buildLockedMonthlyUserUpdate(paymentSettleStudent));
                           }
                           setPaymentSettleStudent(null);
                         }}
                         className="px-5 py-2.5 text-xs bg-rose-500 hover:bg-rose-600 text-white font-bold rounded-xl cursor-pointer transition shadow-md active:scale-[0.98]"
                       >
-                        Yes, Mark as Unpaid
+                        {isMonthly ? 'Yes, Lock for Monthly Due' : 'Yes, Mark as Unpaid'}
                       </button>
                     </div>
                   </>
@@ -2438,17 +2469,28 @@ export default function EnrollmentManager({
                       </div>
                       <div>
                         <h3 className="text-base font-serif font-bold text-slate-900 dark:text-white">
-                          Settle Student Account Payment
+                          {isMonthly
+                            ? `Settle Month ${settleAccess.currentBillingCycle} Subscription`
+                            : 'Settle Student Account Payment'}
                         </h3>
                         <p className="text-xs text-slate-400">
-                          Bypass Fee Gate
+                          {isMonthly ? 'Unlock Panel for 1 Month' : 'Bypass Fee Gate'}
                         </p>
                       </div>
                     </div>
 
                     <p className="text-xs text-slate-600 dark:text-gray-350 leading-relaxed mb-6">
-                      Are you sure you want to mark <strong className="font-bold text-slate-900 dark:text-white">{paymentSettleStudent.name}</strong> as <strong className="text-emerald-500 font-bold">Paid</strong>? 
-                      This will instantly bypass the payment gateway, register their account as fully settled, and grant them complete access to their student dashboard.
+                      {isMonthly ? (
+                        <>
+                          Mark <strong className="font-bold text-slate-900 dark:text-white">{paymentSettleStudent.name}</strong>'s <strong className="text-emerald-500 font-bold">Month {settleAccess.currentBillingCycle} (₹{settleAccess.payableAmount.toLocaleString('en-IN')})</strong> subscription as Paid? 
+                          This immediately unlocks their student panel for 1 month until the next monthly billing cycle.
+                        </>
+                      ) : (
+                        <>
+                          Are you sure you want to mark <strong className="font-bold text-slate-900 dark:text-white">{paymentSettleStudent.name}</strong> as <strong className="text-emerald-500 font-bold">Paid</strong>? 
+                          This will instantly bypass the payment gateway, register their account as fully settled, and grant them complete access to their student dashboard.
+                        </>
+                      )}
                     </p>
 
                     <div className="flex justify-end gap-3">
@@ -2463,45 +2505,22 @@ export default function EnrollmentManager({
                         type="button"
                         onClick={() => {
                           if (onUpdateStudent) {
-                            // Calculate fee helper
-                            const getFee = () => {
-                              if (!paymentSettleStudent.course || !courses || courses.length === 0) return 9999;
-                              const userCourseClean = paymentSettleStudent.course.trim().replace(/\.+$/, "").toLowerCase(); const userBatchClean = paymentSettleStudent.batch?.trim().toLowerCase() || ""; let batchMatched = undefined; if (userBatchClean) { batchMatched = courses.find(c => { const cId = c.id?.trim().toLowerCase() || ""; const cName = c.name.trim().replace(/\.+$/, "").toLowerCase(); const cCode = c.code?.trim().toLowerCase() || ""; const cBatch = c.batchNumber?.trim().toLowerCase() || ""; const isCourseMatch = cId === userCourseClean || cName === userCourseClean || cCode === userCourseClean; const isBatchMatch = cBatch === userBatchClean || cCode === userBatchClean; return isCourseMatch && isBatchMatch; }); } if (batchMatched) return batchMatched.fee || 9999;
-                              let matched = courses.find(c => {
-                                const cId = c.id?.trim().toLowerCase() || "";
-                                const cName = c.name.trim().replace(/\.+$/, "").toLowerCase();
-                                const cCode = c.code?.trim().toLowerCase() || "";
-                                return cId === userCourseClean || cName === userCourseClean || cCode === userCourseClean;
-                              });
-                              if (matched) return matched.fee || 9999;
-                              matched = courses.find(c => {
-                                const cName = c.name.trim().replace(/\.+$/, "").toLowerCase();
-                                return cName.includes(userCourseClean) || userCourseClean.includes(cName);
-                              });
-                              return (matched || courses[0])?.fee || 9999;
-                            };
-
-                            const fee = getFee();
-                            const updated: UserAccount = {
-                              ...paymentSettleStudent,
-                              paymentStatus: 'paid',
-                              paidAmount: fee,
-                              paymentId: 'ADMIN_VERIFIED_' + Math.random().toString(36).substr(2, 9).toUpperCase(),
-                            };
-                            onUpdateStudent(updated);
+                            const adminRef = 'ADMIN_VERIFIED_' + Math.random().toString(36).substr(2, 9).toUpperCase();
+                            onUpdateStudent(buildPaidUserUpdate(paymentSettleStudent, courses, settleAccess.payableAmount, adminRef));
                           }
                           setPaymentSettleStudent(null);
                         }}
                         className="px-5 py-2.5 text-xs bg-emerald-500 hover:bg-emerald-600 text-white font-bold rounded-xl cursor-pointer transition shadow-md active:scale-[0.98]"
                       >
-                        Yes, Mark as Paid
+                        {isMonthly ? `Mark Month ${settleAccess.currentBillingCycle} Paid` : 'Yes, Mark as Paid'}
                       </button>
                     </div>
                   </>
                 )}
               </motion.div>
             </div>
-          )}
+            );
+          })()}
 
           {/* Interview Scheduler Modal */}
           {schedulingRequest && (

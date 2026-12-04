@@ -22,6 +22,7 @@ import {
 import { UserAccount, Course, AppNotification } from '../types';
 import Logo from './Logo';
 import learnoraRazorpayLogo from '../assets/images/learnora_razorpay_logo.png';
+import { getStudentPaymentAccess, buildPaidUserUpdate } from '../utils/paymentUtils';
 
 interface RazorpayPaymentProps {
   currentUser: UserAccount;
@@ -58,63 +59,16 @@ export const RazorpayPayment: React.FC<RazorpayPaymentProps> = ({
   const [upiId, setUpiId] = useState(`${currentUser.username || 'student'}@paytm`);
   const [checkoutError, setCheckoutError] = useState('');
 
-  // Course Fee properties
-  const activeCourse = (() => {
-    if (!currentUser.course || !courses || courses.length === 0) return undefined;
-    
-    const userCourseClean = currentUser.course.trim().replace(/\.+$/, "").toLowerCase();
-    const userBatchClean = currentUser.batch?.trim().toLowerCase() || "";
-    
-    // 1. Exact or normalized check with batch/code matching if batch is provided
-    let matched = undefined;
-    if (userBatchClean) {
-      matched = courses.find(c => {
-        const cId = c.id?.trim().toLowerCase() || "";
-        const cName = c.name.trim().replace(/\.+$/, "").toLowerCase();
-        const cCode = c.code?.trim().toLowerCase() || "";
-        const cBatch = c.batchNumber?.trim().toLowerCase() || "";
-        
-        const isCourseMatch = cId === userCourseClean || cName === userCourseClean || cCode === userCourseClean;
-        const isBatchMatch = cBatch === userBatchClean || cCode === userBatchClean;
-        return isCourseMatch && isBatchMatch;
-      });
-    }
-    
-    if (matched) return matched;
-    
-    // 2. Exact or normalized check (casing, trailing period, code/id matching) - fallback
-    matched = courses.find(c => {
-      const cId = c.id?.trim().toLowerCase() || "";
-      const cName = c.name.trim().replace(/\.+$/, "").toLowerCase();
-      const cCode = c.code?.trim().toLowerCase() || "";
-      return cId === userCourseClean || cName === userCourseClean || cCode === userCourseClean;
-    });
-    
-    if (matched) return matched;
-    
-    // 3. Substring matching check (e.g. if one contains the other) - fallback
-    matched = courses.find(c => {
-      const cName = c.name.trim().replace(/\.+$/, "").toLowerCase();
-      return cName.includes(userCourseClean) || userCourseClean.includes(cName);
-    });
-    
-    return matched || courses[0];
-  })();
-  const courseFee = activeCourse?.fee || 9999;
+  // Course Fee & Payment Mode properties via shared helper
+  const paymentAccess = getStudentPaymentAccess(currentUser, courses);
+  const activeCourse = paymentAccess.course || courses[0];
+  const paymentMode = paymentAccess.paymentMode;
+  const isMonthlyPlan = paymentMode === 'monthly';
+  const courseFee = activeCourse?.fee ?? paymentAccess.payableAmount ?? 9999;
   const courseName = activeCourse?.name || 'Classroom Academic Course';
-
-  const isTrialExpired = (() => {
-    if (!activeCourse || !activeCourse.trialDays) return false;
-    const startDateStr = activeCourse.publishDate || activeCourse.createdDate || '';
-    if (!startDateStr) return false;
-    const startDate = new Date(startDateStr);
-    startDate.setHours(0,0,0,0);
-    const now = new Date();
-    const endDate = new Date(startDate);
-    endDate.setDate(endDate.getDate() + activeCourse.trialDays);
-    endDate.setHours(23, 59, 59, 999);
-    return now.getTime() > endDate.getTime();
-  })();
+  const isTrialExpired = paymentAccess.lockReason === 'trial-expired';
+  const isMonthlyDue = paymentAccess.lockReason === 'monthly-due';
+  const currentCycle = paymentAccess.currentBillingCycle;
 
   // Format currency
   const formatSalary = (val: number) => {
@@ -165,16 +119,10 @@ export const RazorpayPayment: React.FC<RazorpayPaymentProps> = ({
     setLoading(false);
     const currentDate = new Date().toISOString().split('T')[0];
 
-    // Update users state
+    // Update users state with one-shot or monthly subscription cycle data
     setUsers(prev => prev.map(u => {
       if (u.id === currentUser.id) {
-        return {
-          ...u,
-          paymentStatus: 'paid',
-          paymentId: paymentId,
-          paymentDate: currentDate,
-          paidAmount: courseFee
-        };
+        return buildPaidUserUpdate(u, courses, courseFee, paymentId);
       }
       return u;
     }));
@@ -189,8 +137,12 @@ export const RazorpayPayment: React.FC<RazorpayPaymentProps> = ({
     // Push success notification
     const positiveNotif: AppNotification = {
       id: `pay-notif-${Date.now()}`,
-      title: '💳 Payment Captured & Verified Successfully!',
-      message: `Your administrative registration fee of ${formatSalary(courseFee)} has been cataloged under Transaction ID: ${paymentId}. All class platforms, schedules, and analytics profiles are now active.`,
+      title: isMonthlyPlan
+        ? `💳 Month ${currentCycle} Subscription Paid & Panel Unlocked!`
+        : '💳 Payment Captured & Verified Successfully!',
+      message: isMonthlyPlan
+        ? `Your monthly subscription payment of ${formatSalary(courseFee)} for Month ${currentCycle} has been verified under Transaction ID: ${paymentId}. Your student panel is now unlocked for this billing month.`
+        : `Your administrative registration fee of ${formatSalary(courseFee)} has been cataloged under Transaction ID: ${paymentId}. All class platforms, schedules, and analytics profiles are now active.`,
       timestamp: new Date().toISOString(),
       read: false,
       type: 'general',
@@ -241,7 +193,9 @@ export const RazorpayPayment: React.FC<RazorpayPaymentProps> = ({
         amount: orderData.amount,
         currency: orderData.currency || "INR",
         name: "Learnora",
-        description: `Enrollment Fee: ${courseName}`,
+        description: isMonthlyPlan
+          ? `Monthly Payout (Month ${currentCycle}): ${courseName}`
+          : `One-Shot Enrollment Fee: ${courseName}`,
         image: logoImage,
         order_id: orderData.orderId,
         handler: function (response: any) {
@@ -293,16 +247,10 @@ export const RazorpayPayment: React.FC<RazorpayPaymentProps> = ({
       const generatedId = `pay_${Math.random().toString(36).substring(2, 11).toUpperCase()}`;
       const currentDate = new Date().toISOString().split('T')[0];
 
-      // Update users state
+      // Update users state with one-shot or monthly subscription cycle data
       setUsers(prev => prev.map(u => {
         if (u.id === currentUser.id) {
-          return {
-            ...u,
-            paymentStatus: 'paid',
-            paymentId: generatedId,
-            paymentDate: currentDate,
-            paidAmount: courseFee
-          };
+          return buildPaidUserUpdate(u, courses, courseFee, generatedId);
         }
         return u;
       }));
@@ -317,8 +265,12 @@ export const RazorpayPayment: React.FC<RazorpayPaymentProps> = ({
       // Push success notification
       const positiveNotif: AppNotification = {
         id: `pay-notif-${Date.now()}`,
-        title: '💳 Payment Captured & Verified Successfully!',
-        message: `Your administrative registration fee of ${formatSalary(courseFee)} has been cataloged under Transaction ID: ${generatedId}. All class platforms, schedules, and analytics profiles are now active.`,
+        title: isMonthlyPlan
+          ? `💳 Month ${currentCycle} Subscription Paid & Panel Unlocked!`
+          : '💳 Payment Captured & Verified Successfully!',
+        message: isMonthlyPlan
+          ? `Your monthly subscription payment of ${formatSalary(courseFee)} for Month ${currentCycle} has been verified under Transaction ID: ${generatedId}. Your student panel is now unlocked for this billing month.`
+          : `Your administrative registration fee of ${formatSalary(courseFee)} has been cataloged under Transaction ID: ${generatedId}. All class platforms, schedules, and analytics profiles are now active.`,
         timestamp: new Date().toISOString(),
         read: false,
         type: 'general',
@@ -349,10 +301,17 @@ export const RazorpayPayment: React.FC<RazorpayPaymentProps> = ({
                       <Lock className="w-3.5 h-3.5 animate-pulse" />
                       FREE TRIAL EXPIRED (GATEWAY LOCKED)
                     </div>
+                  ) : isMonthlyDue ? (
+                    <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-rose-500/15 border border-rose-500/20 rounded-full text-[11px] font-bold text-rose-600 dark:text-rose-400 mb-3 tracking-wide">
+                      <Lock className="w-3.5 h-3.5 animate-pulse" />
+                      MONTHLY PAYOUT DUE — MONTH {currentCycle} (PANEL LOCKED)
+                    </div>
                   ) : (
                     <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-500/15 border border-amber-500/20 rounded-full text-[11px] font-bold text-amber-600 dark:text-amber-400 mb-3 tracking-wide">
                       <Lock className="w-3.5 h-3.5" />
-                      ACADEMIC GATEWAY LOCKED
+                      {isMonthlyPlan
+                        ? `MONTHLY SUBSCRIPTION — MONTH ${currentCycle} LOCKED`
+                        : 'ONE-SHOT PAYMENT — GATEWAY LOCKED'}
                     </div>
                   )}
                   <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
@@ -361,10 +320,18 @@ export const RazorpayPayment: React.FC<RazorpayPaymentProps> = ({
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 pb-2 leading-relaxed">
                     {isTrialExpired ? (
                       <>
-                        Your <strong className="text-red-500 font-semibold">{activeCourse?.trialDays}-day free trial period</strong> has completed and your learning portal access is now locked. To reactivate your classroom syllabus, live classes, assessments, and progress records, please settle your enrollment dues securely via Razorpay.
+                        Your <strong className="text-red-500 font-semibold">{activeCourse?.trialDays}-day free trial period</strong> has completed and your learning portal access is now locked. To reactivate your classroom syllabus, live classes, assessments, and progress records, please settle your {isMonthlyPlan ? `Month ${currentCycle} monthly subscription` : 'one-shot enrollment dues'} securely via Razorpay.
+                      </>
+                    ) : isMonthlyDue ? (
+                      <>
+                        Your monthly subscription cycle has ended{paymentAccess.nextPaymentDueDate ? ` (due ${paymentAccess.nextPaymentDueDate})` : ''}. Your student panel is locked until <strong className="text-slate-800 dark:text-zinc-200 font-semibold">Month {currentCycle}</strong> payment is completed. Pay securely below to immediately unlock your panel for the next month.
+                      </>
+                    ) : isMonthlyPlan ? (
+                      <>
+                        This course follows a <strong className="text-slate-800 dark:text-zinc-200 font-semibold">Monthly Payout subscription</strong>. Complete your Month {currentCycle} payment below via Razorpay to unlock your student panel for the next 1 month.
                       </>
                     ) : (
-                      "Welcome to the digital portal. To activate your official classroom syllabus, lecture calendar, live classes, assignment pipeline, and reports, please settle your enrollment dues securely via Razorpay."
+                      "Welcome to the digital portal. This course uses a single-time One-Shot Payment. Pay once securely via Razorpay to permanently unlock your classroom syllabus, live classes, assignment pipeline, and reports."
                     )}
                   </p>
                 </div>
@@ -386,8 +353,10 @@ export const RazorpayPayment: React.FC<RazorpayPaymentProps> = ({
                       <p className="font-extrabold text-slate-800 dark:text-zinc-200 mt-0.5">{courseName}</p>
                     </div>
                     <div>
-                      <p className="text-slate-450 dark:text-zinc-500">Academic Month</p>
-                      <p className="font-extrabold text-slate-800 dark:text-zinc-200 mt-0.5">Month {currentUser.currentMonth || 1}</p>
+                      <p className="text-slate-450 dark:text-zinc-500">Payment Mode</p>
+                      <p className="font-extrabold text-slate-800 dark:text-zinc-200 mt-0.5">
+                        {isMonthlyPlan ? `Monthly Payout (Cycle ${currentCycle})` : 'One-Shot (Single Payment)'}
+                      </p>
                     </div>
                   </div>
                 </div>
@@ -437,8 +406,13 @@ export const RazorpayPayment: React.FC<RazorpayPaymentProps> = ({
                 {/* Razorpay Call to action */}
                 <div className="pt-4 border-t border-slate-150 dark:border-white/5 flex flex-col sm:flex-row items-center gap-4 justify-between">
                   <div className="text-left w-full sm:w-auto">
-                    <p className="text-[11px] text-slate-450 dark:text-zinc-500 uppercase font-bold tracking-wider">Amount Payable</p>
-                    <p className="text-3xl font-extrabold text-indigo-600 dark:text-indigo-400 mt-0.5">{formatSalary(courseFee)}</p>
+                    <p className="text-[11px] text-slate-450 dark:text-zinc-500 uppercase font-bold tracking-wider">
+                      {isMonthlyPlan ? `Month ${currentCycle} Payable` : 'One-Shot Amount Payable'}
+                    </p>
+                    <p className="text-3xl font-extrabold text-indigo-600 dark:text-indigo-400 mt-0.5">
+                      {formatSalary(courseFee)}
+                      {isMonthlyPlan && <span className="text-sm font-bold text-slate-500 dark:text-zinc-400 ml-1">/ month</span>}
+                    </p>
                   </div>
 
                   <button
@@ -454,7 +428,7 @@ export const RazorpayPayment: React.FC<RazorpayPaymentProps> = ({
                       </>
                     ) : (
                       <>
-                        Pay Fees via Razorpay
+                        {isMonthlyPlan ? `Pay Month ${currentCycle} via Razorpay` : 'Pay Fees via Razorpay'}
                         <ArrowRight className="w-4 h-4" />
                       </>
                     )}
@@ -477,8 +451,16 @@ export const RazorpayPayment: React.FC<RazorpayPaymentProps> = ({
             {/* Right side: Summary widget */}
             <div className="md:col-span-5 space-y-6">
               <div className="bg-slate-550/5 dark:bg-zinc-950/20 border border-slate-200 dark:border-white/5 rounded-3xl p-6 shadow-xs relative">
-                <h3 className="text-base font-bold text-slate-900 dark:text-zinc-100 mb-4 pb-2 border-b border-slate-100 dark:border-white/5">Order Overview</h3>
+                <h3 className="text-base font-bold text-slate-900 dark:text-zinc-100 mb-4 pb-2 border-b border-slate-100 dark:border-white/5">
+                  {isMonthlyPlan ? `Month ${currentCycle} Order Overview` : 'Order Overview'}
+                </h3>
                 <div className="space-y-3.5 text-xs">
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Billing Plan</span>
+                    <span className="font-bold text-slate-800 dark:text-zinc-200">
+                      {isMonthlyPlan ? 'Monthly Subscription' : 'One-Shot Payment'}
+                    </span>
+                  </div>
                   <div className="flex justify-between">
                     <span className="text-slate-500">Course Base Tuition</span>
                     <span className="font-semibold text-slate-800 dark:text-zinc-200">{formatSalary(courseFee * 0.846)}</span>
@@ -494,15 +476,39 @@ export const RazorpayPayment: React.FC<RazorpayPaymentProps> = ({
                   
                   <div className="pt-3 border-t border-dashed border-slate-200 dark:border-white/10 flex justify-between text-sm">
                     <span className="font-bold text-slate-950 dark:text-white">Aggregate Outstanding</span>
-                    <span className="font-extrabold text-indigo-600 dark:text-indigo-400">{formatSalary(courseFee)}</span>
+                    <span className="font-extrabold text-indigo-600 dark:text-indigo-400">
+                      {formatSalary(courseFee)}{isMonthlyPlan ? '/mo' : ''}
+                    </span>
                   </div>
                 </div>
+
+                {isMonthlyPlan && currentUser.monthlyPaymentHistory && currentUser.monthlyPaymentHistory.length > 0 && (
+                  <div className="mt-6 pt-4 border-t border-slate-100 dark:border-white/5 space-y-2">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
+                      Previous Monthly Payouts ({currentUser.monthlyPaymentHistory.length})
+                    </p>
+                    <div className="space-y-1.5 max-h-28 overflow-y-auto pr-1">
+                      {currentUser.monthlyPaymentHistory.slice().reverse().map(item => (
+                        <div key={item.id} className="flex items-center justify-between text-[11px] px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-white/[0.02] border border-slate-100 dark:border-white/5">
+                          <span className="font-semibold text-slate-700 dark:text-zinc-300">
+                            Month {item.monthNumber} • {item.date}
+                          </span>
+                          <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                            {formatSalary(item.amount)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 <div className="mt-8 pt-6 border-t border-slate-100 dark:border-white/5 space-y-4">
                   <div className="flex items-center gap-2.5">
                     <div className="w-1.5 h-1.5 rounded-full bg-slate-355 dark:bg-zinc-650" />
                     <p className="text-[10.5px] text-slate-450 dark:text-zinc-500 leading-tight">
-                      On successful verification, access classes instantly.
+                      {isMonthlyPlan
+                        ? 'Unlocks your student panel immediately for 1 month until the next billing cycle.'
+                        : 'On successful verification, access classes permanently.'}
                     </p>
                   </div>
                   <div className="flex items-center gap-2.5">

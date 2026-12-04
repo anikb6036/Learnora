@@ -387,21 +387,28 @@ export default function CourseDetailsPage({ courseId, courses, onBack, onEnroll,
               {/* Price Display */}
               <div className="bg-transparent p-4 rounded-2xl border border-slate-200/80 dark:border-zinc-700/60 space-y-1">
                 <div className="flex items-baseline justify-between">
-                  <span className="text-xs font-bold text-slate-500 dark:text-zinc-400 uppercase tracking-wider">Total Course Fee</span>
+                  <span className="text-xs font-bold text-slate-500 dark:text-zinc-400 uppercase tracking-wider">
+                    {selectedCourse.paymentMode === 'monthly' ? 'Monthly Subscription Fee' : 'One-Shot Course Fee'}
+                  </span>
                   <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 bg-transparent px-2 py-0.5 rounded">
-                    Scholarship Eligible
+                    {selectedCourse.paymentMode === 'monthly' ? 'Monthly Payout' : 'Single Payment'}
                   </span>
                 </div>
                 <div className="flex items-baseline gap-2 pt-1">
                   <span className="text-3xl font-black text-slate-900 dark:text-white tracking-tight">
                     ₹{(selectedCourse.fee || 14999).toLocaleString('en-IN')}
+                    {selectedCourse.paymentMode === 'monthly' && (
+                      <span className="text-sm font-bold text-slate-500 dark:text-zinc-400 ml-1">/ month</span>
+                    )}
                   </span>
                   <span className="text-xs text-slate-400 dark:text-zinc-500 line-through">
-                    ₹{((selectedCourse.fee || 14999) * 1.4).toLocaleString('en-IN')}
+                    ₹{Math.round((selectedCourse.fee || 14999) * 1.4).toLocaleString('en-IN')}
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-500 dark:text-zinc-400 pt-1">
-                  Includes full LMS portal access, live classes, exams, & certificate.
+                  {selectedCourse.paymentMode === 'monthly'
+                    ? 'Billed monthly — student panel unlocks each month after subscription payment.'
+                    : 'Includes full LMS portal access, live classes, exams, & certificate.'}
                 </p>
               </div>
 
@@ -412,6 +419,15 @@ export default function CourseDetailsPage({ courseId, courses, onBack, onEnroll,
                     <Clock className="w-4 h-4 text-black dark:text-white" /> Duration
                   </span>
                   <span className="font-bold text-slate-900 dark:text-white">{durationLabel}</span>
+                </div>
+
+                <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-zinc-800">
+                  <span className="flex items-center gap-2 text-slate-500 dark:text-zinc-400">
+                    <BookOpen className="w-4 h-4 text-black dark:text-white" /> Payment Mode
+                  </span>
+                  <span className="font-bold text-slate-900 dark:text-white">
+                    {selectedCourse.paymentMode === 'monthly' ? 'Monthly Subscription' : 'One-Shot (Single Pay)'}
+                  </span>
                 </div>
 
                 <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-zinc-800">

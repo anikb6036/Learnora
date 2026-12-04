@@ -4,6 +4,7 @@
  */
 
 export type UserRole = 'admin' | 'sub-admin' | 'instructor' | 'student';
+export type PaymentMode = 'one-shot' | 'monthly';
 
 export interface VoiceNote {
   id: string;
@@ -39,6 +40,16 @@ export interface UserAccount {
   paymentId?: string; // Razorpay transaction ref ID
   paymentDate?: string; // Razorpay payment date
   paidAmount?: number; // Razorpay paid amount in INR
+  nextPaymentDueDate?: string; // YYYY-MM-DD when next monthly payout is due
+  paidMonths?: number[]; // Paid cycle numbers for monthly subscription courses
+  monthlyPaymentHistory?: {
+    id: string;
+    monthNumber: number;
+    amount: number;
+    date: string;
+    paymentId: string;
+    nextDueDate?: string;
+  }[];
   voiceNotes?: VoiceNote[]; // Voice notes transcribed by Web Speech API
 }
 
@@ -161,7 +172,8 @@ export interface Course {
   admissionLastDate?: string;
   durationMonths?: number;
   durationUnit?: 'months' | 'weeks';
-  fee?: number; // Course enrollment fee in INR
+  fee?: number; // Course enrollment fee in INR (or monthly fee when paymentMode === 'monthly')
+  paymentMode?: PaymentMode; // 'one-shot' single-time payment or 'monthly' recurring subscription
   imageUrl?: string; // Optional cover image URL or Base64 string
   roadmap?: {
     month: number;
@@ -175,6 +187,7 @@ export interface MasterCourse {
   id: string;
   name: string;
   fee?: number;
+  paymentMode?: PaymentMode; // Default payment mode for batches published from this blueprint
   durationMonths?: number;
   durationUnit?: 'months' | 'weeks';
   description?: string;

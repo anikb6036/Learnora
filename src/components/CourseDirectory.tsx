@@ -30,6 +30,7 @@ import {
   GraduationCap
 } from 'lucide-react';
 import { Course, UserAccount } from '../types';
+import { getStudentPaymentAccess } from '../utils/paymentUtils';
 
 const ProgressRing: React.FC<{ type: 'empty' | 'partial' | 'full' }> = ({ type }) => {
   if (type === 'full') {
@@ -604,8 +605,8 @@ export const CourseDirectory: React.FC<CourseDirectoryProps> = ({
                           ringType: 'partial' as const
                         },
                         {
-                          label: "Tuition Fee tier",
-                          value: new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(c.fee || 14999),
+                          label: "Tuition Fee & Mode",
+                          value: `${new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(c.fee || 14999)}${c.paymentMode === 'monthly' ? '/mo (Monthly)' : ' (One-Shot)'}`,
                           ringType: 'partial' as const
                         },
                         {
@@ -690,7 +691,7 @@ export const CourseDirectory: React.FC<CourseDirectoryProps> = ({
                             
                             return isCourseMatch;
                           });
-                          const paidStudents = courseStudents.filter(u => u.paymentStatus === 'paid');
+                          const paidStudents = courseStudents.filter(u => getStudentPaymentAccess(u, courses).isPaidForCurrentCycle);
                           const totalFeeCollected = paidStudents.length * (c.fee || 14999);
                           const pendingDuesCount = courseStudents.length - paidStudents.length;
                           const totalPotentialRevenue = courseStudents.length * (c.fee || 14999);
@@ -784,6 +785,10 @@ export const CourseDirectory: React.FC<CourseDirectoryProps> = ({
                                       </thead>
                                       <tbody className="divide-y divide-zinc-100 dark:divide-white/[0.03] text-slate-700 dark:text-zinc-300">
                                         {searchedStudents.map(student => {
+                                          const sAccess = getStudentPaymentAccess(student, courses);
+                                          const statusLabel = sAccess.isPaidForCurrentCycle
+                                            ? (sAccess.paymentMode === 'monthly' ? `Paid (M${sAccess.currentBillingCycle})` : 'Paid')
+                                            : (sAccess.lockReason === 'monthly-due' ? `Due (M${sAccess.currentBillingCycle})` : 'Pending');
                                           return (
                                             <tr key={student.id} className="hover:bg-slate-50/50 dark:hover:bg-white/[0.01]">
                                               <td className="py-2.5 font-semibold flex items-center gap-1.5 font-sans">
@@ -798,11 +803,13 @@ export const CourseDirectory: React.FC<CourseDirectoryProps> = ({
                                               </td>
                                               <td className="py-2.5 text-right">
                                                 <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase ${
-                                                  student.paymentStatus === 'paid' 
+                                                  sAccess.isPaidForCurrentCycle
                                                     ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' 
-                                                    : 'bg-amber-500/10 text-amber-605 dark:text-amber-400'
+                                                    : sAccess.lockReason === 'monthly-due'
+                                                      ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400'
+                                                      : 'bg-amber-500/10 text-amber-605 dark:text-amber-400'
                                                 }`}>
-                                                  {student.paymentStatus === 'paid' ? 'Paid' : 'Pending'}
+                                                  {statusLabel}
                                                 </span>
                                               </td>
                                             </tr>

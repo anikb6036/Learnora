@@ -1513,9 +1513,14 @@ export default function HomePage({ isDark, onEnterPortal, courses = [], onNaviga
                               {/* Duration & Fee breakdown */}
                               <div className="mt-3 flex items-center justify-between border-t border-slate-100 dark:border-zinc-800/80 pt-2.5">
                                 <div className="flex flex-col">
-                                  <span className="text-[8.5px] text-slate-400 dark:text-zinc-500 font-bold uppercase tracking-wider">Course Fee</span>
+                                  <span className="text-[8.5px] text-slate-400 dark:text-zinc-500 font-bold uppercase tracking-wider">
+                                    {course.paymentMode === 'monthly' ? 'Monthly Payout' : 'One-Shot Fee'}
+                                  </span>
                                   <span className="text-sm font-black text-slate-900 dark:text-white tracking-tight mt-0.5">
                                     <span className="mr-1 inline-block font-sans font-black">₹</span>{(course.fee || 14999).toLocaleString('en-IN')}
+                                    {course.paymentMode === 'monthly' && (
+                                      <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 ml-0.5">/mo</span>
+                                    )}
                                   </span>
                                 </div>
                                 <div className="bg-slate-100 dark:bg-zinc-800 px-2 py-0.5 rounded-lg border border-slate-200 dark:border-zinc-700 text-center">

@@ -4,8 +4,8 @@
  */
 
 import React, { useState } from 'react';
-import { UserAccount, ClassSchedule, StudentBatch, Course, MasterCourse, ProgressRecord } from '../types';
-import { Calendar, Clock, MapPin, Users, Plus, CheckCircle, Ban, Filter, Search, User, Trash2, GraduationCap, Sparkles, Pencil, Download, BookOpen, GitBranch, GitCommit, X, Image as ImageIcon, Upload, Video, ExternalLink, Settings } from 'lucide-react';
+import { UserAccount, ClassSchedule, StudentBatch, Course, MasterCourse, ProgressRecord, PaymentMode } from '../types';
+import { Calendar, Clock, MapPin, Users, Plus, CheckCircle, Ban, Filter, Search, User, Trash2, GraduationCap, Sparkles, Pencil, Download, BookOpen, GitBranch, GitCommit, X, Image as ImageIcon, Upload, Video, ExternalLink, Settings, CreditCard, Repeat } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import GoogleSignInButton from './GoogleSignInButton';
 import { createMeetSpace, getMeetAccessToken, signInWithGoogleMeet, MeetAccessType } from '../googleMeet';
@@ -215,6 +215,7 @@ export default function ScheduleManager({
   const [newCourseAdmissionLastDate, setNewCourseAdmissionLastDate] = useState('2026-06-14');
   const [newCourseBatchNumber, setNewCourseBatchNumber] = useState('');
   const [newCourseFee, setNewCourseFee] = useState('14999');
+  const [newCoursePaymentMode, setNewCoursePaymentMode] = useState<PaymentMode>('one-shot');
   const [newCourseImageUrl, setNewCourseImageUrl] = useState('');
   const [newCourseTrialEnabled, setNewCourseTrialEnabled] = useState(false);
   const [newCourseTrialDays, setNewCourseTrialDays] = useState('7');
@@ -233,6 +234,7 @@ export default function ScheduleManager({
   const [newMasterDurationUnit, setNewMasterDurationUnit] = useState<'months' | 'weeks'>('months');
   const [newMasterDesc, setNewMasterDesc] = useState('');
   const [newMasterFee, setNewMasterFee] = useState('14999');
+  const [newMasterPaymentMode, setNewMasterPaymentMode] = useState<PaymentMode>('one-shot');
   const [newMasterTrialEnabled, setNewMasterTrialEnabled] = useState(false);
   const [newMasterTrialDays, setNewMasterTrialDays] = useState('7');
   const [masterRoadmap, setMasterRoadmap] = useState<{ month: number; title: string; description: string }[]>([]);
@@ -243,6 +245,7 @@ export default function ScheduleManager({
   const [selectedMasterId, setSelectedMasterId] = useState('');
   const [customBatchName, setCustomBatchName] = useState('');
   const [publishFee, setPublishFee] = useState('14999');
+  const [publishPaymentMode, setPublishPaymentMode] = useState<PaymentMode>('one-shot');
   const [publishTrialEnabled, setPublishTrialEnabled] = useState(false);
   const [publishTrialDays, setPublishTrialDays] = useState('7');
   const [publishBatchDate, setPublishBatchDate] = useState(() => {
@@ -258,7 +261,7 @@ export default function ScheduleManager({
   const [publishStatus, setPublishStatus] = useState<'ongoing' | 'upcoming' | 'completed'>('upcoming');
   const [publishImageUrl, setPublishImageUrl] = useState('');
 
-  // Auto-sync cover image and trial days from master curriculum when selected
+  // Auto-sync cover image, payment mode, fee, and trial days from master curriculum when selected
   React.useEffect(() => {
     if (selectedMasterId) {
       const matched = masterCourses.find(m => m.id === selectedMasterId);
@@ -268,6 +271,10 @@ export default function ScheduleManager({
         setPublishImageUrl('');
       }
       if (matched) {
+        setPublishPaymentMode(matched.paymentMode || 'one-shot');
+        if (matched.fee !== undefined) {
+          setPublishFee(String(matched.fee));
+        }
         if (matched.trialDays) {
           setPublishTrialEnabled(true);
           setPublishTrialDays(String(matched.trialDays));
@@ -278,6 +285,7 @@ export default function ScheduleManager({
       }
     } else {
       setPublishImageUrl('');
+      setPublishPaymentMode('one-shot');
       setPublishTrialEnabled(false);
       setPublishTrialDays('7');
     }
@@ -707,6 +715,7 @@ export default function ScheduleManager({
           durationUnit: newCourseDurationUnit,
           roadmap: roadmapDetails,
           fee: finalFee,
+          paymentMode: newCoursePaymentMode,
           imageUrl: newCourseImageUrl || undefined,
           trialDays: finalTrialDays
         });
@@ -727,6 +736,7 @@ export default function ScheduleManager({
           durationUnit: newCourseDurationUnit,
           roadmap: roadmapDetails,
           fee: finalFee,
+          paymentMode: newCoursePaymentMode,
           imageUrl: newCourseImageUrl || undefined,
           trialDays: finalTrialDays
         });
@@ -737,6 +747,7 @@ export default function ScheduleManager({
     setNewCourseWeeks('');
     setNewCourseDesc('');
     setNewCourseFee('14999');
+    setNewCoursePaymentMode('one-shot');
     setNewCourseStatus('upcoming');
     setNewCoursePublishDate('2026-06-15');
     setNewCourseAdmissionLastDate('2026-06-14');
@@ -759,6 +770,7 @@ export default function ScheduleManager({
     setNewCourseDurationUnit(course.durationUnit || 'months');
     setRoadmapDetails(course.roadmap || []);
     setNewCourseFee(course.fee ? String(course.fee) : '14999');
+    setNewCoursePaymentMode(course.paymentMode || 'one-shot');
     setNewCourseImageUrl(course.imageUrl || '');
     setNewCourseTrialEnabled(!!course.trialDays);
     setNewCourseTrialDays(course.trialDays ? String(course.trialDays) : '7');
@@ -777,6 +789,7 @@ export default function ScheduleManager({
     setNewCourseWeeks('');
     setNewCourseDesc('');
     setNewCourseFee('14999');
+    setNewCoursePaymentMode('one-shot');
     setNewCourseStatus('upcoming');
     setNewCoursePublishDate('2026-06-15');
     setNewCourseAdmissionLastDate('2026-06-14');
@@ -807,6 +820,7 @@ export default function ScheduleManager({
           description: newMasterDesc.trim() || undefined,
           roadmap: masterRoadmap,
           fee: finalMasterFee,
+          paymentMode: newMasterPaymentMode,
           trialDays: finalTrialDays
         });
       }
@@ -820,6 +834,7 @@ export default function ScheduleManager({
           description: newMasterDesc.trim() || undefined,
           roadmap: masterRoadmap,
           fee: finalMasterFee,
+          paymentMode: newMasterPaymentMode,
           trialDays: finalTrialDays
         });
       }
@@ -830,6 +845,7 @@ export default function ScheduleManager({
     setNewMasterDurationUnit('months');
     setNewMasterDesc('');
     setNewMasterFee('14999');
+    setNewMasterPaymentMode('one-shot');
     setNewMasterTrialEnabled(false);
     setNewMasterTrialDays('7');
     setMasterRoadmap([]);
@@ -844,6 +860,7 @@ export default function ScheduleManager({
     setNewMasterDesc(master.description || '');
     setMasterRoadmap(master.roadmap || []);
     setNewMasterFee(master.fee ? String(master.fee) : '14999');
+    setNewMasterPaymentMode(master.paymentMode || 'one-shot');
     setNewMasterTrialEnabled(!!master.trialDays);
     setNewMasterTrialDays(master.trialDays ? String(master.trialDays) : '7');
     setCourseDashboardSubTab('master');
@@ -856,6 +873,7 @@ export default function ScheduleManager({
     setNewMasterDurationUnit('months');
     setNewMasterDesc('');
     setNewMasterFee('14999');
+    setNewMasterPaymentMode('one-shot');
     setNewMasterTrialEnabled(false);
     setNewMasterTrialDays('7');
     setMasterRoadmap([]);
@@ -868,7 +886,10 @@ export default function ScheduleManager({
     const matchedMaster = masterCourses.find(m => m.id === selectedMasterId);
     if (!matchedMaster) return;
 
-    const finalPublishFee = parseInt(publishFee) || matchedMaster.fee || 14999;
+    const parsedPublishFee = Number(publishFee);
+    const finalPublishFee = Number.isFinite(parsedPublishFee) && parsedPublishFee >= 0
+      ? parsedPublishFee
+      : (matchedMaster.fee || 14999);
     const finalTrialDays = publishTrialEnabled ? parseInt(publishTrialDays) || 7 : undefined;
     const writtenBatch = customBatchName.trim() || `stb_00${courses.length + 1}`;
     
@@ -894,6 +915,7 @@ export default function ScheduleManager({
         admissionLastDate: publishAdmissionLastDate,
         roadmap: matchedMaster.roadmap,
         fee: finalPublishFee,
+        paymentMode: publishPaymentMode,
         imageUrl: publishImageUrl || matchedMaster.imageUrl,
         trialDays: finalTrialDays
       });
@@ -903,13 +925,15 @@ export default function ScheduleManager({
     setCustomBatchName('');
     setPublishStatus('upcoming');
     setPublishFee('14999');
+    setPublishPaymentMode('one-shot');
     setPublishTrialEnabled(false);
     setPublishTrialDays('7');
     setPublishImageUrl('');
     const futureDate = new Date();
     futureDate.setDate(futureDate.getDate() + 10);
     setPublishAdmissionLastDate(futureDate.toISOString().split('T')[0]);
-    setAiInfo(`Successfully published batch "${writtenBatch}" for course "${matchedMaster.name}" at ${new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(finalPublishFee)}!`);
+    const formattedFee = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(finalPublishFee);
+    setAiInfo(`Successfully published batch "${writtenBatch}" for course "${matchedMaster.name}" (${publishPaymentMode === 'monthly' ? `${formattedFee}/month — Monthly Payout` : `${formattedFee} — One-Shot Payment`})!`);
   };
 
   const filteredSchedules = schedules.filter(cl => {
@@ -1059,8 +1083,46 @@ export default function ScheduleManager({
                     />
                   </div>
 
+                  <div className="space-y-2 col-span-2">
+                    <label className="text-xs font-bold text-slate-500 dark:text-zinc-400 block">Payment Mode</label>
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => setNewCoursePaymentMode('one-shot')}
+                        className={`p-2.5 rounded-lg border text-left transition cursor-pointer ${
+                          newCoursePaymentMode === 'one-shot'
+                            ? 'border-amber-500 bg-amber-500/10 text-slate-900 dark:text-white ring-1 ring-amber-500/30'
+                            : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#050507] text-slate-600 dark:text-zinc-400 hover:border-slate-300'
+                        }`}
+                      >
+                        <div className="flex items-center gap-1.5 text-xs font-bold">
+                          <CreditCard className={`w-3.5 h-3.5 ${newCoursePaymentMode === 'one-shot' ? 'text-amber-600 dark:text-amber-400' : 'text-slate-400'}`} />
+                          <span>One-Shot Payment</span>
+                        </div>
+                        <p className="text-[10px] text-slate-500 dark:text-zinc-400 mt-0.5">Single-time payment for full course access</p>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setNewCoursePaymentMode('monthly')}
+                        className={`p-2.5 rounded-lg border text-left transition cursor-pointer ${
+                          newCoursePaymentMode === 'monthly'
+                            ? 'border-emerald-500 bg-emerald-500/10 text-slate-900 dark:text-white ring-1 ring-emerald-500/30'
+                            : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#050507] text-slate-600 dark:text-zinc-400 hover:border-slate-300'
+                        }`}
+                      >
+                        <div className="flex items-center gap-1.5 text-xs font-bold">
+                          <Repeat className={`w-3.5 h-3.5 ${newCoursePaymentMode === 'monthly' ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}`} />
+                          <span>Monthly Payout</span>
+                        </div>
+                        <p className="text-[10px] text-slate-500 dark:text-zinc-400 mt-0.5">Monthly subscription; panel locks every month until paid</p>
+                      </button>
+                    </div>
+                  </div>
+
                   <div className="space-y-1.5 col-span-1">
-                    <label className="text-xs font-bold text-slate-500 dark:text-zinc-400">Tuition Fee (INR)</label>
+                    <label className="text-xs font-bold text-slate-500 dark:text-zinc-400">
+                      {newCoursePaymentMode === 'monthly' ? 'Monthly Payout Fee (INR / Month)' : 'Tuition Fee (INR)'}
+                    </label>
                     <input
                       type="number"
                       required
@@ -1453,7 +1515,9 @@ export default function ScheduleManager({
                           </div>
 
                           <div className="space-y-1 col-span-1">
-                            <label className="text-xs font-semibold text-slate-600 dark:text-zinc-400 block">Standard Tuition Fee (INR)</label>
+                            <label className="text-xs font-semibold text-slate-600 dark:text-zinc-400 block">
+                              {newMasterPaymentMode === 'monthly' ? 'Monthly Payout Fee (INR / Mo)' : 'Standard Tuition Fee (INR)'}
+                            </label>
                             <input
                               type="number"
                               required
@@ -1463,6 +1527,42 @@ export default function ScheduleManager({
                               onChange={e => setNewMasterFee(e.target.value)}
                               className="w-full px-3 py-1.5 text-xs border border-slate-300 dark:border-white/15 rounded-md bg-white dark:bg-[#050507] text-slate-850 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500/30 font-semibold text-emerald-600 dark:text-emerald-400"
                             />
+                          </div>
+
+                          <div className="md:col-span-2 space-y-1.5">
+                            <label className="text-xs font-semibold text-slate-600 dark:text-zinc-400 block">Default Payment Mode</label>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                              <button
+                                type="button"
+                                onClick={() => setNewMasterPaymentMode('one-shot')}
+                                className={`p-2.5 rounded-lg border text-left transition cursor-pointer ${
+                                  newMasterPaymentMode === 'one-shot'
+                                    ? 'border-amber-500 bg-amber-500/10 text-slate-900 dark:text-white ring-1 ring-amber-500/30'
+                                    : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#050507] text-slate-600 dark:text-zinc-400 hover:border-slate-300'
+                                }`}
+                              >
+                                <div className="flex items-center gap-1.5 text-xs font-bold">
+                                  <CreditCard className={`w-3.5 h-3.5 ${newMasterPaymentMode === 'one-shot' ? 'text-amber-600 dark:text-amber-400' : 'text-slate-400'}`} />
+                                  <span>One-Shot Payment</span>
+                                </div>
+                                <p className="text-[10px] text-slate-500 dark:text-zinc-400 mt-0.5">Single-time payment unlocks complete access</p>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setNewMasterPaymentMode('monthly')}
+                                className={`p-2.5 rounded-lg border text-left transition cursor-pointer ${
+                                  newMasterPaymentMode === 'monthly'
+                                    ? 'border-emerald-500 bg-emerald-500/10 text-slate-900 dark:text-white ring-1 ring-emerald-500/30'
+                                    : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#050507] text-slate-600 dark:text-zinc-400 hover:border-slate-300'
+                                }`}
+                              >
+                                <div className="flex items-center gap-1.5 text-xs font-bold">
+                                  <Repeat className={`w-3.5 h-3.5 ${newMasterPaymentMode === 'monthly' ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}`} />
+                                  <span>Monthly Payout</span>
+                                </div>
+                                <p className="text-[10px] text-slate-500 dark:text-zinc-400 mt-0.5">Monthly subscription; student panel locks each month until paid</p>
+                              </button>
+                            </div>
                           </div>
 
                           <div className="md:col-span-2 border-t border-slate-100 dark:border-white/5 pt-3 mt-1 space-y-3">
@@ -1652,17 +1752,77 @@ export default function ScheduleManager({
                             />
                           </div>
 
+                          <div className="md:col-span-2 space-y-1.5 pt-1">
+                            <label className="text-xs font-semibold text-slate-600 dark:text-zinc-400 block font-sans">
+                              Payment Mode
+                            </label>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                              <button
+                                type="button"
+                                onClick={() => setPublishPaymentMode('one-shot')}
+                                className={`p-3 rounded-lg border text-left transition cursor-pointer ${
+                                  publishPaymentMode === 'one-shot'
+                                    ? 'border-amber-500 bg-amber-500/10 text-slate-900 dark:text-white ring-1 ring-amber-500/30'
+                                    : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#050507] text-slate-600 dark:text-zinc-400 hover:border-slate-300 dark:hover:border-white/20'
+                                }`}
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="flex items-center gap-1.5 text-xs font-bold">
+                                    <CreditCard className={`w-3.5 h-3.5 ${publishPaymentMode === 'one-shot' ? 'text-amber-600 dark:text-amber-400' : 'text-slate-400'}`} />
+                                    One-Shot Payment
+                                  </span>
+                                  {publishPaymentMode === 'one-shot' && (
+                                    <span className="text-[10px] font-bold text-amber-700 dark:text-amber-300 bg-amber-500/15 px-1.5 py-0.5 rounded">Selected</span>
+                                  )}
+                                </div>
+                                <p className="text-[10.5px] text-slate-500 dark:text-zinc-400 mt-1 leading-snug">
+                                  Single-time payment unlocks full course access.
+                                </p>
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => setPublishPaymentMode('monthly')}
+                                className={`p-3 rounded-lg border text-left transition cursor-pointer ${
+                                  publishPaymentMode === 'monthly'
+                                    ? 'border-emerald-500 bg-emerald-500/10 text-slate-900 dark:text-white ring-1 ring-emerald-500/30'
+                                    : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#050507] text-slate-600 dark:text-zinc-400 hover:border-slate-300 dark:hover:border-white/20'
+                                }`}
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="flex items-center gap-1.5 text-xs font-bold">
+                                    <Repeat className={`w-3.5 h-3.5 ${publishPaymentMode === 'monthly' ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}`} />
+                                    Monthly Payout
+                                  </span>
+                                  {publishPaymentMode === 'monthly' && (
+                                    <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-500/15 px-1.5 py-0.5 rounded">Selected</span>
+                                  )}
+                                </div>
+                                <p className="text-[10.5px] text-slate-500 dark:text-zinc-400 mt-1 leading-snug">
+                                  Monthly subscription; panel locks every month until paid.
+                                </p>
+                              </button>
+                            </div>
+                          </div>
+
                           <div className="space-y-1 animate-fadeIn">
-                            <label className="text-xs font-semibold text-slate-600 dark:text-zinc-400 block font-sans">Batch Enrollment Fee (INR)</label>
+                            <label className="text-xs font-semibold text-slate-600 dark:text-zinc-400 block font-sans">
+                              {publishPaymentMode === 'monthly' ? 'Monthly Payout Fee (INR / Month)' : 'Batch Enrollment Fee (INR)'}
+                            </label>
                             <input
                               type="number"
                               required
                               min="0"
-                              placeholder="e.g. 14999"
+                              placeholder={publishPaymentMode === 'monthly' ? 'e.g. 1999' : 'e.g. 14999'}
                               value={publishFee}
                               onChange={e => setPublishFee(e.target.value)}
                               className="w-full px-3 py-1.5 text-xs border border-slate-300 dark:border-white/15 rounded-md bg-white dark:bg-[#050507] text-slate-855 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500/30 font-semibold text-emerald-600 dark:text-emerald-400"
                             />
+                            <p className="text-[10px] text-slate-450 dark:text-zinc-500">
+                              {publishPaymentMode === 'monthly'
+                                ? 'Charged every month; student panel auto-locks on due date.'
+                                : 'One-time enrollment fee; permanent access once paid.'}
+                            </p>
                           </div>
 
                           <div className="space-y-1 col-span-1">
@@ -1825,7 +1985,26 @@ export default function ScheduleManager({
                           return (
                             <div className="space-y-4 animate-fade-in font-sans">
                               <div>
-                                <h5 className="text-sm font-bold text-slate-850 dark:text-zinc-200">{linked.name}</h5>
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <h5 className="text-sm font-bold text-slate-850 dark:text-zinc-200">{linked.name}</h5>
+                                  <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold border ${
+                                    publishPaymentMode === 'monthly'
+                                      ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20'
+                                      : 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20'
+                                  }`}>
+                                    {publishPaymentMode === 'monthly' ? (
+                                      <>
+                                        <Repeat className="w-3 h-3" />
+                                        Monthly Payout • ₹{(Number(publishFee) || 0).toLocaleString('en-IN')}/mo
+                                      </>
+                                    ) : (
+                                      <>
+                                        <CreditCard className="w-3 h-3" />
+                                        One-Shot • ₹{(Number(publishFee) || 0).toLocaleString('en-IN')}
+                                      </>
+                                    )}
+                                  </span>
+                                </div>
                                 <p className="text-sm text-slate-500 dark:text-zinc-400 leading-relaxed mt-1">{linked.description}</p>
                               </div>
                               <div className="border-t border-slate-200 dark:border-white/10 pt-4">
@@ -1949,7 +2128,7 @@ export default function ScheduleManager({
                           <tr className="bg-slate-50 dark:bg-black/15 border-b border-slate-200 dark:border-white/10 text-sm font-medium text-slate-600 dark:text-zinc-400">
                             <th className="px-4 py-3">Course Batch / Name</th>
                             <th className="px-4 py-3">Batch Code</th>
-                            <th className="px-4 py-3">Cohort Identifier</th>
+                            <th className="px-4 py-3">Payment Mode</th>
                             <th className="px-4 py-3 text-center">Status</th>
                             <th className="px-4 py-3 text-right">Actions</th>
                           </tr>
@@ -1971,6 +2150,7 @@ export default function ScheduleManager({
                               );
                             })
                             .map(classRow => {
+                              const rowIsMonthly = classRow.paymentMode === 'monthly';
                               return (
                                 <tr key={classRow.id} className="border-b border-slate-200 dark:border-white/10 hover:bg-slate-50/20 dark:hover:bg-zinc-900/10 group text-sm transition-all">
                                   <td className="px-4 py-3.5">
@@ -1980,13 +2160,32 @@ export default function ScheduleManager({
                                     </div>
                                   </td>
                                   <td className="px-4 py-3.5">
-                                    <span className="text-xs text-slate-700 dark:text-zinc-300 bg-slate-50 dark:bg-zinc-800/40 px-2 py-0.5 rounded border border-slate-200 dark:border-white/10">
-                                      {classRow.code || 'COURS-STB'}
-                                    </span>
+                                    <div className="flex flex-col items-start gap-1">
+                                      <span className="text-xs text-slate-700 dark:text-zinc-300 bg-slate-50 dark:bg-zinc-800/40 px-2 py-0.5 rounded border border-slate-200 dark:border-white/10">
+                                        {classRow.code || 'COURS-STB'}
+                                      </span>
+                                      <span className="text-[11px] text-slate-500 dark:text-zinc-400">
+                                        Batch {classRow.batchNumber || 'stb_001'}
+                                      </span>
+                                    </div>
                                   </td>
                                   <td className="px-4 py-3.5">
-                                    <span className="text-xs text-slate-700 dark:text-zinc-350 bg-slate-50 dark:bg-zinc-800/40 px-2 py-0.5 rounded border border-slate-200 dark:border-white/10">
-                                      Batch {classRow.batchNumber || 'stb_001'}
+                                    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-semibold border ${
+                                      rowIsMonthly
+                                        ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20'
+                                        : 'bg-slate-100 dark:bg-zinc-800/60 text-slate-700 dark:text-zinc-300 border-slate-200 dark:border-white/10'
+                                    }`}>
+                                      {rowIsMonthly ? (
+                                        <>
+                                          <Repeat className="w-3 h-3" />
+                                          Monthly (₹{(classRow.fee ?? 14999).toLocaleString('en-IN')}/mo)
+                                        </>
+                                      ) : (
+                                        <>
+                                          <CreditCard className="w-3 h-3" />
+                                          One-Shot (₹{(classRow.fee ?? 14999).toLocaleString('en-IN')})
+                                        </>
+                                      )}
                                     </span>
                                   </td>
                                   <td className="px-4 py-3.5 text-center">
