@@ -454,6 +454,21 @@ export default function CourseDetailsPage({ courseId, courses, onBack, onEnroll,
                     {selectedCourse.trialDays ? `${selectedCourse.trialDays} Days Risk-Free` : '7 Days Trial Available'}
                   </span>
                 </div>
+
+                <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-zinc-800">
+                  <span className="flex items-center gap-2 text-slate-500 dark:text-zinc-400">
+                    <BookOpen className="w-4 h-4 text-black dark:text-white" /> Entrance Exam
+                  </span>
+                  {selectedCourse.requiresAdmissionExam === false ? (
+                    <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                      No Exam Required
+                    </span>
+                  ) : (
+                    <span className="font-bold text-amber-600 dark:text-amber-400">
+                      {selectedCourse.admissionExam?.questions?.length || 4} Qs · {selectedCourse.admissionExam?.passingScore ?? 25}% Pass
+                    </span>
+                  )}
+                </div>
               </div>
 
               {/* Primary Apply Button */}

@@ -3,11 +3,12 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useRef } from 'react';
-import { RegistrationRequest } from '../types';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { AdmissionExamConfig, AdmissionExamQuestion, RegistrationRequest } from '../types';
 import { motion, AnimatePresence } from 'motion/react';
-import { BookOpen, Mic, Volume2, Award, Activity, FileCheck, AlertCircle, Check, X, ShieldAlert, Sparkles, GraduationCap } from 'lucide-react';
+import { BookOpen, Mic, Volume2, Award, Activity, FileCheck, AlertCircle, Check, X, ShieldAlert } from 'lucide-react';
 import Logo from './Logo';
+import { DEFAULT_ADMISSION_EXAM_CONFIG } from './AdmissionExamBuilderModal';
 
 const SPEAKING_PARAGRAPHS = [
   "In an increasingly interconnected global economy, the mastery of articulate communication serves as the fundamental bridge between disparate perspectives. By cultivating both rigorous analytical reasoning and empathetic active listening, we empower ourselves to formulate solutions for our world's most critical academic and social challenges.",
@@ -17,10 +18,14 @@ const SPEAKING_PARAGRAPHS = [
   "Effective professional communication is characterized by clarity of purpose, precision of language, and a deep respect for the audience's intellect. Mastering these skills enables scholars to articulate groundbreaking theories, publish impactful studies, and inspire the next generation of global citizens."
 ];
 
+const OPTION_KEYS = ['A', 'B', 'C', 'D'] as const;
+
 interface AdmissionsExamModalProps {
   isOpen: boolean;
   onClose: () => void;
   request: RegistrationRequest;
+  examConfig?: AdmissionExamConfig;
+  courseName?: string;
   onExamPass: (score: number, details: { reading: number; speaking: number }) => void;
   onExamPassBg?: (score: number) => void;
 }
@@ -29,17 +34,53 @@ export default function AdmissionsExamModal({
   isOpen,
   onClose,
   request,
+  examConfig,
+  courseName,
   onExamPass,
   onExamPassBg
 }: AdmissionsExamModalProps) {
+  const hasCustomQuestions = !!(examConfig && Array.isArray(examConfig.questions) && examConfig.questions.length > 0);
+
+  const effectiveExam = useMemo(() => {
+    if (hasCustomQuestions && examConfig) {
+      return {
+        examTitle: examConfig.examTitle || (courseName ? `${courseName} Admission Exam` : 'Course Admission Exam'),
+        passingThreshold: typeof examConfig.passingScore === 'number' ? examConfig.passingScore : 25,
+        durationSeconds: Math.max(5, examConfig.durationMinutes ?? 20) * 60,
+        readingPassage: examConfig.readingPassage?.trim() || '',
+        hasSpeaking: !!examConfig.includeSpeakingSection,
+        speakingPrompt: examConfig.speakingPrompt?.trim() || '',
+        questions: examConfig.questions,
+      };
+    }
+    return {
+      examTitle: examConfig?.examTitle || (courseName ? `${courseName} Placement Exam` : 'Placement Examination'),
+      passingThreshold: typeof examConfig?.passingScore === 'number' ? examConfig.passingScore : 25,
+      durationSeconds: Math.max(5, examConfig?.durationMinutes ?? 20) * 60,
+      readingPassage: examConfig?.readingPassage?.trim() || DEFAULT_ADMISSION_EXAM_CONFIG.readingPassage || '',
+      hasSpeaking: examConfig?.includeSpeakingSection !== undefined ? !!examConfig.includeSpeakingSection : true,
+      speakingPrompt: examConfig?.speakingPrompt?.trim() || '',
+      questions: DEFAULT_ADMISSION_EXAM_CONFIG.questions,
+    };
+  }, [hasCustomQuestions, examConfig, courseName]);
+
+  const {
+    examTitle,
+    passingThreshold,
+    durationSeconds,
+    readingPassage,
+    hasSpeaking,
+    speakingPrompt,
+    questions,
+  } = effectiveExam;
+
+  const mcqMaxPoints = hasSpeaking ? 50 : 100;
+
   const [step, setStep] = useState<'intro' | 'reading' | 'speaking' | 'analyzing' | 'result'>('intro');
   const [selectedParagraph, setSelectedParagraph] = useState<string>(SPEAKING_PARAGRAPHS[0]);
 
-  // Reading MCQ choices
-  const [q1Answer, setQ1Answer] = useState<string>('');
-  const [q2Answer, setQ2Answer] = useState<string>('');
-  const [q3Answer, setQ3Answer] = useState<string>('');
-  const [q4Answer, setQ4Answer] = useState<string>('');
+  // Dynamic MCQ choices mapped by question.id -> selected option index (0..3)
+  const [selectedAnswers, setSelectedAnswers] = useState<Record<string, number>>({});
 
   // Speaking module states
   const [isRecording, setIsRecording] = useState(false);
@@ -59,7 +100,7 @@ export default function AdmissionsExamModal({
   const videoRef = useRef<HTMLVideoElement>(null);
 
   // Analyzing screen state
-  const [analysisText, setAnalysisText] = useState('Booting voice parsing ledger...');
+  const [analysisText, setAnalysisText] = useState('Initializing exam scoring engine...');
   const [analysisProgress, setAnalysisProgress] = useState(0);
 
   // Test outcomes
@@ -67,54 +108,53 @@ export default function AdmissionsExamModal({
   const [speakingScore, setSpeakingScore] = useState(0);
   const [totalScore, setTotalScore] = useState(0);
 
-  // Reading MCQs definitions
-  const q1Correct = 'B';
-  const q2Correct = 'C';
-  const q3Correct = 'B';
-  const q4Correct = 'B';
-
   // Time & attempt limits
-  const [timeLeft, setTimeLeft] = useState<number>(1200); // 20 minutes = 1200 seconds
+  const [timeLeft, setTimeLeft] = useState<number>(durationSeconds);
   const [attemptsUsed, setAttemptsUsed] = useState<number>(() => {
     const saved = localStorage.getItem(`exam_attempts_${request.id}`);
     return saved ? parseInt(saved, 10) : 0;
   });
   const [isTimeout, setIsTimeout] = useState(false);
 
+  const computeMcqScore = (answersMap: Record<string, number>, qList: AdmissionExamQuestion[], maxPts: number) => {
+    if (!qList.length) return 0;
+    let correctCount = 0;
+    for (const q of qList) {
+      if (answersMap[q.id] === q.correctOptionIndex) {
+        correctCount += 1;
+      }
+    }
+    return Math.round((correctCount / qList.length) * maxPts);
+  };
+
   const handleTimeoutRef = useRef<() => void>(() => {});
 
-  // Keep handleTimeoutRef current function up to date with fresh state values
   useEffect(() => {
     handleTimeoutRef.current = () => {
       setIsTimeout(true);
       setIsRecording(false);
-      
-      // Grade reading portion immediately
-      let score = 0;
-      if (q1Answer === q1Correct) score += 12.5;
-      if (q2Answer === q2Correct) score += 12.5;
-      if (q3Answer === q3Correct) score += 12.5;
-      if (q4Answer === q4Correct) score += 12.5;
-      setReadingScore(score);
 
-      // Speaking is evaluated strictly based on actual student vocalic performance
+      const mcqResult = computeMcqScore(selectedAnswers, questions, mcqMaxPoints);
+      setReadingScore(mcqResult);
+
       let speakResult = 0;
-      if (hasMicrophone) {
-        if (vocalTicks >= 20) { // Require at least 20 vocal ticks to prove active vocalization
-          const targetVocalTicks = 154;
-          const progressRatio = Math.min(1.0, vocalTicks / targetVocalTicks);
-          speakResult = Math.floor(progressRatio * 45) + Math.floor(Math.random() * 5) + 1;
+      if (hasSpeaking) {
+        if (hasMicrophone) {
+          if (vocalTicks >= 20) {
+            const targetVocalTicks = 154;
+            const progressRatio = Math.min(1.0, vocalTicks / targetVocalTicks);
+            speakResult = Math.floor(progressRatio * 45) + Math.floor(Math.random() * 5) + 1;
+          } else {
+            speakResult = 0;
+          }
+          if (speakResult > 50) speakResult = 50;
         } else {
           speakResult = 0;
         }
-        if (speakResult > 50) speakResult = 50;
-      } else {
-        // Without a working microphone signal, student receives a 0 for the speaking component
-        speakResult = 0;
       }
-      
+
       setSpeakingScore(speakResult);
-      const finalTotal = score + speakResult;
+      const finalTotal = mcqResult + speakResult;
       setTotalScore(finalTotal);
 
       if (monitoringStream) {
@@ -128,9 +168,9 @@ export default function AdmissionsExamModal({
 
       setStep('result');
     };
-  }, [q1Answer, q2Answer, q3Answer, q4Answer, hasMicrophone, vocalTicks, recordingSeconds, monitoringStream, onExamPassBg]);
+  }, [selectedAnswers, questions, mcqMaxPoints, hasSpeaking, hasMicrophone, vocalTicks, monitoringStream, onExamPassBg]);
 
-  // Overall 20 minutes countdown timer effect
+  // Countdown timer effect
   useEffect(() => {
     let timerId: NodeJS.Timeout | null = null;
     if (step === 'reading' || step === 'speaking') {
@@ -145,14 +185,14 @@ export default function AdmissionsExamModal({
         });
       }, 1000);
     } else if (step === 'intro') {
-      setTimeLeft(1200);
+      setTimeLeft(durationSeconds);
       setIsTimeout(false);
     }
 
     return () => {
       if (timerId) clearInterval(timerId);
     };
-  }, [step]);
+  }, [step, durationSeconds]);
 
   const formatTime = (seconds: number) => {
     const mins = Math.floor(seconds / 60);
@@ -160,13 +200,20 @@ export default function AdmissionsExamModal({
     return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   };
 
-  // Select a new paragraph when the modal is opened
+  // Select prompt & reset answers when modal opens
   useEffect(() => {
     if (isOpen) {
-      const nextParagraph = SPEAKING_PARAGRAPHS[Math.floor(Math.random() * SPEAKING_PARAGRAPHS.length)];
+      const nextParagraph = speakingPrompt || SPEAKING_PARAGRAPHS[Math.floor(Math.random() * SPEAKING_PARAGRAPHS.length)];
       setSelectedParagraph(nextParagraph);
+      setSelectedAnswers({});
+      setStep('intro');
+      setTimeLeft(durationSeconds);
+      setIsTimeout(false);
+      setReadingScore(0);
+      setSpeakingScore(0);
+      setTotalScore(0);
     }
-  }, [isOpen]);
+  }, [isOpen, speakingPrompt, durationSeconds]);
 
   // Clear timer and stream on unmount
   useEffect(() => {
@@ -201,7 +248,6 @@ export default function AdmissionsExamModal({
         setRecordingSeconds(prev => prev + 1);
       }, 1000);
 
-      // Attempt microphone capture
       navigator.mediaDevices.getUserMedia({ audio: true, video: false })
         .then(s => {
           stream = s;
@@ -225,14 +271,13 @@ export default function AdmissionsExamModal({
               const array = new Uint8Array(analyser.frequencyBinCount);
               analyser.getByteFrequencyData(array);
 
-              // Compute volume energy to assess speaking participation
               let sumVal = 0;
               for (let i = 0; i < array.length; i++) {
                 sumVal += array[i];
               }
               const avgVol = sumVal / array.length;
               setTotalTicks(prev => prev + 1);
-              if (avgVol > 12.0) { // Robust threshold to strictly capture real human speaking above room hum and fan noise
+              if (avgVol > 12.0) {
                 setVocalTicks(prev => prev + 1);
               }
 
@@ -240,7 +285,7 @@ export default function AdmissionsExamModal({
               const levels = [];
               for (let i = 0; i < 15; i++) {
                 const val = array[i * stepVal] || 0;
-                levels.push(Math.max(4, Math.round(val / 6))); // Scale to height
+                levels.push(Math.max(4, Math.round(val / 6)));
               }
               setAudioLevels(levels);
             };
@@ -249,7 +294,6 @@ export default function AdmissionsExamModal({
         .catch(err => {
           console.warn("Microphone access declined or unavailable, running fallback visualization", err);
           setHasMicrophone(false);
-          // Fallback wave simulation
           secondInterval = setInterval(() => {
             setAudioLevels(new Array(15).fill(0).map(() => Math.floor(Math.random() * 20) + 4));
           }, 120);
@@ -271,6 +315,8 @@ export default function AdmissionsExamModal({
 
   if (!isOpen) return null;
 
+  const allQuestionsAnswered = questions.length > 0 && questions.every(q => selectedAnswers[q.id] !== undefined);
+
   const handleStartExam = async () => {
     if (attemptsUsed >= 3) {
       setMonitoringError('You have already used all 3 attempts for this exam.');
@@ -282,11 +328,10 @@ export default function AdmissionsExamModal({
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: true,
-        audio: true
+        audio: hasSpeaking
       });
       setMonitoringStream(stream);
 
-      // Increment and save attemptsUsed
       const newAttempts = attemptsUsed + 1;
       setAttemptsUsed(newAttempts);
       localStorage.setItem(`exam_attempts_${request.id}`, String(newAttempts));
@@ -295,21 +340,26 @@ export default function AdmissionsExamModal({
       setStep('reading');
     } catch (err: any) {
       console.error('Failed to get media permissions', err);
-      setMonitoringError('Microphone and Camera access is required to monitor for cheating during the exam. Please allow access.');
+      setMonitoringError(
+        hasSpeaking
+          ? 'Microphone and Camera access is required to monitor during the exam. Please allow access.'
+          : 'Camera access is required to monitor for academic integrity during the exam. Please allow camera access.'
+      );
     } finally {
       setIsRequestingPermissions(false);
     }
   };
 
-  const handleProceedToSpeaking = () => {
-    // Grade Reading portion (50 points total: 12.5 each)
-    let score = 0;
-    if (q1Answer === q1Correct) score += 12.5;
-    if (q2Answer === q2Correct) score += 12.5;
-    if (q3Answer === q3Correct) score += 12.5;
-    if (q4Answer === q4Correct) score += 12.5;
+  const handleProceedAfterQuestions = () => {
+    const score = computeMcqScore(selectedAnswers, questions, mcqMaxPoints);
     setReadingScore(score);
-    setStep('speaking');
+
+    if (hasSpeaking) {
+      setStep('speaking');
+    } else {
+      setStep('analyzing');
+      startAnalysisPhase(score, false);
+    }
   };
 
   const handleStartRecording = () => {
@@ -321,61 +371,54 @@ export default function AdmissionsExamModal({
   const handleStopRecording = () => {
     setIsRecording(false);
     setStep('analyzing');
-    startAnalysisPhase();
+    startAnalysisPhase(readingScore, true);
   };
 
-  const startAnalysisPhase = () => {
+  const startAnalysisPhase = (mcqResult: number, evaluateSpeech: boolean) => {
     setAnalysisProgress(0);
-    setAnalysisText('Inbound streams logged... Synthesizing phonics metadata...');
+    setAnalysisText(evaluateSpeech ? 'Inbound streams logged... Synthesizing audio metadata...' : 'Validating submitted exam responses...');
 
     let percent = 0;
     const interval = setInterval(() => {
-      percent += 4;
+      percent += evaluateSpeech ? 4 : 10;
       if (percent > 100) percent = 100;
       setAnalysisProgress(percent);
 
       if (percent === 20) {
-        setAnalysisText('Assessing pronunciation inflection coordinates...');
-      } else if (percent === 48) {
-        setAnalysisText('Aligning reader spectrogram wave against coaching metrics...');
-      } else if (percent === 72) {
-        setAnalysisText('Calculating comprehensive syntax and grammar benchmarks...');
-      } else if (percent === 92) {
+        setAnalysisText(evaluateSpeech ? 'Assessing pronunciation inflection coordinates...' : 'Checking answer keys for this course...');
+      } else if (percent === 50 || percent === 48) {
+        setAnalysisText(evaluateSpeech ? 'Aligning reader spectrogram wave against coaching metrics...' : 'Computing weighted assessment percentage...');
+      } else if (percent === 80 || percent === 72) {
         setAnalysisText('Seeding scores into automatic admissions ledger...');
       } else if (percent === 100) {
         clearInterval(interval);
-        evaluateFinalScores();
+        evaluateFinalScores(mcqResult, evaluateSpeech);
       }
-    }, 150);
+    }, 120);
   };
 
-  const evaluateFinalScores = () => {
+  const evaluateFinalScores = (mcqResult: number, evaluateSpeech: boolean) => {
     let speakResult = 0;
 
-    if (hasMicrophone) {
-      // Evaluate speaking score strictly based on actual voice activity
-      if (vocalTicks >= 20) { // Require at least 20 vocal ticks to prove active vocalization
-        // Spoke. A typical fast reading of a standard paragraph takes about 6-8 seconds of active audio.
-        // Firing 22 times per second, 7 seconds of active reading translates to ~154 vocal ticks.
-        const targetVocalTicks = 154;
-        const progressRatio = Math.min(1.0, vocalTicks / targetVocalTicks);
-        
-        // Base score up to 45 proportional to completion ratio, plus a small random pronunciation factor of 1-5
-        speakResult = Math.floor(progressRatio * 45) + Math.floor(Math.random() * 5) + 1;
+    if (evaluateSpeech) {
+      if (hasMicrophone) {
+        if (vocalTicks >= 20) {
+          const targetVocalTicks = 154;
+          const progressRatio = Math.min(1.0, vocalTicks / targetVocalTicks);
+          speakResult = Math.floor(progressRatio * 45) + Math.floor(Math.random() * 5) + 1;
+        } else {
+          speakResult = 0;
+        }
+        if (speakResult > 50) speakResult = 50;
       } else {
         speakResult = 0;
       }
-      if (speakResult > 50) speakResult = 50;
-    } else {
-      // Without a working microphone signal, student receives a 0 for the speaking component
-      speakResult = 0;
     }
 
     setSpeakingScore(speakResult);
-    const finalTotal = readingScore + speakResult;
+    const finalTotal = mcqResult + speakResult;
     setTotalScore(finalTotal);
 
-    // Stop and release camera/mic recording and monitoring streams when exam is complete
     if (monitoringStream) {
       monitoringStream.getTracks().forEach(track => track.stop());
       setMonitoringStream(null);
@@ -398,7 +441,6 @@ export default function AdmissionsExamModal({
   };
 
   const handleCompleteAssessment = () => {
-    // Notify main app to automatically enroll student since totalScore >= 25 is guaranteed if completed!
     onExamPass(totalScore, { reading: readingScore, speaking: speakingScore });
     handleClose();
   };
@@ -408,18 +450,16 @@ export default function AdmissionsExamModal({
       setAttemptsUsed(0);
       localStorage.setItem(`exam_attempts_${request.id}`, '0');
     }
-    // Select a new different random professional paragraph
-    let nextParagraph = SPEAKING_PARAGRAPHS[Math.floor(Math.random() * SPEAKING_PARAGRAPHS.length)];
-    while (nextParagraph === selectedParagraph && SPEAKING_PARAGRAPHS.length > 1) {
-      nextParagraph = SPEAKING_PARAGRAPHS[Math.floor(Math.random() * SPEAKING_PARAGRAPHS.length)];
+    if (!speakingPrompt) {
+      let nextParagraph = SPEAKING_PARAGRAPHS[Math.floor(Math.random() * SPEAKING_PARAGRAPHS.length)];
+      while (nextParagraph === selectedParagraph && SPEAKING_PARAGRAPHS.length > 1) {
+        nextParagraph = SPEAKING_PARAGRAPHS[Math.floor(Math.random() * SPEAKING_PARAGRAPHS.length)];
+      }
+      setSelectedParagraph(nextParagraph);
     }
-    setSelectedParagraph(nextParagraph);
 
     setStep('intro');
-    setQ1Answer('');
-    setQ2Answer('');
-    setQ3Answer('');
-    setQ4Answer('');
+    setSelectedAnswers({});
     setRecordingSeconds(0);
     setIsRecording(false);
     setReadingScore(0);
@@ -431,7 +471,6 @@ export default function AdmissionsExamModal({
 
   return (
     <div className="fixed inset-0 z-55 bg-white dark:bg-zinc-950 overflow-y-auto overflow-x-hidden flex flex-col items-center select-none">
-      {/* Professional subtle overlay pattern */}
       <div className="absolute inset-0 bg-grid-pattern opacity-[0.03] pointer-events-none" />
 
       <motion.div
@@ -440,7 +479,7 @@ export default function AdmissionsExamModal({
         exit={{ opacity: 0 }}
         className="relative w-full h-full min-h-screen flex flex-col bg-white dark:bg-zinc-950 font-sans"
       >
-        {/* Premium Academic Header */}
+        {/* Academic Header */}
         <div className="relative bg-white dark:bg-zinc-900 border-b border-slate-200 dark:border-white/5 py-5 px-6 md:px-8 shrink-0 flex justify-center z-30 shadow-sm">
           <div className="w-full max-w-5xl flex items-center justify-between">
             <div className="flex items-center gap-4">
@@ -451,11 +490,11 @@ export default function AdmissionsExamModal({
               <div>
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-semibold text-slate-700 dark:text-zinc-300">
-                    Proctored Exam
+                    {examTitle}
                   </span>
                 </div>
                 <p className="text-[10px] text-slate-500 dark:text-zinc-400 font-medium uppercase tracking-wider mt-0.5">
-                  Unlock Your Potential Through Learning
+                  {courseName ? `${courseName} • Proctored Admission Assessment` : 'Proctored Admission Assessment'}
                 </p>
               </div>
             </div>
@@ -479,7 +518,6 @@ export default function AdmissionsExamModal({
         </div>
 
         <div className="flex-1 w-full flex justify-center relative py-6">
-          {/* Strict Security Monitoring Video Stream */}
           {monitoringStream && (
             <motion.div
               initial={{ opacity: 0, scale: 0.95 }}
@@ -522,12 +560,12 @@ export default function AdmissionsExamModal({
                       Candidate: {request.name}
                     </h3>
                     <p className="text-xs md:text-sm text-slate-500 dark:text-zinc-400 leading-relaxed max-w-3xl">
-                      Welcome to the official placement examination. This evaluation determines your English reading literacy and spoken cadence parameters. To qualify for automatic registration and instant course onboarding, you are required to secure a minimum overall score of <strong className="text-slate-900 dark:text-white underline font-semibold">25% or higher</strong>.
+                      Welcome to the official <strong className="text-slate-900 dark:text-white font-semibold">{examTitle}</strong>{courseName ? ` for ${courseName}` : ''}. To qualify for automatic registration and instant course onboarding, you are required to secure a minimum overall score of <strong className="text-slate-900 dark:text-white underline font-semibold">{passingThreshold}% or higher</strong>.
                     </p>
                   </div>
 
-                  {/* Syllabus / Evaluation breakdown boxes */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+                  {/* Evaluation breakdown boxes */}
+                  <div className={`grid grid-cols-1 ${hasSpeaking ? 'md:grid-cols-2' : ''} gap-4 pt-1`}>
                     <div className="relative p-5 rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 shadow-sm">
                       <div className="absolute top-0 left-0 w-1 h-full bg-slate-900 dark:bg-slate-500 rounded-l-lg" />
                       <div className="space-y-3">
@@ -538,34 +576,38 @@ export default function AdmissionsExamModal({
                           <span className="text-[9px] font-bold uppercase tracking-widest text-slate-500 dark:text-zinc-450">Section 1</span>
                         </div>
                         <div>
-                          <h4 className="text-sm font-sans font-semibold text-slate-900 dark:text-white">Reading Comprehension</h4>
+                          <h4 className="text-sm font-sans font-semibold text-slate-900 dark:text-white">
+                            {readingPassage ? 'Reading Comprehension & Knowledge Test' : 'Course Assessment Questions'}
+                          </h4>
                           <p className="text-xs text-slate-500 dark:text-zinc-400 leading-relaxed mt-1">
-                            Analyze an academic reading comprehension passage and answer four multiple-choice questions. This counts for 50% of the final exam grade.
+                            Answer {questions.length} multiple-choice question{questions.length === 1 ? '' : 's'} within {Math.round(durationSeconds / 60)} minutes. This counts for {mcqMaxPoints}% of the final exam grade.
                           </p>
                         </div>
                       </div>
                     </div>
 
-                    <div className="relative p-5 rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 shadow-sm">
-                      <div className="absolute top-0 left-0 w-1 h-full bg-slate-900 dark:bg-slate-500 rounded-l-lg" />
-                      <div className="space-y-3">
-                        <div className="flex items-center gap-2 text-slate-800 dark:text-zinc-100">
-                          <div className="p-1.5 rounded bg-slate-50 dark:bg-zinc-850 border border-slate-150 dark:border-zinc-800 text-slate-650 dark:text-zinc-350">
-                            <Mic className="w-3.5 h-3.5" />
+                    {hasSpeaking && (
+                      <div className="relative p-5 rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 shadow-sm">
+                        <div className="absolute top-0 left-0 w-1 h-full bg-slate-900 dark:bg-slate-500 rounded-l-lg" />
+                        <div className="space-y-3">
+                          <div className="flex items-center gap-2 text-slate-800 dark:text-zinc-100">
+                            <div className="p-1.5 rounded bg-slate-50 dark:bg-zinc-850 border border-slate-150 dark:border-zinc-800 text-slate-650 dark:text-zinc-350">
+                              <Mic className="w-3.5 h-3.5" />
+                            </div>
+                            <span className="text-[9px] font-bold uppercase tracking-widest text-slate-500 dark:text-zinc-450">Section 2</span>
                           </div>
-                          <span className="text-[9px] font-bold uppercase tracking-widest text-slate-500 dark:text-zinc-450">Section 2</span>
-                        </div>
-                        <div>
-                          <h4 className="text-sm font-sans font-semibold text-slate-900 dark:text-white">Speaking & Pronunciation</h4>
-                          <p className="text-xs text-slate-500 dark:text-zinc-400 leading-relaxed mt-1">
-                            Read a phonetically rich sentence aloud. The system will evaluate pronunciation accuracy, spoken cadence, and speech delivery in real-time. Counts for 50%.
-                          </p>
+                          <div>
+                            <h4 className="text-sm font-sans font-semibold text-slate-900 dark:text-white">Speaking & Pronunciation</h4>
+                            <p className="text-xs text-slate-500 dark:text-zinc-400 leading-relaxed mt-1">
+                              Read the assessment prompt aloud. The system evaluates spoken cadence and speech delivery in real-time. Counts for 50%.
+                            </p>
+                          </div>
                         </div>
                       </div>
-                    </div>
+                    )}
                   </div>
 
-                  {/* Strictly official warning block */}
+                  {/* Academic integrity notice */}
                   <div className="p-4 rounded-lg bg-white dark:bg-zinc-900 border border-red-200 dark:border-red-900/30 text-xs text-red-600 dark:text-red-400 leading-relaxed flex gap-3 shadow-sm">
                     <div className="h-7 w-7 rounded bg-red-50 dark:bg-red-950/30 flex items-center justify-center text-red-500 dark:text-red-450 shrink-0 mt-0.5 border border-red-100 dark:border-red-900/20">
                       <AlertCircle className="w-4 h-4" />
@@ -573,7 +615,7 @@ export default function AdmissionsExamModal({
                     <div className="space-y-0.5">
                       <span className="font-bold tracking-wider block uppercase text-[9px] text-red-700 dark:text-red-400">Academic Evaluation Integrity Notice</span>
                       <span className="text-red-600/95 dark:text-red-300/80 text-xs leading-relaxed">
-                        Please verify your audio and video inputs. Strict proctor monitoring remains active during the entire test duration. Navigating away from this window, losing audio/video signals, or talking during forbidden times will flag this attempt for administrative review.
+                        Please verify your camera{hasSpeaking ? ' and microphone' : ''} input before starting. Strict proctor monitoring remains active during the entire test duration.
                       </span>
                     </div>
                   </div>
@@ -594,7 +636,7 @@ export default function AdmissionsExamModal({
                     {attemptsUsed >= 3 
                       ? 'No Attempts Remaining (3/3 Used)' 
                       : isRequestingPermissions 
-                        ? 'Configuring Proctor Audio & Video Feeds...' 
+                        ? 'Configuring Proctor Feeds...' 
                         : 'Acknowledge Rules & Begin Examination'}
                   </button>
                 </div>
@@ -612,180 +654,85 @@ export default function AdmissionsExamModal({
                 <div className="space-y-6">
                   <div className="flex justify-between items-center bg-slate-50 dark:bg-zinc-950 px-5 py-3 rounded-lg border border-slate-200/60 dark:border-zinc-800 text-xs text-slate-500 dark:text-zinc-400 shadow-sm">
                     <span className="flex items-center gap-2 text-slate-700 dark:text-zinc-300 font-medium">
-                      Section A: Reading Comprehension
+                      {hasSpeaking ? 'Section A: Multiple-Choice Assessment' : examTitle}
                     </span>
-                    <span className="font-semibold text-slate-600 dark:text-zinc-400">50 Points Max</span>
+                    <span className="font-semibold text-slate-600 dark:text-zinc-400">{mcqMaxPoints} Points Max</span>
                   </div>
 
-                  {/* Reading Passage Container */}
-                  <div className="p-5 md:p-6 rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-sm leading-relaxed text-slate-850 dark:text-zinc-200 select-none relative shadow-sm">
-                    <div className="absolute top-6 left-0 w-1 h-10 bg-slate-900 dark:bg-slate-400 rounded-r-lg" />
-                    <div className="flex items-center gap-2 text-slate-500 dark:text-zinc-400 text-xs font-semibold mb-3">
-                      <BookOpen className="w-4 h-4 text-slate-700 dark:text-zinc-300" />
-                      <span>Official Academic Reading Excerpt</span>
+                  {/* Optional Reading Passage Container */}
+                  {readingPassage && (
+                    <div className="p-5 md:p-6 rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-sm leading-relaxed text-slate-850 dark:text-zinc-200 select-none relative shadow-sm">
+                      <div className="absolute top-6 left-0 w-1 h-10 bg-slate-900 dark:bg-slate-400 rounded-r-lg" />
+                      <div className="flex items-center gap-2 text-slate-500 dark:text-zinc-400 text-xs font-semibold mb-3">
+                        <BookOpen className="w-4 h-4 text-slate-700 dark:text-zinc-300" />
+                        <span>Reference Passage / Instructions</span>
+                      </div>
+                      <p className="pl-4 text-slate-700 dark:text-zinc-300 font-sans text-xs sm:text-sm leading-relaxed whitespace-pre-line">
+                        {readingPassage}
+                      </p>
                     </div>
-                    <p className="pl-4 text-slate-700 dark:text-zinc-300 font-sans text-xs sm:text-sm leading-relaxed">
-                      "The Amazon Rainforest is often called the 'lungs of the Earth' because it draws in a lot of carbon dioxide and breathes out oxygen. Many unique animals live there, like the colorful toucan and the slow-moving sloth. Learning about these forests helps us understand why we need to protect our planet's wildlife."
-                    </p>
-                  </div>
+                  )}
 
-                  {/* MCQ Questions list */}
+                  {/* Dynamic MCQ Questions list */}
                   <div className="space-y-5 bg-white dark:bg-zinc-900 p-5 md:p-6 rounded-lg border border-slate-200 dark:border-zinc-800 shadow-sm">
-                    {/* Q1 */}
-                    <div className="space-y-2.5">
-                      <div className="flex items-center gap-2.5">
-                        <span className="text-[9px] font-semibold px-2 py-0.5 rounded bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 border border-slate-300/40">Item 01</span>
-                        <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
-                          Why is the Amazon Rainforest called the 'lungs of the Earth'?
-                        </p>
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        {[
-                          { key: 'A', text: 'It has many rivers.' },
-                          { key: 'B', text: 'It breathes out oxygen and helps the planet.' },
-                          { key: 'C', text: 'It is very large.' },
-                          { key: 'D', text: 'It has a lot of trees for climbing.' }
-                        ].map(opt => (
-                          <button
-                            key={opt.key}
-                            onClick={() => setQ1Answer(opt.key)}
-                            className={`py-2 px-3 text-left text-xs sm:text-[13px] rounded-lg border transition duration-150 cursor-pointer font-medium leading-tight flex items-center justify-between ${
-                              q1Answer === opt.key 
-                                ? 'bg-slate-900 text-white dark:bg-zinc-100 dark:text-slate-900 border-slate-900 dark:border-zinc-100 font-bold shadow-sm' 
-                                : 'bg-slate-50 dark:bg-zinc-950 border-slate-200 dark:border-zinc-800 text-slate-700 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800 hover:border-slate-300 dark:hover:border-zinc-700'
-                            }`}
-                          >
-                            <span className="flex items-start">
-                              <span className={`font-mono uppercase font-bold mr-2.5 shrink-0 text-xs ${q1Answer === opt.key ? 'text-slate-300 dark:text-slate-500' : 'text-slate-400'}`}>{opt.key}</span>
-                              <span>{opt.text}</span>
-                            </span>
-                            {q1Answer === opt.key && <Check className="w-3.5 h-3.5 text-white dark:text-slate-900 stroke-[3] shrink-0 ml-2" />}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="w-full h-px bg-slate-100 dark:bg-zinc-850" />
-
-                    {/* Q2 */}
-                    <div className="space-y-2.5">
-                      <div className="flex items-center gap-2.5">
-                        <span className="text-[9px] font-semibold px-2 py-0.5 rounded bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 border border-slate-300/40">Item 02</span>
-                        <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
-                          Which two animals are mentioned as living in the rainforest?
-                        </p>
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        {[
-                          { key: 'A', text: 'Lions and elephants' },
-                          { key: 'B', text: 'Bears and wolves' },
-                          { key: 'C', text: 'Toucans and sloths' },
-                          { key: 'D', text: 'Monkeys and snakes' }
-                        ].map(opt => (
-                          <button
-                            key={opt.key}
-                            onClick={() => setQ2Answer(opt.key)}
-                            className={`py-2 px-3 text-left text-xs sm:text-[13px] rounded-lg border transition duration-150 cursor-pointer font-medium leading-tight flex items-center justify-between ${
-                              q2Answer === opt.key 
-                                ? 'bg-slate-900 text-white dark:bg-zinc-100 dark:text-slate-900 border-slate-900 dark:border-zinc-100 font-bold shadow-sm' 
-                                : 'bg-slate-50 dark:bg-zinc-950 border-slate-200 dark:border-zinc-800 text-slate-700 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800 hover:border-slate-300 dark:hover:border-zinc-700'
-                            }`}
-                          >
-                            <span className="flex items-start">
-                              <span className={`font-mono uppercase font-bold mr-2.5 shrink-0 text-xs ${q2Answer === opt.key ? 'text-slate-300 dark:text-slate-500' : 'text-slate-400'}`}>{opt.key}</span>
-                              <span>{opt.text}</span>
-                            </span>
-                            {q2Answer === opt.key && <Check className="w-3.5 h-3.5 text-white dark:text-slate-900 stroke-[3] shrink-0 ml-2" />}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="w-full h-px bg-slate-100 dark:bg-zinc-850" />
-
-                    {/* Q3 */}
-                    <div className="space-y-2.5">
-                      <div className="flex items-center gap-2.5">
-                        <span className="text-[9px] font-semibold px-2 py-0.5 rounded bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 border border-slate-300/40">Item 03</span>
-                        <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
-                          What is the Amazon Rainforest often called?
-                        </p>
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        {[
-                          { key: 'A', text: 'The heart of the world' },
-                          { key: 'B', text: 'The lungs of the Earth' },
-                          { key: 'C', text: 'The brain of the planet' },
-                          { key: 'D', text: 'The crown of nature' }
-                        ].map(opt => (
-                          <button
-                            key={opt.key}
-                            onClick={() => setQ3Answer(opt.key)}
-                            className={`py-2 px-3 text-left text-xs sm:text-[13px] rounded-lg border transition duration-150 cursor-pointer font-medium leading-tight flex items-center justify-between ${
-                              q3Answer === opt.key 
-                                ? 'bg-slate-900 text-white dark:bg-zinc-100 dark:text-slate-900 border-slate-900 dark:border-zinc-100 font-bold shadow-sm' 
-                                : 'bg-slate-50 dark:bg-zinc-950 border-slate-200 dark:border-zinc-800 text-slate-700 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800 hover:border-slate-300 dark:hover:bg-zinc-700'
-                            }`}
-                          >
-                            <span className="flex items-start">
-                              <span className={`font-mono uppercase font-bold mr-2.5 shrink-0 text-xs ${q3Answer === opt.key ? 'text-slate-300 dark:text-slate-500' : 'text-slate-400'}`}>{opt.key}</span>
-                              <span>{opt.text}</span>
-                            </span>
-                            {q3Answer === opt.key && <Check className="w-3.5 h-3.5 text-white dark:text-slate-900 stroke-[3] shrink-0 ml-2" />}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="w-full h-px bg-slate-100 dark:bg-zinc-850" />
-
-                    {/* Q4 */}
-                    <div className="space-y-2.5">
-                      <div className="flex items-center gap-2.5">
-                        <span className="text-[9px] font-semibold px-2 py-0.5 rounded bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 border border-slate-300/40">Item 04</span>
-                        <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
-                          Why do we need to learn about these forests?
-                        </p>
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        {[
-                          { key: 'A', text: 'To find hidden treasures' },
-                          { key: 'B', text: 'To understand why we need to protect our planet\'s wildlife' },
-                          { key: 'C', text: 'To build new houses' },
-                          { key: 'D', text: 'To catch wild animals for zoos' }
-                        ].map(opt => (
-                          <button
-                            key={opt.key}
-                            onClick={() => setQ4Answer(opt.key)}
-                            className={`py-2 px-3 text-left text-xs sm:text-[13px] rounded-lg border transition duration-150 cursor-pointer font-medium leading-tight flex items-center justify-between ${
-                              q4Answer === opt.key 
-                                ? 'bg-slate-900 text-white dark:bg-zinc-100 dark:text-slate-900 border-slate-900 dark:border-zinc-100 font-bold shadow-sm' 
-                                : 'bg-slate-50 dark:bg-zinc-950 border-slate-200 dark:border-zinc-800 text-slate-700 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800 hover:border-slate-300 dark:hover:border-zinc-700'
-                            }`}
-                          >
-                            <span className="flex items-start">
-                              <span className={`font-mono uppercase font-bold mr-2.5 shrink-0 text-xs ${q4Answer === opt.key ? 'text-slate-300 dark:text-slate-500' : 'text-slate-400'}`}>{opt.key}</span>
-                              <span>{opt.text}</span>
-                            </span>
-                            {q4Answer === opt.key && <Check className="w-3.5 h-3.5 text-white dark:text-slate-900 stroke-[3] shrink-0 ml-2" />}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
+                    {questions.map((q, qIdx) => {
+                      const chosenIndex = selectedAnswers[q.id];
+                      return (
+                        <React.Fragment key={q.id}>
+                          {qIdx > 0 && <div className="w-full h-px bg-slate-100 dark:bg-zinc-850" />}
+                          <div className="space-y-2.5">
+                            <div className="flex items-center gap-2.5">
+                              <span className="text-[9px] font-semibold px-2 py-0.5 rounded bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 border border-slate-300/40 shrink-0">
+                                Item {String(qIdx + 1).padStart(2, '0')}
+                              </span>
+                              <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
+                                {q.question}
+                              </p>
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                              {q.options.map((optText, optIdx) => {
+                                const isSelected = chosenIndex === optIdx;
+                                const keyLabel = OPTION_KEYS[optIdx] || String(optIdx + 1);
+                                return (
+                                  <button
+                                    key={optIdx}
+                                    type="button"
+                                    onClick={() => setSelectedAnswers(prev => ({ ...prev, [q.id]: optIdx }))}
+                                    className={`py-2 px-3 text-left text-xs sm:text-[13px] rounded-lg border transition duration-150 cursor-pointer font-medium leading-tight flex items-center justify-between ${
+                                      isSelected
+                                        ? 'bg-slate-900 text-white dark:bg-zinc-100 dark:text-slate-900 border-slate-900 dark:border-zinc-100 font-bold shadow-sm'
+                                        : 'bg-slate-50 dark:bg-zinc-950 border-slate-200 dark:border-zinc-800 text-slate-700 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800 hover:border-slate-300 dark:hover:border-zinc-700'
+                                    }`}
+                                  >
+                                    <span className="flex items-start">
+                                      <span className={`font-mono uppercase font-bold mr-2.5 shrink-0 text-xs ${isSelected ? 'text-slate-300 dark:text-slate-500' : 'text-slate-400'}`}>
+                                        {keyLabel}
+                                      </span>
+                                      <span>{optText}</span>
+                                    </span>
+                                    {isSelected && <Check className="w-3.5 h-3.5 text-white dark:text-slate-900 stroke-[3] shrink-0 ml-2" />}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        </React.Fragment>
+                      );
+                    })}
                   </div>
                 </div>
 
                 <div className="pt-8 border-t border-slate-200 dark:border-zinc-800 flex justify-end">
                   <button
-                    disabled={!q1Answer || !q2Answer || !q3Answer || !q4Answer}
-                    onClick={handleProceedToSpeaking}
+                    disabled={!allQuestionsAnswered}
+                    onClick={handleProceedAfterQuestions}
                     className={`py-3.5 px-8 font-bold rounded-lg text-sm flex items-center gap-2 transition duration-200 cursor-pointer ${
-                      q1Answer && q2Answer && q3Answer && q4Answer 
-                        ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-sm hover:bg-slate-800 dark:hover:bg-slate-100 active:scale-[0.98]' 
+                      allQuestionsAnswered
+                        ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-sm hover:bg-slate-800 dark:hover:bg-slate-100 active:scale-[0.98]'
                         : 'bg-slate-100 dark:bg-zinc-900 text-slate-400 dark:text-zinc-650 cursor-not-allowed border border-slate-250 dark:border-zinc-800'
                     }`}
                   >
-                    Proceed to Speaking Module &rarr;
+                    {hasSpeaking ? 'Proceed to Speaking Module →' : 'Submit Exam & Grade →'}
                   </button>
                 </div>
               </motion.div>
@@ -819,10 +766,7 @@ export default function AdmissionsExamModal({
                     </div>
                   </div>
 
-                  {/* Voice recording console widget */}
                   <div className="flex flex-col items-center justify-center space-y-8 py-10 p-6 rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 relative overflow-hidden shadow-sm mt-8 max-w-3xl mx-auto w-full">
-                    
-                    {/* Visualizer wave form output */}
                     <div className="flex items-end justify-center gap-1.5 h-16 w-full max-w-sm">
                       {audioLevels.map((l, idx) => (
                         <motion.div
@@ -830,8 +774,8 @@ export default function AdmissionsExamModal({
                           animate={isRecording ? {} : { height: 6 }}
                           style={{ height: Math.min(l + 6, 60) }}
                           className={`w-1.5 rounded-full transition-all duration-75 ${
-                            isRecording 
-                              ? 'bg-slate-900 dark:bg-zinc-200 shadow-sm' 
+                            isRecording
+                              ? 'bg-slate-900 dark:bg-zinc-200 shadow-sm'
                               : 'bg-slate-200 dark:bg-zinc-800'
                           }`}
                         />
@@ -892,7 +836,6 @@ export default function AdmissionsExamModal({
                 animate={{ opacity: 1, scale: 1 }}
                 className="py-24 flex flex-col items-center justify-center space-y-8 flex-1 text-center"
               >
-                {/* Clean, minimalist testing progress spinner */}
                 <div className="relative h-20 w-20 rounded-full border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 flex items-center justify-center shadow-sm">
                   <Activity className="w-6 h-6 text-slate-700 dark:text-zinc-300 animate-pulse" />
                   <div className="absolute inset-0 rounded-full border-2 border-dashed border-slate-300 dark:border-zinc-700 animate-spin" style={{ animationDuration: '4s' }} />
@@ -903,7 +846,6 @@ export default function AdmissionsExamModal({
                   <p className="text-sm text-slate-500 dark:text-zinc-400 font-mono tracking-tight h-5">{analysisText}</p>
                 </div>
 
-                {/* Progress bar container */}
                 <div className="w-full max-w-md space-y-2.5">
                   <div className="w-full h-1.5 bg-slate-200 dark:bg-zinc-800 rounded-full overflow-hidden shadow-inner">
                     <motion.div
@@ -913,7 +855,7 @@ export default function AdmissionsExamModal({
                     />
                   </div>
                   <div className="flex justify-between font-mono text-[10px] text-slate-500 dark:text-zinc-500 font-bold uppercase tracking-wider">
-                    <span>Grading Audio & Answers</span>
+                    <span>Grading Assessment</span>
                     <span>{analysisProgress}%</span>
                   </div>
                 </div>
@@ -929,7 +871,7 @@ export default function AdmissionsExamModal({
                 className="space-y-8 flex-1 flex flex-col justify-between"
               >
                 <div className="space-y-6">
-                  {totalScore >= 25 ? (
+                  {totalScore >= passingThreshold ? (
                     <div className="relative flex flex-col items-center py-10 p-8 border border-slate-200 dark:border-zinc-850 bg-white dark:bg-zinc-900 rounded-lg space-y-5 text-center overflow-hidden shadow-sm">
                       <div className="h-14 w-14 rounded bg-emerald-50 dark:bg-emerald-950/40 flex items-center justify-center text-emerald-600 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-900/30 shadow-xs">
                         <FileCheck className="w-7 h-7 stroke-[2]" />
@@ -939,10 +881,10 @@ export default function AdmissionsExamModal({
                           <Award className="w-4 h-4" /> Approved
                         </div>
                         <h3 className="text-2xl font-sans font-bold text-slate-900 dark:text-white tracking-tight mt-1">
-                          Placement Requirements Satisfied
+                          Admission Requirements Satisfied
                         </h3>
                         <p className="text-sm text-slate-600 dark:text-zinc-400 max-w-md mx-auto mt-3 leading-relaxed">
-                          {isTimeout 
+                          {isTimeout
                             ? "Even though time ran out, your evaluation performance successfully satisfied the academic requirements for automatic course onboarding!"
                             : "Excellent work. Your evaluation performance has successfully satisfied the academic requirements for automatic registration."
                           }
@@ -952,7 +894,9 @@ export default function AdmissionsExamModal({
                       <div className="bg-slate-50 dark:bg-zinc-950 p-5 px-10 rounded-lg border border-slate-150 dark:border-zinc-850 shadow-sm mt-4">
                         <span className="text-[10px] uppercase font-bold text-slate-400 dark:text-zinc-500 block tracking-widest mb-1">Final Assessment Grade</span>
                         <span className="text-5xl font-extrabold tracking-tight text-slate-900 dark:text-white block">{totalScore}%</span>
-                        <span className="text-[10px] font-semibold text-emerald-650 dark:text-emerald-450 tracking-wide mt-2 block">Passing Benchmark Met (25%)</span>
+                        <span className="text-[10px] font-semibold text-emerald-650 dark:text-emerald-450 tracking-wide mt-2 block">
+                          Passing Benchmark Met ({passingThreshold}%)
+                        </span>
                       </div>
                     </div>
                   ) : (
@@ -968,9 +912,9 @@ export default function AdmissionsExamModal({
                           {isTimeout ? "Evaluation Time Expired" : "Evaluation Score Below Requirement"}
                         </h3>
                         <p className="text-sm text-slate-600 dark:text-zinc-400 max-w-md mx-auto mt-3 leading-relaxed">
-                          {isTimeout 
-                            ? "The 20-minute exam timer has run out. You did not achieve the 25% score required to automatically qualify."
-                            : `You scored ${totalScore}%, which is below the 25% score threshold required to qualify for automatic registration.`
+                          {isTimeout
+                            ? `The exam timer has run out. You did not achieve the ${passingThreshold}% score required to automatically qualify.`
+                            : `You scored ${totalScore}%, which is below the ${passingThreshold}% score threshold required to qualify for automatic registration.`
                           }
                         </p>
                       </div>
@@ -978,56 +922,62 @@ export default function AdmissionsExamModal({
                       <div className="bg-slate-50 dark:bg-zinc-950 p-5 px-10 rounded-lg border border-slate-150 dark:border-zinc-850 shadow-sm mt-4">
                         <span className="text-[10px] uppercase font-bold text-slate-400 dark:text-zinc-500 block tracking-widest mb-1">Final Assessment Grade</span>
                         <span className="text-5xl font-extrabold tracking-tight text-rose-650 dark:text-rose-450 block">{totalScore}%</span>
-                        <span className="text-[10px] font-semibold text-rose-650 dark:text-rose-450 tracking-wide mt-2 block">Passing Benchmark: 25%</span>
+                        <span className="text-[10px] font-semibold text-rose-650 dark:text-rose-450 tracking-wide mt-2 block">
+                          Passing Benchmark: {passingThreshold}%
+                        </span>
                       </div>
                     </div>
                   )}
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                  <div className={`grid grid-cols-1 ${hasSpeaking ? 'sm:grid-cols-2' : ''} gap-5`}>
                     <div className="p-6 rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 flex justify-between items-center shadow-sm relative overflow-hidden">
                       <div className="absolute top-0 left-0 h-full w-1 bg-slate-800 dark:bg-zinc-600 rounded-l-lg" />
                       <div className="space-y-1">
                         <span className="text-[10px] font-bold text-slate-400 dark:text-zinc-500 uppercase block tracking-widest">Section 1 Score</span>
-                        <h5 className="text-sm font-sans font-bold text-slate-900 dark:text-zinc-100">Reading Comprehension</h5>
+                        <h5 className="text-sm font-sans font-bold text-slate-900 dark:text-zinc-100">
+                          {readingPassage ? 'Reading Comprehension & Questions' : 'Course Assessment Questions'}
+                        </h5>
                       </div>
                       <span className="text-sm font-semibold text-slate-800 dark:text-white bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-700 px-3 py-1.5 rounded shadow-xs">
-                        {readingScore} / 50
+                        {readingScore} / {mcqMaxPoints}
                       </span>
                     </div>
 
-                    <div className="p-6 rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 flex justify-between items-center shadow-sm relative overflow-hidden">
-                      <div className="absolute top-0 left-0 h-full w-1 bg-slate-800 dark:bg-zinc-600 rounded-l-lg" />
-                      <div className="space-y-1">
-                        <span className="text-[10px] font-bold text-slate-400 dark:text-zinc-500 uppercase block tracking-widest">Section 2 Score</span>
-                        <h5 className="text-sm font-sans font-bold text-slate-900 dark:text-zinc-100">Phonetic Articulation</h5>
+                    {hasSpeaking && (
+                      <div className="p-6 rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 flex justify-between items-center shadow-sm relative overflow-hidden">
+                        <div className="absolute top-0 left-0 h-full w-1 bg-slate-800 dark:bg-zinc-600 rounded-l-lg" />
+                        <div className="space-y-1">
+                          <span className="text-[10px] font-bold text-slate-400 dark:text-zinc-500 uppercase block tracking-widest">Section 2 Score</span>
+                          <h5 className="text-sm font-sans font-bold text-slate-900 dark:text-zinc-100">Phonetic Articulation</h5>
+                        </div>
+                        <span className="text-sm font-semibold text-slate-800 dark:text-white bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-700 px-3 py-1.5 rounded shadow-xs">
+                          {speakingScore} / 50
+                        </span>
                       </div>
-                      <span className="text-sm font-semibold text-slate-800 dark:text-white bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-700 px-3 py-1.5 rounded shadow-xs">
-                        {speakingScore} / 50
-                      </span>
-                    </div>
+                    )}
                   </div>
 
-                  {totalScore >= 25 ? (
+                  {totalScore >= passingThreshold ? (
                     <div className="p-5 bg-slate-100/80 dark:bg-zinc-900/80 border border-slate-200 dark:border-zinc-800 rounded-lg text-sm text-slate-700 dark:text-zinc-300 text-center leading-relaxed font-sans shadow-inner">
                       Your student profile has been automatically provisioned. Login credentials and onboarding schedules have been dispatched to your mailbox.
                     </div>
                   ) : (
                     <div className="p-5 bg-rose-50/50 dark:bg-rose-950/20 border border-rose-200/50 dark:border-rose-900/30 rounded-lg text-sm text-rose-800 dark:text-rose-200 text-center leading-relaxed font-sans shadow-inner">
-                      Do not worry! You can retake the Placement Exam. You have <strong>{3 - attemptsUsed}</strong> of 3 attempts remaining.
+                      Do not worry! You can retake the Admission Exam. You have <strong>{3 - attemptsUsed}</strong> of 3 attempts remaining.
                     </div>
                   )}
                 </div>
 
                 <div className="pt-8 border-t border-slate-200 dark:border-zinc-800 flex flex-col gap-4 mt-8">
-                  {totalScore < 25 && attemptsUsed >= 3 && (
+                  {totalScore < passingThreshold && attemptsUsed >= 3 && (
                     <div className="p-5 bg-rose-50 dark:bg-rose-950/40 border border-rose-300/45 rounded-lg text-sm text-rose-800 dark:text-rose-300 text-center font-bold flex items-center justify-center gap-3">
                       <ShieldAlert className="w-5 h-5" />
-                      <span>You have used all 3 available attempts and did not reach the 25% passing score. Please contact administration for further support.</span>
+                      <span>You have used all 3 available attempts and did not reach the {passingThreshold}% passing score. Please contact administration for further support.</span>
                     </div>
                   )}
 
                   <div className="flex gap-4 w-full">
-                    {totalScore < 25 ? (
+                    {totalScore < passingThreshold ? (
                       <button
                         onClick={handleResetExam}
                         className="flex-1 py-3.5 bg-white hover:bg-slate-50 dark:bg-zinc-900 dark:hover:bg-zinc-850 text-slate-800 dark:text-zinc-200 border border-slate-300 dark:border-zinc-700 font-bold rounded-lg cursor-pointer transition text-sm flex items-center justify-center gap-2 active:scale-[0.99] shadow-sm"

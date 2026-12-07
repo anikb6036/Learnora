@@ -5,7 +5,7 @@
  */
 
 import React, { useState, useEffect, useRef } from 'react';
-import { UserAccount, ClassSchedule, ProgressRecord, AppNotification, BackupHistory, RegistrationRequest, SimulatedEmail, StudentBatch, Course, MasterCourse, StudentAssignment, StudentSubmission, AssignmentBankItem, StudentEvolution, EvolutionBankItem } from './types';
+import { UserAccount, ClassSchedule, ProgressRecord, AppNotification, BackupHistory, RegistrationRequest, SimulatedEmail, StudentBatch, Course, MasterCourse, StudentAssignment, StudentSubmission, AssignmentBankItem, StudentEvolution, EvolutionBankItem, AdmissionExamConfig } from './types';
 import {
   INITIAL_USERS,
   INITIAL_SCHEDULES,
@@ -75,8 +75,11 @@ import CookiePolicy from './components/CookiePolicy';
 import CourseDetailsPage from './components/CourseDetailsPage';
 import Logo from './components/Logo';
 import AdmissionsExamModal from './components/AdmissionsExamModal';
+import { DEFAULT_ADMISSION_EXAM_CONFIG } from './components/AdmissionExamBuilderModal';
 import StudentHomeworkModal from './components/StudentHomeworkModal';
 import ClassNotesModal, { sanitizeSafeUrl } from './components/ClassNotesModal';
+import { PWAInstallButton } from './components/PWAInstallButton';
+import { OfflineIndicator } from './components/OfflineIndicator';
 import { RazorpayPayment } from './components/RazorpayPayment';
 import { getStudentPaymentAccess, getCourseTrialInfo, getStudentEnrolledCourse as findEnrolledCourse } from './utils/paymentUtils';
 import learnoraOnboardingImg from './assets/images/learnora_onboarding_1784966250477.jpg';
@@ -1390,6 +1393,37 @@ function AppContent() {
   // Push notifications toast overlay state
   const [toastAlert, setToastAlert] = useState<AppNotification | null>(null);
 
+  const getCourseExamMeta = (courseName?: string, batchName?: string): {
+    requiresExam: boolean;
+    passingScore: number;
+    examConfig?: AdmissionExamConfig;
+  } => {
+    const normCourse = (courseName || '').trim().toLowerCase();
+    const normBatch = (batchName || '').trim().toLowerCase();
+    const matchedCourse = normCourse
+      ? courses.find(
+          (c) =>
+            c.name.trim().toLowerCase() === normCourse &&
+            (!normBatch || (c.batchNumber || '').trim().toLowerCase() === normBatch)
+        ) || courses.find((c) => c.name.trim().toLowerCase() === normCourse)
+      : undefined;
+    const matchedMaster = !matchedCourse && normCourse
+      ? masterCourses.find((m) => m.name.trim().toLowerCase() === normCourse)
+      : undefined;
+
+    const requiresExam =
+      matchedCourse?.requiresAdmissionExam !== undefined
+        ? matchedCourse.requiresAdmissionExam
+        : matchedMaster?.requiresAdmissionExam !== undefined
+        ? matchedMaster.requiresAdmissionExam
+        : true;
+
+    const examConfig = matchedCourse?.admissionExam || matchedMaster?.admissionExam;
+    const passingScore = examConfig?.passingScore ?? 25;
+
+    return { requiresExam, passingScore, examConfig };
+  };
+
   useEffect(() => {
     // Look for exam link in URL to trigger admission exam automatically
     const params = new URLSearchParams(window.location.search);
@@ -1397,13 +1431,27 @@ function AppContent() {
     if (examEmail && registrationRequests.length > 0 && !showExamModal && !examRequest) {
       const q = registrationRequests.find(r => r.email.toLowerCase() === examEmail.toLowerCase() && r.status === 'pending');
       if (q) {
-        setExamRequest(q);
-        setShowExamModal(true);
-        // Clear param from URL so it doesn't trigger again continuously on re-renders if closed
+        const courseRequiresExam = q.requiresAdmissionExam !== undefined
+          ? q.requiresAdmissionExam
+          : getCourseExamMeta(q.course, q.batch).requiresExam;
         window.history.replaceState({}, '', window.location.pathname);
+        if (courseRequiresExam) {
+          setExamRequest(q);
+          setShowExamModal(true);
+        } else {
+          triggerToast({
+            id: generateUniqueId('notif-noexam'),
+            title: 'No Exam Required',
+            message: `${q.course || 'This course'} does not require an admission exam. Your application is queued for direct admin approval.`,
+            timestamp: new Date().toISOString(),
+            read: false,
+            type: 'enrollment',
+            channel: 'system'
+          });
+        }
       }
     }
-  }, [registrationRequests, showExamModal, examRequest]);
+  }, [registrationRequests, showExamModal, examRequest, courses, masterCourses]);
 
   // Synchronize state of currently logged-in user with active database records or invalidate if deleted
   useEffect(() => {
@@ -2774,6 +2822,8 @@ function AppContent() {
     const randomNum = Math.floor(100 + Math.random() * 900);
     const password = `Learn@${titleName}${randomNum}`;
   
+    const { requiresExam, passingScore, examConfig } = getCourseExamMeta(course, batch);
+
     const newRequest: RegistrationRequest = {
       id: generateUniqueId('req'),
       name: cleanName,
@@ -2792,28 +2842,67 @@ function AppContent() {
       dob: dob?.trim() || undefined,
       avatarUrl: avatarUrl || undefined,
       course: course,
-      batch: batch
+      batch: batch,
+      requiresAdmissionExam: requiresExam
     };
 
     setRegistrationRequests(prev => [newRequest, ...prev]);
 
-    // Send a real email with the placement exam link
-    const examUrl = `${window.location.protocol}//${window.location.host}/?examemail=${encodeURIComponent(cleanEmail)}`;
     setLastEmailStatus({ success: false, error: undefined, sending: true });
+
+    if (!requiresExam) {
+      sendSystemEmail(
+        cleanEmail,
+        'Learnora Admissions: Application Received (No Exam Required)',
+        `Dear ${cleanName},\n\nThank you for applying to Learnora Institute for ${course || 'our program'}${batch ? ` (Batch ${batch})` : ''}.\n\nNo admission exam is required for this course. Your application has been submitted for direct administrator approval.\n\nOnce approved, your permanent student login credentials and Universal Student ID will be sent to this email.\n\nBest regards,\nLearnora Admissions`,
+        `<div style="font-family: sans-serif; max-w: 600px; margin: 0 auto; color: #333;">
+          <h2 style="color: #10b981;">Learnora Admissions</h2>
+          <p>Dear ${cleanName},</p>
+          <p>Thank you for applying to Learnora Institute for <strong>${course || 'our program'}</strong>${batch ? ` (Batch ${batch})` : ''}.</p>
+          <p><strong>No admission exam is required</strong> for this course. Your application is queued for direct administrator approval, and your login credentials will be sent as soon as it is approved.</p>
+        </div>`
+      ).then(res => {
+        setLastEmailStatus({ success: res.success, error: res.error, sending: false });
+      });
+
+      const notif: AppNotification = {
+        id: generateUniqueId('notif-req'),
+        title: 'Direct Admission Request Pending',
+        message: `${cleanName} applied for ${course || 'a course'} (no admission exam required). Ready for admin review.`,
+        timestamp: new Date().toISOString(),
+        read: false,
+        type: 'enrollment',
+        channel: 'system'
+      };
+      setNotifications(prev => [notif, ...prev]);
+      triggerToast(notif);
+
+      return newRequest;
+    }
+
+    // Send a real email with the admission exam link
+    const activeExam = examConfig && examConfig.questions && examConfig.questions.length > 0
+      ? examConfig
+      : DEFAULT_ADMISSION_EXAM_CONFIG;
+    const examTitle = activeExam.examTitle || `${course || 'Course'} Admission Exam`;
+    const questionCount = activeExam.questions.length;
+    const hasSpeaking = !!activeExam.includeSpeakingSection;
+    const examUrl = `${window.location.protocol}//${window.location.host}/?examemail=${encodeURIComponent(cleanEmail)}`;
+
     sendSystemEmail(
       cleanEmail,
-      'Learnora Admissions: Mandatory English Placement Exam Link',
-      `Dear ${cleanName},\n\nThank you for applying to Learnora Institute. We've received your fast student admission registration details!\n\nTo complete your enrollment automatically, you are required to take a brief, mandatory English Placement Examination. This test evaluates:\n\n1. English Reading Comprehension Test (2 multiple choice questions)\n2. English Speaking voice articulation evaluation test (read passage aloud)\n\nPassing Criteria: A score of 25% or more on this test will trigger INSTANT AUTOMATIC ADMISSION.\n\nTake the exam now by clicking this link:\n${examUrl}\n\nGood luck!`,
+      `Learnora Admissions: ${examTitle} - Admission Exam Link`,
+      `Dear ${cleanName},\n\nThank you for applying to Learnora Institute${course ? ` for ${course}` : ''}. We've received your registration details!\n\nTo complete your enrollment automatically, please complete the ${examTitle}. This test includes:\n\n1. ${questionCount} Multiple-Choice Questions\n${hasSpeaking ? '2. Spoken Voice Articulation Evaluation (read passage aloud)\n' : ''}\nPassing Criteria: A score of ${passingScore}% or more on this test will trigger INSTANT AUTOMATIC ADMISSION.\n\nTake the exam now by clicking this link:\n${examUrl}\n\nGood luck!`,
       `<div style="font-family: sans-serif; max-w: 600px; margin: 0 auto; color: #333;">
         <h2 style="color: #f59e0b;">Learnora Admissions</h2>
         <p>Dear ${cleanName},</p>
-        <p>Thank you for applying to Learnora Institute. We've received your fast student admission registration details!</p>
-        <p>To complete your enrollment automatically, you are required to take a brief, mandatory English Placement Examination. This test evaluates:</p>
+        <p>Thank you for applying to Learnora Institute${course ? ` for <strong>${course}</strong>` : ''}. We've received your registration details!</p>
+        <p>To complete your enrollment automatically, please complete the <strong>${examTitle}</strong>. This assessment evaluates:</p>
         <ol>
-          <li>English Reading Comprehension Test (2 multiple choice questions)</li>
-          <li>English Speaking voice articulation evaluation test (read passage aloud)</li>
+          <li>${questionCount} Multiple-Choice Questions</li>
+          ${hasSpeaking ? '<li>Spoken Voice Articulation Evaluation (read passage aloud)</li>' : ''}
         </ol>
-        <p><strong>Passing Criteria:</strong> A score of 25% or more on this test will trigger <strong>INSTANT AUTOMATIC ADMISSION</strong> under the administration rules. Your permanent student username and login credentials will then be automatically generated and sent to you!</p>
+        <p><strong>Passing Criteria:</strong> A score of <strong>${passingScore}% or more</strong> on this test will trigger <strong>INSTANT AUTOMATIC ADMISSION</strong>. Your permanent student username and login credentials will then be automatically generated and sent to you!</p>
         <div style="margin: 30px 0;">
           <a href="${examUrl}" style="background-color: #f59e0b; color: #fff; text-decoration: none; padding: 12px 24px; border-radius: 8px; font-weight: bold; display: inline-block;">Launch Admission Exam Now &rarr;</a>
         </div>
@@ -2827,7 +2916,7 @@ function AppContent() {
     const notif: AppNotification = {
       id: generateUniqueId('notif-req'),
       title: 'Admission Request Pending',
-      message: `${cleanName} registered via fast student registration. English selection test dispatched to student inbox.`,
+      message: `${cleanName} registered via fast student registration. ${examTitle} link dispatched to student inbox.`,
       timestamp: new Date().toISOString(),
       read: false,
       type: 'enrollment',
@@ -2951,8 +3040,10 @@ function AppContent() {
       course: r.course
     };
 
+    const { passingScore, examConfig } = getCourseExamMeta(r.course, r.batch);
+    const examTitle = examConfig?.examTitle || 'Course Admission Exam';
     const loginUrl = `${window.location.protocol}//${window.location.host}/`;
-    const emailBodyTxt = `Dear ${r.name},\n\nWe are absolutely delighted to inform you that you have PASSED the Mandatory English Placement Exam with a qualifying score of ${score}% (Threshold: 25% for auto-admission)!\n\nAs a result, your enrollment has been AUTOMATICALLY APPROVED and instantiated within our main Student Ledger database. Your auto-generated security credentials and Universal ID are listed below:\n\n-----------------------------\nUNIVERSAL STUDENT ID: ${studentUid}\nUSERNAME: ${r.username}\nPASSWORD: ${r.password}\n-----------------------------\n\nPlease log in here: ${loginUrl}\n\nBest regards,\nAnik Baidya,\nHead Administrator, Learnora Institute`;
+    const emailBodyTxt = `Dear ${r.name},\n\nWe are absolutely delighted to inform you that you have PASSED the ${examTitle} with a qualifying score of ${score}% (Threshold: ${passingScore}% for auto-admission)!\n\nAs a result, your enrollment has been AUTOMATICALLY APPROVED and instantiated within our main Student Ledger database. Your auto-generated security credentials and Universal ID are listed below:\n\n-----------------------------\nUNIVERSAL STUDENT ID: ${studentUid}\nUSERNAME: ${r.username}\nPASSWORD: ${r.password}\n-----------------------------\n\nPlease log in here: ${loginUrl}\n\nBest regards,\nAnik Baidya,\nHead Administrator, Learnora Institute`;
     
     sendSystemEmail(
       r.email,
@@ -2961,7 +3052,7 @@ function AppContent() {
       `<div style="font-family: sans-serif; max-w: 600px; margin: 0 auto; color: #333;">
         <h2>Learnora Admissions</h2>
         <p>Dear ${r.name},</p>
-        <p>We are absolutely delighted to inform you that you have <strong>PASSED</strong> the Mandatory English Placement Exam with a qualifying score of <strong>${score}%</strong> (Threshold: 25% for auto-admission)!</p>
+        <p>We are absolutely delighted to inform you that you have <strong>PASSED</strong> the ${examTitle} with a qualifying score of <strong>${score}%</strong> (Threshold: ${passingScore}% for auto-admission)!</p>
         <p>As a result, your enrollment has been <strong>AUTOMATICALLY APPROVED</strong> and instantiated within our main Student Ledger database. Your auto-generated security credentials and Universal ID are listed below:</p>
         <div style="background-color: #f1f5f9; padding: 15px; border-radius: 8px; margin: 20px 0; font-family: monospace;">
           <p style="margin: 0;"><strong>UNIVERSAL STUDENT ID:</strong> ${studentUid}</p>
@@ -3014,16 +3105,18 @@ function AppContent() {
   };
 
   const handleExamFinished = (requestId: string, score: number) => {
-    if (score >= 25) {
-      handleAutoApproveRegistration(requestId, score);
-      return;
-    }
-
-    // Fail case: record failed state but keep status as pending
     let r = registrationRequests.find(req => req.id === requestId);
     if (!r && examRequest && examRequest.id === requestId) {
       r = examRequest;
     }
+    const { passingScore, examConfig } = getCourseExamMeta(r?.course, r?.batch);
+    const examTitle = examConfig?.examTitle || 'Course Admission Exam';
+
+    if (score >= passingScore) {
+      handleAutoApproveRegistration(requestId, score);
+      return;
+    }
+
     if (!r) return;
 
     const rId = r.id;
@@ -3051,10 +3144,10 @@ function AppContent() {
     }
 
     // Send failure/encouragement email to the student (never send approval details if failed)
-    const emailBodyTxt = `Dear ${r.name},\n\nThank you for taking the Language Placement Exam for Learnora.\n\nYour score is ${score}%, which is below our auto-approval threshold of 25%.\n\nDo not worry! You have 3 total attempts to clear the exam. Please prepare and try again.\n\nBest regards,\nAdmissions Office,\nLearnora Institute`;
+    const emailBodyTxt = `Dear ${r.name},\n\nThank you for taking the ${examTitle} for Learnora.\n\nYour score is ${score}%, which is below our auto-approval threshold of ${passingScore}%.\n\nDo not worry! You have 3 total attempts to clear the exam. Please prepare and try again.\n\nBest regards,\nAdmissions Office,\nLearnora Institute`;
     sendSystemEmail(
       r.email,
-      'Learnora Placement Exam Update - Attention Required',
+      'Learnora Admission Exam Update - Attention Required',
       emailBodyTxt
     );
 
@@ -3062,7 +3155,7 @@ function AppContent() {
     const notif: AppNotification = {
       id: generateUniqueId('notif-fail'),
       title: 'Entrance Exam Attempt Completed',
-      message: `${r.name} completed their entrance test with a grade of ${score}%. Minimum 25% required for auto-admission.`,
+      message: `${r.name} completed ${examTitle} with a grade of ${score}%. Minimum ${passingScore}% required for auto-admission.`,
       timestamp: new Date().toISOString(),
       read: false,
       type: 'enrollment',
@@ -3773,16 +3866,23 @@ function AppContent() {
                     </div>
 
                     {/* Interactive Exam Link / Action Button */}
-                    {selectedMail.subject.includes("Mandatory English Placement Exam Link") && (
+                    {(selectedMail.subject.includes("Admission Exam Link") || selectedMail.subject.includes("Mandatory English Placement Exam Link")) && (
                       <div className="p-4 bg-amber-500/10 border border-amber-500/20 rounded-2xl flex flex-col items-center text-center space-y-2 mt-4">
                         <p className="text-xs text-amber-600 dark:text-amber-400 font-semibold">
-                          Learnora Admissions Online Placement System
+                          Learnora Admissions Online Exam System
                         </p>
                         <p className="text-sm text-slate-500 dark:text-gray-400 max-w-md leading-relaxed">
-                          Clicking this button opens the remote examination interface, administering synchronous English Reading and Vocal speaking modules.
+                          Clicking this button opens the remote examination interface for your selected course.
                         </p>
                         {(() => {
                           const req = registrationRequests.find(r => r.email.toLowerCase() === selectedMail.to.toLowerCase());
+                          if (req && req.requiresAdmissionExam === false) {
+                            return (
+                              <span className="px-4 py-2 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-bold rounded-xl text-xs">
+                                No Exam Required — Pending Admin Approval
+                              </span>
+                            );
+                          }
                           if (req) {
                             return (
                               <a
@@ -3913,21 +4013,42 @@ function AppContent() {
                         </div>
                       </div>
 
-                      <div className="bg-white border border-slate-200 rounded-2xl p-4 text-left space-y-2 shadow-xs">
-                        <div className="flex items-center text-slate-900 font-bold text-xs">
-                          Mandatory Placement Exam Required
-                        </div>
-                        <p className="text-xs text-slate-600 leading-relaxed font-medium">
-                          We sent an examination link to <strong className="text-slate-900 font-bold">{fastRegSuccess.email}</strong>. Scoring 25%+ triggers instant automatic enrollment!
-                        </p>
-                        <a
-                          href={`/?examemail=${encodeURIComponent(fastRegSuccess.email)}`}
-                          className="inline-flex items-center justify-center w-full py-2.5 px-4 bg-slate-900 hover:bg-black text-white font-bold rounded-xl text-xs transition-colors cursor-pointer shadow-xs mt-1"
-                        >
-                          Take Placement Exam Now
-                          <ArrowRight className="w-3.5 h-3.5 ml-1.5" />
-                        </a>
-                      </div>
+                      {(() => {
+                        const meta = getCourseExamMeta(fastRegSuccess.course, fastRegSuccess.batch);
+                        const needsExam =
+                          fastRegSuccess.requiresAdmissionExam !== undefined
+                            ? fastRegSuccess.requiresAdmissionExam
+                            : meta.requiresExam;
+                        if (!needsExam) {
+                          return (
+                            <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 text-left space-y-1.5 shadow-xs">
+                              <div className="flex items-center text-emerald-900 font-bold text-xs">
+                                Direct Admission — No Exam Required
+                              </div>
+                              <p className="text-xs text-emerald-800/80 leading-relaxed font-medium">
+                                Your chosen course does not require an entrance exam. An administrator will review and approve your registration to <strong className="text-emerald-950 font-bold">{fastRegSuccess.email}</strong> shortly.
+                              </p>
+                            </div>
+                          );
+                        }
+                        return (
+                          <div className="bg-white border border-slate-200 rounded-2xl p-4 text-left space-y-2 shadow-xs">
+                            <div className="flex items-center text-slate-900 font-bold text-xs">
+                              {meta.examConfig?.examTitle || 'Course Admission Exam Required'}
+                            </div>
+                            <p className="text-xs text-slate-600 leading-relaxed font-medium">
+                              We sent an examination link to <strong className="text-slate-900 font-bold">{fastRegSuccess.email}</strong>. Scoring {meta.passingScore}%+ triggers instant automatic enrollment!
+                            </p>
+                            <a
+                              href={`/?examemail=${encodeURIComponent(fastRegSuccess.email)}`}
+                              className="inline-flex items-center justify-center w-full py-2.5 px-4 bg-slate-900 hover:bg-black text-white font-bold rounded-xl text-xs transition-colors cursor-pointer shadow-xs mt-1"
+                            >
+                              Take Admission Exam Now
+                              <ArrowRight className="w-3.5 h-3.5 ml-1.5" />
+                            </a>
+                          </div>
+                        );
+                      })()}
 
                       <button
                         type="button"
@@ -4190,6 +4311,27 @@ function AppContent() {
                               );
                             })()}
                           </select>
+                          {fastCourse && (() => {
+                            const cName = fastCourse.includes('::') ? fastCourse.split('::')[0] : fastCourse;
+                            const bName = fastCourse.includes('::') ? fastCourse.split('::')[1] || '' : '';
+                            const meta = getCourseExamMeta(cName, bName);
+                            return (
+                              <div className={`mt-2 px-3 py-2 rounded-xl border text-[11px] font-semibold flex items-center justify-between ${
+                                meta.requiresExam
+                                  ? 'bg-amber-50 border-amber-200 text-amber-800'
+                                  : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                              }`}>
+                                <span>
+                                  {meta.requiresExam
+                                    ? `Admission Exam Required (${meta.examConfig?.questions?.length ?? DEFAULT_ADMISSION_EXAM_CONFIG.questions.length} Qs)`
+                                    : 'No Admission Exam Required — Direct Admin Approval'}
+                                </span>
+                                {meta.requiresExam && (
+                                  <span className="font-bold">Pass: {meta.passingScore}%</span>
+                                )}
+                              </div>
+                            );
+                          })()}
                           {fastCourseError && (
                             <p className="text-rose-500 text-[11px] font-semibold mt-1">
                               {fastCourseError}
@@ -4476,15 +4618,18 @@ function AppContent() {
             <div className="scale-[0.55] origin-left">
               <Logo size="sm" withStrapline={false} />
             </div>
-            <button
-              type="button"
-              onClick={() => setIsSidebarCollapsed(false)}
-              className="p-3 -mr-3 min-w-[44px] min-h-[44px] flex items-center justify-center text-slate-550 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white rounded-lg hover:bg-slate-100 dark:hover:bg-white/5 transition"
-              aria-label="Open Navigation Menu"
-              aria-expanded={!isSidebarCollapsed}
-            >
-              <Menu className="w-6 h-6" />
-            </button>
+            <div className="flex items-center gap-2">
+              <PWAInstallButton compact={true} />
+              <button
+                type="button"
+                onClick={() => setIsSidebarCollapsed(false)}
+                className="p-3 -mr-3 min-w-[44px] min-h-[44px] flex items-center justify-center text-slate-550 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white rounded-lg hover:bg-slate-100 dark:hover:bg-white/5 transition"
+                aria-label="Open Navigation Menu"
+                aria-expanded={!isSidebarCollapsed}
+              >
+                <Menu className="w-6 h-6" />
+              </button>
+            </div>
           </div>
 
           {/* Backdrop on Mobile */}
@@ -5304,8 +5449,9 @@ function AppContent() {
                   )}
                 </nav>
 
-                {/* Logout anchor workspace */}
-                <div className="pt-2 border-t border-slate-100 dark:border-white/5">
+                {/* Install App & Logout anchor workspace */}
+                <div className="pt-2 border-t border-slate-100 dark:border-white/5 space-y-2">
+                  <PWAInstallButton compact={isActuallyCollapsed} className="w-full" />
                   <motion.button
                     type="button"
                     onClick={() => handleLogout()}
@@ -7278,24 +7424,29 @@ function AppContent() {
       )}
 
 
-      {showExamModal && examRequest && (
-        <AdmissionsExamModal
-          isOpen={showExamModal}
-          onClose={() => {
-            setShowExamModal(false);
-            setExamRequest(null);
-          }}
-          request={examRequest}
-          onExamPassBg={(score) => {
-            handleExamFinished(examRequest.id, score);
-          }}
-          onExamPass={(score) => {
-            handleExamFinished(examRequest.id, score);
-            setShowExamModal(false);
-            setExamRequest(null);
-          }}
-        />
-      )}
+      {showExamModal && examRequest && (() => {
+        const examMeta = getCourseExamMeta(examRequest.course, examRequest.batch);
+        return (
+          <AdmissionsExamModal
+            isOpen={showExamModal}
+            onClose={() => {
+              setShowExamModal(false);
+              setExamRequest(null);
+            }}
+            request={examRequest}
+            examConfig={examMeta.examConfig}
+            courseName={examRequest.course}
+            onExamPassBg={(score) => {
+              handleExamFinished(examRequest.id, score);
+            }}
+            onExamPass={(score) => {
+              handleExamFinished(examRequest.id, score);
+              setShowExamModal(false);
+              setExamRequest(null);
+            }}
+          />
+        );
+      })()}
       {isStudentModalOpen && (
         <StudentHomeworkModal
           isOpen={isStudentModalOpen}
@@ -7360,6 +7511,8 @@ function AppContent() {
           onOpenClassroom={(targetClass) => setActiveClassroomSession(targetClass)}
         />
       )}
+
+      <OfflineIndicator />
 
     </div>
   );

@@ -78,6 +78,7 @@ export interface RegistrationRequest {
   interviewNotes?: string;
   examScore?: number;
   examPassed?: boolean;
+  requiresAdmissionExam?: boolean;
 }
 
 export interface SimulatedEmail {
@@ -173,6 +174,23 @@ export interface StudentBatch {
   status?: 'ongoing' | 'completed' | 'upcoming';
 }
 
+export interface AdmissionExamQuestion {
+  id: string;
+  question: string;
+  options: [string, string, string, string];
+  correctOptionIndex: number; // 0 = A, 1 = B, 2 = C, 3 = D
+}
+
+export interface AdmissionExamConfig {
+  examTitle?: string;
+  passingScore?: number; // Default 25 (%)
+  durationMinutes?: number; // Default 20
+  readingPassage?: string; // Optional passage displayed above questions
+  includeSpeakingSection?: boolean; // Optional spoken reading assessment
+  speakingPrompt?: string;
+  questions: AdmissionExamQuestion[];
+}
+
 export interface Course {
   id: string;
   name: string;
@@ -195,6 +213,8 @@ export interface Course {
     description: string;
   }[];
   trialDays?: number; // Optional course trial period in days
+  requiresAdmissionExam?: boolean; // true = requires exam (default), false = no admission exam needed
+  admissionExam?: AdmissionExamConfig; // Course-specific admission exam questions & settings
 }
 
 export interface MasterCourse {
@@ -213,6 +233,8 @@ export interface MasterCourse {
   }[];
   createdDate: string;
   trialDays?: number; // Optional course trial period in days
+  requiresAdmissionExam?: boolean; // Default admission exam requirement for this curriculum
+  admissionExam?: AdmissionExamConfig; // Default admission exam template for this curriculum
 }
 
 export interface StudentSubmission {

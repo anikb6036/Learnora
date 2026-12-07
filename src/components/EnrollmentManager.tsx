@@ -509,9 +509,63 @@ export default function EnrollmentManager({
                         </div>
                       )}
                       <div className="flex items-center gap-2 bg-slate-50/50 dark:bg-zinc-900/30 p-2 rounded-xl border border-slate-100 dark:border-white/5 sm:col-span-2">
-                        <User className="w-3.5 h-3.5 text-indigo-500 flex-shrink-0" />
+                        <User className="w-3.5 h-3.5 text-slate-500 flex-shrink-0" />
                         <span className="text-slate-600 dark:text-zinc-300 font-medium">Mentor Slot: <strong className="text-slate-800 dark:text-white font-semibold">{getInstructorName(req.assignedInstructorId)}</strong></span>
                       </div>
+                      {(() => {
+                        const matchedCourse = req.course
+                          ? courses.find(
+                              c =>
+                                c.name.trim().toLowerCase() === req.course!.trim().toLowerCase() &&
+                                (!req.batch || (c.batchNumber || '').trim().toLowerCase() === req.batch.trim().toLowerCase())
+                            ) || courses.find(c => c.name.trim().toLowerCase() === req.course!.trim().toLowerCase())
+                          : undefined;
+                        const requiresExam =
+                          req.requiresAdmissionExam !== undefined
+                            ? req.requiresAdmissionExam
+                            : matchedCourse?.requiresAdmissionExam !== undefined
+                            ? matchedCourse.requiresAdmissionExam
+                            : true;
+
+                        if (!requiresExam) {
+                          return (
+                            <div className="flex items-center gap-2 bg-emerald-50/70 dark:bg-emerald-500/10 p-2 rounded-xl border border-emerald-200/70 dark:border-emerald-500/20 sm:col-span-2">
+                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
+                              <span className="text-emerald-700 dark:text-emerald-300 font-semibold">
+                                Admission Exam: <strong>No Exam Required (Direct Admission)</strong>
+                              </span>
+                            </div>
+                          );
+                        }
+                        if (req.examPassed) {
+                          return (
+                            <div className="flex items-center gap-2 bg-emerald-50/70 dark:bg-emerald-500/10 p-2 rounded-xl border border-emerald-200/70 dark:border-emerald-500/20 sm:col-span-2">
+                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
+                              <span className="text-emerald-700 dark:text-emerald-300 font-semibold">
+                                Admission Exam: <strong>Passed ({req.examScore ?? 0}%)</strong>
+                              </span>
+                            </div>
+                          );
+                        }
+                        if (typeof req.examScore === 'number') {
+                          return (
+                            <div className="flex items-center gap-2 bg-rose-50/70 dark:bg-rose-500/10 p-2 rounded-xl border border-rose-200/70 dark:border-rose-500/20 sm:col-span-2">
+                              <AlertTriangle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 flex-shrink-0" />
+                              <span className="text-rose-700 dark:text-rose-300 font-semibold">
+                                Admission Exam: <strong>Score {req.examScore}% (Below pass mark)</strong>
+                              </span>
+                            </div>
+                          );
+                        }
+                        return (
+                          <div className="flex items-center gap-2 bg-amber-50/70 dark:bg-amber-500/10 p-2 rounded-xl border border-amber-200/70 dark:border-amber-500/20 sm:col-span-2">
+                            <Clock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 flex-shrink-0" />
+                            <span className="text-amber-700 dark:text-amber-300 font-semibold">
+                              Admission Exam: <strong>Pending Student Attempt</strong>
+                            </span>
+                          </div>
+                        );
+                      })()}
                     </div>
 
                     {/* Interview Schedule information */}

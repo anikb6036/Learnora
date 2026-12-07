@@ -4,11 +4,12 @@
  */
 
 import React, { useState } from 'react';
-import { UserAccount, ClassSchedule, StudentBatch, Course, MasterCourse, ProgressRecord, PaymentMode } from '../types';
-import { Calendar, Clock, MapPin, Users, Plus, CheckCircle, Ban, Filter, Search, User, Trash2, GraduationCap, Sparkles, Pencil, Download, BookOpen, GitBranch, GitCommit, X, Image as ImageIcon, Upload, Video, ExternalLink, Settings, CreditCard, Repeat, FileText } from 'lucide-react';
+import { UserAccount, ClassSchedule, StudentBatch, Course, MasterCourse, ProgressRecord, PaymentMode, AdmissionExamConfig } from '../types';
+import { Calendar, Clock, MapPin, Users, Plus, CheckCircle, Ban, Filter, Search, User, Trash2, GraduationCap, Sparkles, Pencil, Download, BookOpen, GitBranch, GitCommit, X, Image as ImageIcon, Upload, Video, ExternalLink, Settings, CreditCard, Repeat, FileText, Award, ShieldCheck } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import GoogleSignInButton from './GoogleSignInButton';
 import ClassNotesModal from './ClassNotesModal';
+import AdmissionExamBuilderModal from './AdmissionExamBuilderModal';
 import { createMeetSpace, getMeetAccessToken, signInWithGoogleMeet, MeetAccessType } from '../googleMeet';
 
 interface ScheduleManagerProps {
@@ -223,6 +224,8 @@ export default function ScheduleManager({
   const [newCourseImageUrl, setNewCourseImageUrl] = useState('');
   const [newCourseTrialEnabled, setNewCourseTrialEnabled] = useState(false);
   const [newCourseTrialDays, setNewCourseTrialDays] = useState('7');
+  const [newCourseRequiresExam, setNewCourseRequiresExam] = useState(true);
+  const [newCourseAdmissionExam, setNewCourseAdmissionExam] = useState<AdmissionExamConfig | undefined>(undefined);
   const [newCourseDurationUnit, setNewCourseDurationUnit] = useState<'months' | 'weeks'>('months');
   const [roadmapDetails, setRoadmapDetails] = useState<{ month: number; title: string; description: string }[]>([]);
   const [selectedRoadmapMonth, setSelectedRoadmapMonth] = useState<number>(1);
@@ -241,6 +244,8 @@ export default function ScheduleManager({
   const [newMasterPaymentMode, setNewMasterPaymentMode] = useState<PaymentMode>('one-shot');
   const [newMasterTrialEnabled, setNewMasterTrialEnabled] = useState(false);
   const [newMasterTrialDays, setNewMasterTrialDays] = useState('7');
+  const [newMasterRequiresExam, setNewMasterRequiresExam] = useState(true);
+  const [newMasterAdmissionExam, setNewMasterAdmissionExam] = useState<AdmissionExamConfig | undefined>(undefined);
   const [masterRoadmap, setMasterRoadmap] = useState<{ month: number; title: string; description: string }[]>([]);
   const [selectedMasterRoadmapMonth, setSelectedMasterRoadmapMonth] = useState<number>(1);
   const [editingMasterCourse, setEditingMasterCourse] = useState<MasterCourse | null>(null);
@@ -252,6 +257,9 @@ export default function ScheduleManager({
   const [publishPaymentMode, setPublishPaymentMode] = useState<PaymentMode>('one-shot');
   const [publishTrialEnabled, setPublishTrialEnabled] = useState(false);
   const [publishTrialDays, setPublishTrialDays] = useState('7');
+  const [publishRequiresExam, setPublishRequiresExam] = useState(true);
+  const [publishAdmissionExam, setPublishAdmissionExam] = useState<AdmissionExamConfig | undefined>(undefined);
+  const [examBuilderTarget, setExamBuilderTarget] = useState<'master' | 'publish' | 'course' | null>(null);
   const [publishBatchDate, setPublishBatchDate] = useState(() => {
     const d = new Date();
     d.setDate(d.getDate() + 15);
@@ -265,7 +273,7 @@ export default function ScheduleManager({
   const [publishStatus, setPublishStatus] = useState<'ongoing' | 'upcoming' | 'completed'>('upcoming');
   const [publishImageUrl, setPublishImageUrl] = useState('');
 
-  // Auto-sync cover image, payment mode, fee, and trial days from master curriculum when selected
+  // Auto-sync cover image, payment mode, fee, trial days, and admission exam from master curriculum when selected
   React.useEffect(() => {
     if (selectedMasterId) {
       const matched = masterCourses.find(m => m.id === selectedMasterId);
@@ -286,12 +294,16 @@ export default function ScheduleManager({
           setPublishTrialEnabled(false);
           setPublishTrialDays('7');
         }
+        setPublishRequiresExam(matched.requiresAdmissionExam !== false);
+        setPublishAdmissionExam(matched.admissionExam);
       }
     } else {
       setPublishImageUrl('');
       setPublishPaymentMode('one-shot');
       setPublishTrialEnabled(false);
       setPublishTrialDays('7');
+      setPublishRequiresExam(true);
+      setPublishAdmissionExam(undefined);
     }
   }, [selectedMasterId, masterCourses]);
 
@@ -721,7 +733,9 @@ export default function ScheduleManager({
           fee: finalFee,
           paymentMode: newCoursePaymentMode,
           imageUrl: newCourseImageUrl || undefined,
-          trialDays: finalTrialDays
+          trialDays: finalTrialDays,
+          requiresAdmissionExam: newCourseRequiresExam,
+          admissionExam: newCourseRequiresExam ? newCourseAdmissionExam : undefined
         });
       }
       setEditingCourse(null);
@@ -742,7 +756,9 @@ export default function ScheduleManager({
           fee: finalFee,
           paymentMode: newCoursePaymentMode,
           imageUrl: newCourseImageUrl || undefined,
-          trialDays: finalTrialDays
+          trialDays: finalTrialDays,
+          requiresAdmissionExam: newCourseRequiresExam,
+          admissionExam: newCourseRequiresExam ? newCourseAdmissionExam : undefined
         });
       }
     }
@@ -757,6 +773,8 @@ export default function ScheduleManager({
     setNewCourseAdmissionLastDate('2026-06-14');
     setNewCourseTrialEnabled(false);
     setNewCourseTrialDays('7');
+    setNewCourseRequiresExam(true);
+    setNewCourseAdmissionExam(undefined);
     setNewCourseDurationUnit('months');
     setRoadmapDetails([]);
     setNewCourseImageUrl('');
@@ -778,6 +796,8 @@ export default function ScheduleManager({
     setNewCourseImageUrl(course.imageUrl || '');
     setNewCourseTrialEnabled(!!course.trialDays);
     setNewCourseTrialDays(course.trialDays ? String(course.trialDays) : '7');
+    setNewCourseRequiresExam(course.requiresAdmissionExam !== false);
+    setNewCourseAdmissionExam(course.admissionExam);
   };
 
   React.useEffect(() => {
@@ -799,6 +819,8 @@ export default function ScheduleManager({
     setNewCourseAdmissionLastDate('2026-06-14');
     setNewCourseTrialEnabled(false);
     setNewCourseTrialDays('7');
+    setNewCourseRequiresExam(true);
+    setNewCourseAdmissionExam(undefined);
     setNewCourseDurationUnit('months');
     setRoadmapDetails([]);
     setNewCourseImageUrl('');
@@ -825,7 +847,9 @@ export default function ScheduleManager({
           roadmap: masterRoadmap,
           fee: finalMasterFee,
           paymentMode: newMasterPaymentMode,
-          trialDays: finalTrialDays
+          trialDays: finalTrialDays,
+          requiresAdmissionExam: newMasterRequiresExam,
+          admissionExam: newMasterRequiresExam ? newMasterAdmissionExam : undefined
         });
       }
       setEditingMasterCourse(null);
@@ -839,7 +863,9 @@ export default function ScheduleManager({
           roadmap: masterRoadmap,
           fee: finalMasterFee,
           paymentMode: newMasterPaymentMode,
-          trialDays: finalTrialDays
+          trialDays: finalTrialDays,
+          requiresAdmissionExam: newMasterRequiresExam,
+          admissionExam: newMasterRequiresExam ? newMasterAdmissionExam : undefined
         });
       }
     }
@@ -852,6 +878,8 @@ export default function ScheduleManager({
     setNewMasterPaymentMode('one-shot');
     setNewMasterTrialEnabled(false);
     setNewMasterTrialDays('7');
+    setNewMasterRequiresExam(true);
+    setNewMasterAdmissionExam(undefined);
     setMasterRoadmap([]);
     setAiInfo("Master course registered successfully!");
   };
@@ -867,6 +895,8 @@ export default function ScheduleManager({
     setNewMasterPaymentMode(master.paymentMode || 'one-shot');
     setNewMasterTrialEnabled(!!master.trialDays);
     setNewMasterTrialDays(master.trialDays ? String(master.trialDays) : '7');
+    setNewMasterRequiresExam(master.requiresAdmissionExam !== false);
+    setNewMasterAdmissionExam(master.admissionExam);
     setCourseDashboardSubTab('master');
   };
 
@@ -880,6 +910,8 @@ export default function ScheduleManager({
     setNewMasterPaymentMode('one-shot');
     setNewMasterTrialEnabled(false);
     setNewMasterTrialDays('7');
+    setNewMasterRequiresExam(true);
+    setNewMasterAdmissionExam(undefined);
     setMasterRoadmap([]);
   };
 
@@ -921,7 +953,9 @@ export default function ScheduleManager({
         fee: finalPublishFee,
         paymentMode: publishPaymentMode,
         imageUrl: publishImageUrl || matchedMaster.imageUrl,
-        trialDays: finalTrialDays
+        trialDays: finalTrialDays,
+        requiresAdmissionExam: publishRequiresExam,
+        admissionExam: publishRequiresExam ? publishAdmissionExam : undefined
       });
     }
 
@@ -932,6 +966,8 @@ export default function ScheduleManager({
     setPublishPaymentMode('one-shot');
     setPublishTrialEnabled(false);
     setPublishTrialDays('7');
+    setPublishRequiresExam(true);
+    setPublishAdmissionExam(undefined);
     setPublishImageUrl('');
     const futureDate = new Date();
     futureDate.setDate(futureDate.getDate() + 10);
@@ -1309,6 +1345,78 @@ export default function ScheduleManager({
                   </div>
                 </div>
 
+                {/* Admission Exam Requirement & Custom Questions */}
+                <div className="space-y-3 bg-slate-50 dark:bg-white/5 p-4 rounded-xl border border-slate-200 dark:border-white/10">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <label className="text-xs font-bold text-slate-800 dark:text-zinc-200 flex items-center gap-1.5">
+                        <FileText className="w-4 h-4 text-amber-500" />
+                        Admission Entrance Exam
+                      </label>
+                      <p className="text-[10.5px] text-slate-500 dark:text-zinc-400">
+                        Choose whether applicants must pass an entrance exam or get direct admission.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setNewCourseRequiresExam(true)}
+                      className={`p-2.5 rounded-lg border text-left transition cursor-pointer ${
+                        newCourseRequiresExam
+                          ? 'border-amber-500 bg-amber-500/10 text-slate-900 dark:text-white ring-1 ring-amber-500/30'
+                          : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#050507] text-slate-600 dark:text-zinc-400 hover:border-slate-300'
+                      }`}
+                    >
+                      <div className="text-xs font-bold flex items-center justify-between">
+                        <span>Admission Exam Required</span>
+                        {newCourseRequiresExam && <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-700 dark:text-amber-300">Active</span>}
+                      </div>
+                      <p className="text-[10px] text-slate-500 dark:text-zinc-400 mt-0.5">Students must complete this batch's exam questions.</p>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setNewCourseRequiresExam(false)}
+                      className={`p-2.5 rounded-lg border text-left transition cursor-pointer ${
+                        !newCourseRequiresExam
+                          ? 'border-emerald-500 bg-emerald-500/10 text-slate-900 dark:text-white ring-1 ring-emerald-500/30'
+                          : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#050507] text-slate-600 dark:text-zinc-400 hover:border-slate-300'
+                      }`}
+                    >
+                      <div className="text-xs font-bold flex items-center justify-between">
+                        <span>No Exam Needed</span>
+                        {!newCourseRequiresExam && <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-700 dark:text-emerald-300">Active</span>}
+                      </div>
+                      <p className="text-[10px] text-slate-500 dark:text-zinc-400 mt-0.5">Direct admission review without an entrance test.</p>
+                    </button>
+                  </div>
+
+                  {newCourseRequiresExam && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-lg bg-white dark:bg-[#050507] border border-slate-200 dark:border-white/10">
+                      <div className="text-xs">
+                        <span className="font-bold text-slate-800 dark:text-zinc-200 block">
+                          {newCourseAdmissionExam?.questions?.length
+                            ? `${newCourseAdmissionExam.examTitle || 'Custom Exam'} (${newCourseAdmissionExam.questions.length} Question${newCourseAdmissionExam.questions.length === 1 ? '' : 's'} • Pass ${newCourseAdmissionExam.passingScore ?? 25}%)`
+                            : 'Default English Placement Exam (4 Questions • Pass 25%)'}
+                        </span>
+                        <span className="text-[10.5px] text-slate-500 dark:text-zinc-400">
+                          {newCourseAdmissionExam?.questions?.length
+                            ? (newCourseAdmissionExam.includeSpeakingSection ? 'MCQs + Spoken Pronunciation' : 'Multiple-Choice Questions Only')
+                            : 'Click Edit Exam Questions to set custom questions for this course.'}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setExamBuilderTarget('course')}
+                        className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer shrink-0"
+                      >
+                        <Pencil className="w-3 h-3" />
+                        {newCourseAdmissionExam?.questions?.length ? 'Edit Exam Questions' : 'Set Custom Questions'}
+                      </button>
+                    </div>
+                  )}
+                </div>
+
                 <div className="flex items-center justify-end gap-3 pt-3 border-t border-zinc-150 dark:border-white/10">
                   <button
                     type="button"
@@ -1599,6 +1707,63 @@ export default function ScheduleManager({
                             )}
                           </div>
 
+                          {/* Master Course Admission Exam Setting */}
+                          <div className="md:col-span-2 border-t border-slate-100 dark:border-white/5 pt-3 mt-1 space-y-2.5">
+                            <label className="text-xs font-bold text-slate-700 dark:text-zinc-300 flex items-center gap-1.5">
+                              <FileText className="w-3.5 h-3.5 text-amber-500" />
+                              Admission Exam Requirement
+                            </label>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                              <button
+                                type="button"
+                                onClick={() => setNewMasterRequiresExam(true)}
+                                className={`p-2.5 rounded-lg border text-left transition cursor-pointer ${
+                                  newMasterRequiresExam
+                                    ? 'border-amber-500 bg-amber-500/10 text-slate-900 dark:text-white ring-1 ring-amber-500/30'
+                                    : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#050507] text-slate-600 dark:text-zinc-400 hover:border-slate-300'
+                                }`}
+                              >
+                                <div className="text-xs font-bold flex items-center justify-between">
+                                  <span>Exam Required</span>
+                                  {newMasterRequiresExam && <span className="text-[10px] text-amber-700 dark:text-amber-300 bg-amber-500/15 px-1.5 py-0.5 rounded">Selected</span>}
+                                </div>
+                                <p className="text-[10px] text-slate-500 dark:text-zinc-400 mt-0.5">Applicants take this course's admission exam</p>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setNewMasterRequiresExam(false)}
+                                className={`p-2.5 rounded-lg border text-left transition cursor-pointer ${
+                                  !newMasterRequiresExam
+                                    ? 'border-emerald-500 bg-emerald-500/10 text-slate-900 dark:text-white ring-1 ring-emerald-500/30'
+                                    : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#050507] text-slate-600 dark:text-zinc-400 hover:border-slate-300'
+                                }`}
+                              >
+                                <div className="text-xs font-bold flex items-center justify-between">
+                                  <span>No Exam Needed</span>
+                                  {!newMasterRequiresExam && <span className="text-[10px] text-emerald-700 dark:text-emerald-300 bg-emerald-500/15 px-1.5 py-0.5 rounded">Selected</span>}
+                                </div>
+                                <p className="text-[10px] text-slate-500 dark:text-zinc-400 mt-0.5">No entrance exam required for this course</p>
+                              </button>
+                            </div>
+                            {newMasterRequiresExam && (
+                              <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-white dark:bg-[#050507] border border-slate-200 dark:border-white/10">
+                                <span className="text-[11px] text-slate-600 dark:text-zinc-300 font-medium">
+                                  {newMasterAdmissionExam?.questions?.length
+                                    ? `${newMasterAdmissionExam.examTitle || 'Custom Exam'} • ${newMasterAdmissionExam.questions.length} Qs (${newMasterAdmissionExam.passingScore ?? 25}% pass)`
+                                    : 'Uses default placement exam unless customized'}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => setExamBuilderTarget('master')}
+                                  className="px-3 py-1.5 rounded-md bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 text-[11px] font-bold flex items-center gap-1.5 transition cursor-pointer"
+                                >
+                                  <Pencil className="w-3 h-3" />
+                                  {newMasterAdmissionExam?.questions?.length ? 'Edit Exam Questions' : 'Set Exam Questions'}
+                                </button>
+                              </div>
+                            )}
+                          </div>
+
                           <div className="space-y-1 md:col-span-2">
                             <label className="text-xs font-semibold text-slate-600 dark:text-zinc-400 block">Course Description</label>
                             <textarea
@@ -1872,6 +2037,96 @@ export default function ScheduleManager({
                             )}
                           </div>
 
+                          {/* Publish Custom Batch: Admission Exam Option & Custom Question Editor */}
+                          <div className="md:col-span-2 border-t border-slate-100 dark:border-white/5 pt-3 mt-1 space-y-2.5">
+                            <div className="flex items-center justify-between">
+                              <label className="text-xs font-bold text-slate-700 dark:text-zinc-300 flex items-center gap-1.5">
+                                <FileText className="w-3.5 h-3.5 text-amber-500" />
+                                Admission Exam Option
+                              </label>
+                              <span className={`text-[10px] font-bold px-2 py-0.5 rounded ${
+                                publishRequiresExam
+                                  ? 'bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                                  : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                              }`}>
+                                {publishRequiresExam ? 'Exam Enabled' : 'No Exam Required'}
+                              </span>
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                              <button
+                                type="button"
+                                onClick={() => setPublishRequiresExam(true)}
+                                className={`p-3 rounded-lg border text-left transition cursor-pointer ${
+                                  publishRequiresExam
+                                    ? 'border-amber-500 bg-amber-500/10 text-slate-900 dark:text-white ring-1 ring-amber-500/30'
+                                    : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#050507] text-slate-600 dark:text-zinc-400 hover:border-slate-300 dark:hover:border-white/20'
+                                }`}
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="flex items-center gap-1.5 text-xs font-bold">
+                                    <FileText className={`w-3.5 h-3.5 ${publishRequiresExam ? 'text-amber-600 dark:text-amber-400' : 'text-slate-400'}`} />
+                                    Exam Required
+                                  </span>
+                                  {publishRequiresExam && (
+                                    <span className="text-[10px] font-bold text-amber-700 dark:text-amber-300 bg-amber-500/15 px-1.5 py-0.5 rounded">Selected</span>
+                                  )}
+                                </div>
+                                <p className="text-[10.5px] text-slate-500 dark:text-zinc-400 mt-1 leading-snug">
+                                  Students take custom admission questions for this batch.
+                                </p>
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => setPublishRequiresExam(false)}
+                                className={`p-3 rounded-lg border text-left transition cursor-pointer ${
+                                  !publishRequiresExam
+                                    ? 'border-emerald-500 bg-emerald-500/10 text-slate-900 dark:text-white ring-1 ring-emerald-500/30'
+                                    : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#050507] text-slate-600 dark:text-zinc-400 hover:border-slate-300 dark:hover:border-white/20'
+                                }`}
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="flex items-center gap-1.5 text-xs font-bold">
+                                    <ShieldCheck className={`w-3.5 h-3.5 ${!publishRequiresExam ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}`} />
+                                    No Exam Needed
+                                  </span>
+                                  {!publishRequiresExam && (
+                                    <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-500/15 px-1.5 py-0.5 rounded">Selected</span>
+                                  )}
+                                </div>
+                                <p className="text-[10.5px] text-slate-500 dark:text-zinc-400 mt-1 leading-snug">
+                                  Direct admission without any entrance exam.
+                                </p>
+                              </button>
+                            </div>
+
+                            {publishRequiresExam && (
+                              <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-lg bg-white dark:bg-[#050507] border border-slate-200 dark:border-white/10">
+                                <div className="text-xs">
+                                  <span className="font-bold text-slate-800 dark:text-zinc-200 block">
+                                    {publishAdmissionExam?.questions?.length
+                                      ? `${publishAdmissionExam.examTitle || 'Custom Exam'} (${publishAdmissionExam.questions.length} Question${publishAdmissionExam.questions.length === 1 ? '' : 's'} • Pass ${publishAdmissionExam.passingScore ?? 25}%)`
+                                      : 'Default Placement Exam (4 Questions • Pass 25%)'}
+                                  </span>
+                                  <span className="text-[10px] text-slate-500 dark:text-zinc-400">
+                                    {publishAdmissionExam?.questions?.length
+                                      ? (publishAdmissionExam.includeSpeakingSection ? 'Includes MCQs + Spoken section' : 'Custom Multiple-Choice Questions')
+                                      : 'Set custom questions tailored for this specific course'}
+                                  </span>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => setExamBuilderTarget('publish')}
+                                  className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer shrink-0"
+                                >
+                                  <Pencil className="w-3 h-3" />
+                                  {publishAdmissionExam?.questions?.length ? 'Edit Exam Questions' : 'Set / Edit Exam Questions'}
+                                </button>
+                              </div>
+                            )}
+                          </div>
+
                           {/* Cover Image Upload & Selection for New Published Batch */}
                           <div className="space-y-2.5 col-span-1 md:col-span-2 bg-slate-100/50 dark:bg-white/5 p-4 rounded-xl border border-slate-200/60 dark:border-white/5 mt-2">
                             <label className="text-xs font-bold text-slate-700 dark:text-zinc-300 flex items-center gap-1.5">
@@ -2011,6 +2266,36 @@ export default function ScheduleManager({
                                 </div>
                                 <p className="text-sm text-slate-500 dark:text-zinc-400 leading-relaxed mt-1">{linked.description}</p>
                               </div>
+
+                              {/* Linked Admission Exam Summary */}
+                              <div className="p-3 rounded-lg bg-white dark:bg-[#0c0c0e] border border-slate-200 dark:border-white/10 flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex items-center gap-2">
+                                  {publishRequiresExam ? (
+                                    <FileText className="w-4 h-4 text-amber-500 shrink-0" />
+                                  ) : (
+                                    <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0" />
+                                  )}
+                                  <div className="text-xs">
+                                    <span className="font-bold text-slate-800 dark:text-zinc-200 block">
+                                      {publishRequiresExam
+                                        ? (publishAdmissionExam?.questions?.length
+                                            ? `Admission Exam: ${publishAdmissionExam.questions.length} Custom Questions (${publishAdmissionExam.passingScore ?? 25}% pass)`
+                                            : 'Admission Exam: Default Placement Test (4 Questions)')
+                                        : 'Admission Exam: Not Required (Direct Admission)'}
+                                    </span>
+                                  </div>
+                                </div>
+                                {publishRequiresExam && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setExamBuilderTarget('publish')}
+                                    className="text-[11px] font-bold text-amber-600 dark:text-amber-400 hover:underline cursor-pointer"
+                                  >
+                                    Edit Questions
+                                  </button>
+                                )}
+                              </div>
+
                               <div className="border-t border-slate-200 dark:border-white/10 pt-4">
                                 {(() => {
                                   const isWeeks = linked.durationUnit === 'weeks';
@@ -2191,6 +2476,17 @@ export default function ScheduleManager({
                                         </>
                                       )}
                                     </span>
+                                    <span className={`block mt-1 text-[10.5px] font-semibold ${
+                                      classRow.requiresAdmissionExam === false
+                                        ? 'text-emerald-600 dark:text-emerald-400'
+                                        : 'text-amber-600 dark:text-amber-400'
+                                    }`}>
+                                      {classRow.requiresAdmissionExam === false
+                                        ? 'No Admission Exam'
+                                        : classRow.admissionExam?.questions?.length
+                                          ? `Exam: ${classRow.admissionExam.questions.length} Custom Qs (${classRow.admissionExam.passingScore ?? 25}% pass)`
+                                          : 'Exam: Default Placement'}
+                                    </span>
                                   </td>
                                   <td className="px-4 py-3.5 text-center">
                                     <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold capitalize ${
@@ -2270,7 +2566,16 @@ export default function ScheduleManager({
                               <div className="flex justify-between items-start gap-4">
                                 <div>
                                   <h5 className="text-xs font-bold text-slate-800 dark:text-zinc-200 leading-snug">{master.name}</h5>
-                                  <p className="text-xs text-slate-500 dark:text-zinc-400 font-medium mt-1">{master.durationMonths || 6} {master.durationUnit === 'weeks' ? 'Weeks' : 'Months'} Duration</p>
+                                  <p className="text-xs text-slate-500 dark:text-zinc-400 font-medium mt-1">
+                                    {master.durationMonths || 6} {master.durationUnit === 'weeks' ? 'Weeks' : 'Months'} Duration •{' '}
+                                    <span className={master.requiresAdmissionExam === false ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-amber-600 dark:text-amber-400 font-semibold'}>
+                                      {master.requiresAdmissionExam === false
+                                        ? 'No Exam Needed'
+                                        : master.admissionExam?.questions?.length
+                                          ? `Exam (${master.admissionExam.questions.length} Qs)`
+                                          : 'Default Exam'}
+                                    </span>
+                                  </p>
                                   <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1.5 leading-relaxed line-clamp-2">{master.description || 'No course template summary provided.'}</p>
                                 </div>
                                 <div className="flex items-center gap-1">
@@ -3433,6 +3738,37 @@ export default function ScheduleManager({
           />
         );
       })()}
+
+      <AdmissionExamBuilderModal
+        isOpen={examBuilderTarget !== null}
+        onClose={() => setExamBuilderTarget(null)}
+        courseName={
+          examBuilderTarget === 'master'
+            ? newMasterName
+            : examBuilderTarget === 'publish'
+              ? masterCourses.find(m => m.id === selectedMasterId)?.name || customBatchName
+              : newCourseName
+        }
+        initialConfig={
+          examBuilderTarget === 'master'
+            ? newMasterAdmissionExam
+            : examBuilderTarget === 'publish'
+              ? publishAdmissionExam
+              : newCourseAdmissionExam
+        }
+        onSave={(config) => {
+          if (examBuilderTarget === 'master') {
+            setNewMasterAdmissionExam(config);
+            setNewMasterRequiresExam(true);
+          } else if (examBuilderTarget === 'publish') {
+            setPublishAdmissionExam(config);
+            setPublishRequiresExam(true);
+          } else if (examBuilderTarget === 'course') {
+            setNewCourseAdmissionExam(config);
+            setNewCourseRequiresExam(true);
+          }
+        }}
+      />
 
     </div>
   );

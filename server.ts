@@ -1,4 +1,5 @@
 import express from "express";
+import http from "http";
 import path from "path";
 import { createServer as createViteServer } from "vite";
 import { Resend } from 'resend';
@@ -443,6 +444,7 @@ setInterval(() => {
 
 async function startServer() {
   const app = express();
+  const httpServer = http.createServer(app);
   const PORT = 3000;
 
   // Set trust proxy to correctly extract client IP behind reverse proxy / load balancer
@@ -1202,7 +1204,10 @@ async function startServer() {
   if (process.env.NODE_ENV !== "production") {
     let viteInstance: Awaited<ReturnType<typeof createViteServer>> | null = null;
     const vitePromise = createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        ws: { server: httpServer },
+      },
       appType: "spa",
     })
       .then((vite) => {
@@ -1225,13 +1230,16 @@ async function startServer() {
   } else {
     // In Express v4 we use * instead of *all
     const distPath = path.join(process.cwd(), 'dist');
-    app.use(express.static(distPath));
+    app.use(express.static(distPath, { dotfiles: 'allow' }));
     app.get('*', (req, res) => {
+      if (req.path.startsWith('/.well-known/')) {
+        return res.status(404).json({ error: 'Not found' });
+      }
       res.sendFile(path.join(distPath, 'index.html'));
     });
   }
 
-  app.listen(PORT, "0.0.0.0", () => {
+  httpServer.listen(PORT, "0.0.0.0", () => {
     console.log(`Server running on port ${PORT}`);
   });
 }

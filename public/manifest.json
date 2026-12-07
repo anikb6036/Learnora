@@ -1,35 +1,29 @@
 {
+  "id": "/",
   "short_name": "Learnora",
   "name": "Learnora | Interactive Learning & Academic Console",
   "icons": [
     {
-      "src": "/favicon-16x16.png",
+      "src": "/pwa-192x192.png",
       "type": "image/png",
-      "sizes": "16x16"
+      "sizes": "192x192",
+      "purpose": "any"
     },
     {
-      "src": "/favicon-32x32.png",
-      "type": "image/png",
-      "sizes": "32x32"
-    },
-    {
-      "src": "/favicon-48x48.png",
-      "type": "image/png",
-      "sizes": "48x48"
-    },
-    {
-      "src": "/apple-touch-icon.png",
-      "type": "image/png",
-      "sizes": "180x180"
-    },
-    {
-      "src": "/logo-512.png",
+      "src": "/pwa-512x512.png",
       "type": "image/png",
       "sizes": "512x512",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "maskable"
     }
   ],
   "start_url": "/",
+  "scope": "/",
   "background_color": "#ffffff",
   "display": "standalone",
   "theme_color": "#3b82f6",

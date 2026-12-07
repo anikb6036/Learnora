@@ -27,10 +27,15 @@ import {
   CreditCard,
   ArrowRight,
   IndianRupee,
-  GraduationCap
+  GraduationCap,
+  Award,
+  Plus,
+  FileText,
+  Check
 } from 'lucide-react';
-import { Course, UserAccount } from '../types';
+import { AdmissionExamConfig, AdmissionExamQuestion, Course, UserAccount } from '../types';
 import { getStudentPaymentAccess } from '../utils/paymentUtils';
+import AdmissionExamBuilderModal, { DEFAULT_ADMISSION_EXAM_CONFIG } from './AdmissionExamBuilderModal';
 
 const ProgressRing: React.FC<{ type: 'empty' | 'partial' | 'full' }> = ({ type }) => {
   if (type === 'full') {
@@ -84,13 +89,141 @@ export const CourseDirectory: React.FC<CourseDirectoryProps> = ({
   
   // Roadmap states
   const [expandedRoadmapId, setExpandedRoadmapId] = useState<string | null>(null);
-  const [roadmapViewMode, setRoadmapViewMode] = useState<Record<string, 'timeline' | 'admissions'>>({});
+  const [roadmapViewMode, setRoadmapViewMode] = useState<Record<string, 'timeline' | 'admissions' | 'exam'>>({});
   
   // Action context menus
   const [activeActionsId, setActiveActionsId] = useState<string | null>(null);
   
   // Delete confirm modal
   const [courseToDelete, setCourseToDelete] = useState<Course | null>(null);
+
+  // Course exam & passing criteria editor states
+  const [examModalCourse, setExamModalCourse] = useState<Course | null>(null);
+  const [passingDrafts, setPassingDrafts] = useState<Record<string, string>>({});
+  const [examFeedback, setExamFeedback] = useState<Record<string, { type: 'success' | 'error'; text: string }>>({});
+  const [inlineAddCourseId, setInlineAddCourseId] = useState<string | null>(null);
+  const [inlinePrompt, setInlinePrompt] = useState('');
+  const [inlineOptions, setInlineOptions] = useState<[string, string, string, string]>(['', '', '', '']);
+  const [inlineCorrectIdx, setInlineCorrectIdx] = useState<number>(0);
+
+  const isAdminUser = ['admin', 'sub-admin'].includes(currentUser.role);
+
+  const getEffectiveExamConfig = (c: Course): AdmissionExamConfig => {
+    if (c.admissionExam && Array.isArray(c.admissionExam.questions) && c.admissionExam.questions.length > 0) {
+      return c.admissionExam;
+    }
+    return {
+      ...DEFAULT_ADMISSION_EXAM_CONFIG,
+      examTitle: c.admissionExam?.examTitle || `${c.name} Admission Exam`,
+      passingScore: c.admissionExam?.passingScore ?? DEFAULT_ADMISSION_EXAM_CONFIG.passingScore ?? 25,
+      durationMinutes: c.admissionExam?.durationMinutes ?? DEFAULT_ADMISSION_EXAM_CONFIG.durationMinutes ?? 20,
+      questions: DEFAULT_ADMISSION_EXAM_CONFIG.questions.map(q => ({
+        ...q,
+        options: [...q.options] as [string, string, string, string],
+      })),
+    };
+  };
+
+  const flashExamFeedback = (courseId: string, type: 'success' | 'error', text: string) => {
+    setExamFeedback(prev => ({ ...prev, [courseId]: { type, text } }));
+    setTimeout(() => {
+      setExamFeedback(prev => {
+        if (prev[courseId]?.text !== text) return prev;
+        const next = { ...prev };
+        delete next[courseId];
+        return next;
+      });
+    }, 3000);
+  };
+
+  const handleToggleCourseExamRequired = (c: Course, required: boolean) => {
+    if (!onUpdateCourse) return;
+    const baseConfig = getEffectiveExamConfig(c);
+    onUpdateCourse({
+      ...c,
+      requiresAdmissionExam: required,
+      admissionExam: required ? (c.admissionExam || baseConfig) : c.admissionExam,
+    });
+    flashExamFeedback(
+      c.id,
+      'success',
+      required ? 'Admission exam enabled for this course.' : 'Switched to No Exam Required (Direct Admission).'
+    );
+  };
+
+  const handleSavePassingScore = (c: Course, overridePct?: number) => {
+    if (!onUpdateCourse) return;
+    const baseConfig = getEffectiveExamConfig(c);
+    const rawStr = overridePct !== undefined ? String(overridePct) : (passingDrafts[c.id] ?? String(baseConfig.passingScore ?? 25));
+    const parsed = parseInt(rawStr, 10);
+    const clamped = Number.isNaN(parsed) ? 25 : Math.max(0, Math.min(100, parsed));
+    setPassingDrafts(prev => ({ ...prev, [c.id]: String(clamped) }));
+    onUpdateCourse({
+      ...c,
+      requiresAdmissionExam: true,
+      admissionExam: {
+        ...baseConfig,
+        passingScore: clamped,
+      },
+    });
+    flashExamFeedback(c.id, 'success', `Passing score updated to ${clamped}%.`);
+  };
+
+  const handleRemoveQuestionFromCourse = (c: Course, questionId: string) => {
+    if (!onUpdateCourse) return;
+    const baseConfig = getEffectiveExamConfig(c);
+    if (baseConfig.questions.length <= 1) {
+      flashExamFeedback(c.id, 'error', 'At least 1 question is required when admission exam is active.');
+      return;
+    }
+    const nextQuestions = baseConfig.questions.filter(q => q.id !== questionId);
+    onUpdateCourse({
+      ...c,
+      requiresAdmissionExam: true,
+      admissionExam: {
+        ...baseConfig,
+        questions: nextQuestions,
+      },
+    });
+    flashExamFeedback(c.id, 'success', 'Question removed from course exam.');
+  };
+
+  const handleAddInlineQuestion = (c: Course) => {
+    if (!onUpdateCourse) return;
+    if (!inlinePrompt.trim()) {
+      flashExamFeedback(c.id, 'error', 'Question text cannot be empty.');
+      return;
+    }
+    if (inlineOptions.some(opt => !opt.trim())) {
+      flashExamFeedback(c.id, 'error', 'Please fill in all 4 options (A, B, C, D).');
+      return;
+    }
+    const baseConfig = getEffectiveExamConfig(c);
+    const newQuestion: AdmissionExamQuestion = {
+      id: `exam-q-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      question: inlinePrompt.trim(),
+      options: [
+        inlineOptions[0].trim(),
+        inlineOptions[1].trim(),
+        inlineOptions[2].trim(),
+        inlineOptions[3].trim(),
+      ],
+      correctOptionIndex: inlineCorrectIdx,
+    };
+    onUpdateCourse({
+      ...c,
+      requiresAdmissionExam: true,
+      admissionExam: {
+        ...baseConfig,
+        questions: [...baseConfig.questions, newQuestion],
+      },
+    });
+    setInlinePrompt('');
+    setInlineOptions(['', '', '', '']);
+    setInlineCorrectIdx(0);
+    setInlineAddCourseId(null);
+    flashExamFeedback(c.id, 'success', 'New question added to course exam.');
+  };
 
   // Close open dropdowns helper
   const toggleDropdown = (type: 'status' | 'duration' | 'category' | 'daterange') => {
@@ -493,12 +626,13 @@ export const CourseDirectory: React.FC<CourseDirectoryProps> = ({
                     </p>
                   </div>
                   
-                  {/* Action Buttons: View Roadmap & More options */}
-                  <div className="flex items-center gap-2 pt-1">
+                  {/* Action Buttons: View Roadmap, Edit Exam & More options */}
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
                     <button
+                      type="button"
                       onClick={() => {
                         setExpandedRoadmapId(expandedRoadmapId === c.id ? null : c.id);
-                        if (expandedRoadmapId !== c.id) {
+                        if (expandedRoadmapId !== c.id && !roadmapViewMode[c.id]) {
                           setRoadmapViewMode(prev => ({ ...prev, [c.id]: 'admissions' }));
                         }
                       }}
@@ -507,6 +641,20 @@ export const CourseDirectory: React.FC<CourseDirectoryProps> = ({
                       <span>{expandedRoadmapId === c.id ? "Collapse Details" : "View Roadmap"}</span>
                       <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${expandedRoadmapId === c.id ? "rotate-180" : ""}`} />
                     </button>
+
+                    {isAdminUser && onUpdateCourse && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setExpandedRoadmapId(c.id);
+                          setRoadmapViewMode(prev => ({ ...prev, [c.id]: 'exam' }));
+                        }}
+                        className="px-3.5 py-2 border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/15 text-amber-700 dark:text-amber-300 transition-all font-bold text-xs rounded-md inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Award className="w-3.5 h-3.5" />
+                        <span>Exam & Criteria</span>
+                      </button>
+                    )}
                     
                     {/* Action Context Menu Trigger */}
                     <div className="relative">
@@ -525,10 +673,24 @@ export const CourseDirectory: React.FC<CourseDirectoryProps> = ({
                               initial={{ opacity: 0, scale: 0.95, y: 5 }}
                               animate={{ opacity: 1, scale: 1, y: 0 }}
                               exit={{ opacity: 0, scale: 0.95, y: 5 }}
-                              className="absolute left-0 mt-1 w-44 bg-white dark:bg-[#0C0C0E] border border-zinc-200 dark:border-white/10 rounded-md shadow-lg py-1 z-50 text-xs text-slate-700 dark:text-zinc-300 font-sans"
+                              className="absolute left-0 mt-1 w-48 bg-white dark:bg-[#0C0C0E] border border-zinc-200 dark:border-white/10 rounded-md shadow-lg py-1 z-50 text-xs text-slate-700 dark:text-zinc-300 font-sans"
                             >
+                              {isAdminUser && onUpdateCourse && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setActiveActionsId(null);
+                                    setExamModalCourse(c);
+                                  }}
+                                  className="w-full text-left px-3 py-1.5 hover:bg-slate-50 dark:hover:bg-white/5 flex items-center gap-1.5 cursor-pointer font-bold"
+                                >
+                                  <FileText className="w-3.5 h-3.5 text-amber-500" />
+                                  <span>Edit Exam Questions</span>
+                                </button>
+                              )}
                               {onTriggerEdit && (
                                 <button
+                                  type="button"
                                   onClick={() => {
                                     setActiveActionsId(null);
                                     onTriggerEdit(c);
@@ -540,8 +702,9 @@ export const CourseDirectory: React.FC<CourseDirectoryProps> = ({
                                 </button>
                               )}
                               <div className="border-t border-zinc-100 dark:border-white/5 my-1" />
-                              {['admin', 'sub-admin'].includes(currentUser.role) && onDeleteCourse && (
+                              {isAdminUser && onDeleteCourse && (
                                 <button
+                                  type="button"
                                   onClick={() => {
                                     setActiveActionsId(null);
                                     setCourseToDelete(c);
@@ -593,11 +756,13 @@ export const CourseDirectory: React.FC<CourseDirectoryProps> = ({
                         return isCourseMatch;
                       });
 
+                      const effExam = getEffectiveExamConfig(c);
+                      const requiresExam = c.requiresAdmissionExam !== false;
                       const limitItems = [
                         {
                           label: "Contacts / Admitted Students",
                           value: courseStudents.length > 0 ? `${courseStudents.length} / 100` : "0 / 100",
-                          ringType: courseStudents.length === 0 ? 'empty' : courseStudents.length >= 100 ? 'full' : 'partial'
+                          ringType: (courseStudents.length === 0 ? 'empty' : courseStudents.length >= 100 ? 'full' : 'partial') as 'empty' | 'partial' | 'full'
                         },
                         {
                           label: "Duration Quota",
@@ -608,6 +773,13 @@ export const CourseDirectory: React.FC<CourseDirectoryProps> = ({
                           label: "Tuition Fee & Mode",
                           value: `${new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(c.fee || 14999)}${c.paymentMode === 'monthly' ? '/mo (Monthly)' : ' (One-Shot)'}`,
                           ringType: 'partial' as const
+                        },
+                        {
+                          label: "Admission Exam & Criteria",
+                          value: requiresExam
+                            ? `${effExam.questions.length} Qs • Pass ${effExam.passingScore ?? 25}%`
+                            : "No Exam Required",
+                          ringType: (requiresExam ? 'full' : 'empty') as 'empty' | 'partial' | 'full'
                         },
                         {
                           label: "Course Code identifier",
@@ -665,6 +837,15 @@ export const CourseDirectory: React.FC<CourseDirectoryProps> = ({
                             >
                               Admissions & Analytics
                             </button>
+                            {isAdminUser && onUpdateCourse && (
+                              <button
+                                type="button"
+                                onClick={() => setRoadmapViewMode(prev => ({ ...prev, [c.id]: 'exam' }))}
+                                className={`px-2 py-0.5 text-[9px] font-bold rounded-xs cursor-pointer whitespace-nowrap ${viewMode === 'exam' ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 font-bold' : 'text-slate-400 dark:text-zinc-500 hover:text-slate-900 dark:hover:text-white'}`}
+                              >
+                                Exam & Criteria
+                              </button>
+                            )}
                           </div>
                         </div>
 
@@ -865,7 +1046,303 @@ export const CourseDirectory: React.FC<CourseDirectoryProps> = ({
                               })}
                             </div>
                           </div>
-                        ) : null}
+                        ) : viewMode === 'exam' && isAdminUser && onUpdateCourse ? (() => {
+                          const effExam = getEffectiveExamConfig(c);
+                          const requiresExam = c.requiresAdmissionExam !== false;
+                          const draftPassingVal = passingDrafts[c.id] ?? String(effExam.passingScore ?? 25);
+                          const feedback = examFeedback[c.id];
+                          const OPTION_LABELS = ['A', 'B', 'C', 'D'] as const;
+
+                          return (
+                            <div className="bg-slate-50/70 dark:bg-zinc-900/40 border border-zinc-200 dark:border-white/5 rounded-xl p-5 font-sans space-y-5">
+                              {/* Header + Requirement Toggle */}
+                              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-zinc-200 dark:border-white/5 pb-4">
+                                <div>
+                                  <h4 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-1.5">
+                                    <Award className="w-4 h-4 text-amber-500" />
+                                    Admission Exam & Passing Criteria — {c.name}
+                                  </h4>
+                                  <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">
+                                    Manage entrance exam requirement, passing score threshold (%), and questions directly for this course.
+                                  </p>
+                                </div>
+
+                                <div className="flex items-center gap-2 shrink-0">
+                                  <div className="inline-flex rounded-lg border border-zinc-200 dark:border-white/10 bg-white dark:bg-black p-0.5">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleToggleCourseExamRequired(c, true)}
+                                      className={`px-3 py-1.5 text-[11px] font-bold rounded-md cursor-pointer transition ${
+                                        requiresExam
+                                          ? 'bg-amber-500 text-white shadow-2xs'
+                                          : 'text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
+                                      }`}
+                                    >
+                                      Exam Required
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleToggleCourseExamRequired(c, false)}
+                                      className={`px-3 py-1.5 text-[11px] font-bold rounded-md cursor-pointer transition ${
+                                        !requiresExam
+                                          ? 'bg-emerald-600 text-white shadow-2xs'
+                                          : 'text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
+                                      }`}
+                                    >
+                                      No Exam Needed
+                                    </button>
+                                  </div>
+                                </div>
+                              </div>
+
+                              {feedback && (
+                                <div
+                                  className={`px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-2 ${
+                                    feedback.type === 'success'
+                                      ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20'
+                                      : 'bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/20'
+                                  }`}
+                                >
+                                  {feedback.type === 'success' ? (
+                                    <CheckCircle2 className="w-4 h-4 shrink-0" />
+                                  ) : (
+                                    <AlertCircle className="w-4 h-4 shrink-0" />
+                                  )}
+                                  <span>{feedback.text}</span>
+                                </div>
+                              )}
+
+                              {!requiresExam ? (
+                                <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-800 dark:text-emerald-300 font-medium">
+                                  Direct Admission is active for this course. Applicants skip the admission exam and go straight to admin review. Switch back to <strong>Exam Required</strong> anytime to re-enable entrance testing.
+                                </div>
+                              ) : (
+                                <>
+                                  {/* Passing Score Percentage Editor */}
+                                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center bg-white dark:bg-[#09090B] border border-zinc-200 dark:border-white/10 rounded-xl p-4">
+                                    <div className="lg:col-span-5 space-y-0.5">
+                                      <label className="text-xs font-bold text-slate-900 dark:text-white block">
+                                        Passing Score Percentage (%)
+                                      </label>
+                                      <p className="text-[11px] text-slate-500 dark:text-zinc-400">
+                                        Applicants scoring at or above this percentage are auto-approved.
+                                      </p>
+                                    </div>
+                                    <div className="lg:col-span-7 flex flex-wrap items-center gap-2">
+                                      <div className="flex items-center gap-1.5">
+                                        <input
+                                          type="number"
+                                          min={0}
+                                          max={100}
+                                          value={draftPassingVal}
+                                          onChange={e =>
+                                            setPassingDrafts(prev => ({ ...prev, [c.id]: e.target.value }))
+                                          }
+                                          className="w-20 px-2.5 py-1.5 text-xs font-bold border border-zinc-300 dark:border-white/15 rounded-lg bg-slate-50 dark:bg-black text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500/40"
+                                        />
+                                        <span className="text-xs font-bold text-slate-500">%</span>
+                                      </div>
+                                      <div className="flex items-center gap-1">
+                                        {[25, 40, 50, 75].map(pct => (
+                                          <button
+                                            key={pct}
+                                            type="button"
+                                            onClick={() => handleSavePassingScore(c, pct)}
+                                            className={`px-2 py-1 text-[10px] font-bold rounded border cursor-pointer transition ${
+                                              (effExam.passingScore ?? 25) === pct
+                                                ? 'bg-amber-500 text-white border-amber-500'
+                                                : 'bg-slate-50 dark:bg-zinc-900 text-slate-600 dark:text-zinc-400 border-zinc-200 dark:border-white/10 hover:border-amber-400'
+                                            }`}
+                                          >
+                                            {pct}%
+                                          </button>
+                                        ))}
+                                      </div>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleSavePassingScore(c)}
+                                        className="ml-auto px-3.5 py-1.5 bg-black dark:bg-white text-white dark:text-black text-xs font-bold rounded-lg hover:opacity-90 transition cursor-pointer inline-flex items-center gap-1"
+                                      >
+                                        <Check className="w-3.5 h-3.5" />
+                                        Save Criteria
+                                      </button>
+                                    </div>
+                                  </div>
+
+                                  {/* Questions Header & Actions */}
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <div>
+                                      <h5 className="text-xs font-bold text-slate-900 dark:text-white">
+                                        Exam Questions ({effExam.questions.length})
+                                      </h5>
+                                      <p className="text-[11px] text-slate-500 dark:text-zinc-400">
+                                        {effExam.examTitle || `${c.name} Admission Exam`} • {effExam.durationMinutes ?? 20} mins •{' '}
+                                        {effExam.includeSpeakingSection ? 'MCQ + Speaking' : 'MCQ Only'}
+                                      </p>
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          if (inlineAddCourseId === c.id) {
+                                            setInlineAddCourseId(null);
+                                          } else {
+                                            setInlineAddCourseId(c.id);
+                                            setInlinePrompt('');
+                                            setInlineOptions(['', '', '', '']);
+                                            setInlineCorrectIdx(0);
+                                          }
+                                        }}
+                                        className="px-3 py-1.5 bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold rounded-lg hover:opacity-90 transition cursor-pointer inline-flex items-center gap-1.5"
+                                      >
+                                        <Plus className="w-3.5 h-3.5" />
+                                        {inlineAddCourseId === c.id ? 'Close Add Form' : 'Add Question'}
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => setExamModalCourse(c)}
+                                        className="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold rounded-lg transition cursor-pointer inline-flex items-center gap-1.5"
+                                      >
+                                        <Pencil className="w-3.5 h-3.5" />
+                                        Full Exam Editor
+                                      </button>
+                                    </div>
+                                  </div>
+
+                                  {/* Inline Quick Add Question Form */}
+                                  {inlineAddCourseId === c.id && (
+                                    <div className="p-4 rounded-xl bg-white dark:bg-[#09090B] border border-amber-500/30 space-y-3">
+                                      <div className="flex items-center justify-between">
+                                        <span className="text-xs font-bold text-amber-600 dark:text-amber-400">
+                                          New Multiple-Choice Question
+                                        </span>
+                                      </div>
+                                      <input
+                                        type="text"
+                                        placeholder="Enter question prompt..."
+                                        value={inlinePrompt}
+                                        onChange={e => setInlinePrompt(e.target.value)}
+                                        className="w-full px-3 py-2 text-xs font-medium border border-zinc-300 dark:border-white/15 rounded-lg bg-slate-50 dark:bg-black text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500/40"
+                                      />
+                                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                        {OPTION_LABELS.map((label, optIdx) => {
+                                          const isCorrect = inlineCorrectIdx === optIdx;
+                                          return (
+                                            <div
+                                              key={label}
+                                              className={`flex items-center gap-2 p-2 rounded-lg border ${
+                                                isCorrect
+                                                  ? 'border-emerald-500 bg-emerald-500/5'
+                                                  : 'border-zinc-200 dark:border-white/10 bg-slate-50/50 dark:bg-black'
+                                              }`}
+                                            >
+                                              <button
+                                                type="button"
+                                                onClick={() => setInlineCorrectIdx(optIdx)}
+                                                className={`w-6 h-6 rounded text-[11px] font-bold flex items-center justify-center shrink-0 cursor-pointer ${
+                                                  isCorrect
+                                                    ? 'bg-emerald-600 text-white'
+                                                    : 'bg-white dark:bg-zinc-900 text-slate-500 border border-zinc-200 dark:border-white/10'
+                                                }`}
+                                                title={`Mark Option ${label} as Correct Answer`}
+                                              >
+                                                {isCorrect ? <Check className="w-3.5 h-3.5" /> : label}
+                                              </button>
+                                              <input
+                                                type="text"
+                                                placeholder={`Option ${label}`}
+                                                value={inlineOptions[optIdx]}
+                                                onChange={e => {
+                                                  const next = [...inlineOptions] as [string, string, string, string];
+                                                  next[optIdx] = e.target.value;
+                                                  setInlineOptions(next);
+                                                }}
+                                                className="flex-1 bg-transparent text-xs text-slate-900 dark:text-white focus:outline-none min-w-0"
+                                              />
+                                            </div>
+                                          );
+                                        })}
+                                      </div>
+                                      <div className="flex justify-end gap-2">
+                                        <button
+                                          type="button"
+                                          onClick={() => setInlineAddCourseId(null)}
+                                          className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-zinc-200 dark:border-white/10 text-slate-600 dark:text-zinc-300 cursor-pointer"
+                                        >
+                                          Cancel
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => handleAddInlineQuestion(c)}
+                                          className="px-4 py-1.5 text-xs font-bold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
+                                        >
+                                          Save Question
+                                        </button>
+                                      </div>
+                                    </div>
+                                  )}
+
+                                  {/* Existing Questions List with Remove / Edit */}
+                                  <div className="space-y-2.5">
+                                    {effExam.questions.map((q, qIdx) => (
+                                      <div
+                                        key={q.id || qIdx}
+                                        className="p-3.5 rounded-xl bg-white dark:bg-[#09090B] border border-zinc-200 dark:border-white/10 space-y-2"
+                                      >
+                                        <div className="flex items-start justify-between gap-2">
+                                          <div className="flex items-start gap-2">
+                                            <span className="px-2 py-0.5 rounded bg-amber-500/10 text-amber-700 dark:text-amber-400 text-[10px] font-bold shrink-0 mt-0.5">
+                                              Q{qIdx + 1}
+                                            </span>
+                                            <p className="text-xs font-bold text-slate-900 dark:text-white leading-snug">
+                                              {q.question}
+                                            </p>
+                                          </div>
+                                          <div className="flex items-center gap-1 shrink-0">
+                                            <button
+                                              type="button"
+                                              onClick={() => setExamModalCourse(c)}
+                                              className="p-1.5 rounded-lg text-slate-400 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-500/10 transition cursor-pointer"
+                                              title="Edit question in full editor"
+                                            >
+                                              <Pencil className="w-3.5 h-3.5" />
+                                            </button>
+                                            <button
+                                              type="button"
+                                              onClick={() => handleRemoveQuestionFromCourse(c, q.id)}
+                                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition cursor-pointer"
+                                              title="Remove question"
+                                            >
+                                              <Trash2 className="w-3.5 h-3.5" />
+                                            </button>
+                                          </div>
+                                        </div>
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pl-8">
+                                          {q.options.map((opt, optIdx) => {
+                                            const isCorrect = q.correctOptionIndex === optIdx;
+                                            return (
+                                              <div
+                                                key={optIdx}
+                                                className={`px-2.5 py-1 rounded-md text-[11px] border flex items-center gap-1.5 ${
+                                                  isCorrect
+                                                    ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300 font-semibold'
+                                                    : 'bg-slate-50 dark:bg-black/40 border-zinc-200/70 dark:border-white/5 text-slate-600 dark:text-zinc-400'
+                                                }`}
+                                              >
+                                                <span className="font-bold">{OPTION_LABELS[optIdx]}.</span>
+                                                <span className="truncate">{opt}</span>
+                                              </div>
+                                            );
+                                          })}
+                                        </div>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </>
+                              )}
+                            </div>
+                          );
+                        })() : null}
                         
                       </motion.div>
                     </div>
@@ -922,6 +1399,31 @@ export const CourseDirectory: React.FC<CourseDirectoryProps> = ({
           </motion.div>
         </div>
       )}
+      {/* Admission Exam Builder Modal for Direct Editing in Course Directory */}
+      <AdmissionExamBuilderModal
+        isOpen={!!examModalCourse}
+        onClose={() => setExamModalCourse(null)}
+        courseName={examModalCourse?.name}
+        initialConfig={examModalCourse ? getEffectiveExamConfig(examModalCourse) : undefined}
+        onSave={(config) => {
+          if (examModalCourse && onUpdateCourse) {
+            onUpdateCourse({
+              ...examModalCourse,
+              requiresAdmissionExam: true,
+              admissionExam: config,
+            });
+            setPassingDrafts(prev => ({
+              ...prev,
+              [examModalCourse.id]: String(config.passingScore ?? 25),
+            }));
+            flashExamFeedback(
+              examModalCourse.id,
+              'success',
+              `Saved ${config.questions.length} questions (${config.passingScore ?? 25}% passing score).`
+            );
+          }
+        }}
+      />
     </div>
   );
 };

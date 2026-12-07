@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Logo from './Logo';
 import HeroAnimation from './HeroAnimation';
+import { PWAInstallButton } from './PWAInstallButton';
 import { 
   ArrowRight,
   ArrowLeft, 
@@ -1354,17 +1355,20 @@ export default function HomePage({ isDark, onEnterPortal, courses = [], onNaviga
               <span className="absolute bottom-0 left-0 w-0 h-[2px] bg-indigo-600 transition-all duration-300 ease-out group-hover:w-full" />
             </button>
             
+            <PWAInstallButton className="ml-2" />
+
             <button 
               type="button" 
               onClick={() => onEnterPortal('authLogin')}
-              className="ml-4 px-5 py-2.5 bg-slate-900 hover:bg-black text-white rounded-xl text-xs font-bold transition-all shadow-md hover:shadow-slate-950/10 active:scale-97 cursor-pointer"
+              className="ml-2 px-5 py-2.5 bg-slate-900 hover:bg-black text-white rounded-xl text-xs font-bold transition-all shadow-md hover:shadow-slate-950/10 active:scale-97 cursor-pointer"
             >
               Enter Console
             </button>
           </nav>
 
           {/* Mobile Nav Toggle */}
-          <div className="md:hidden">
+          <div className="md:hidden flex items-center gap-2">
+            <PWAInstallButton compact={true} />
             <button 
               type="button" 
               onClick={() => onEnterPortal('authLogin')} 
