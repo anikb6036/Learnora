@@ -5,7 +5,7 @@
  */
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { UserAccount, ClassSchedule, ProgressRecord, AppNotification, BackupHistory, RegistrationRequest, SimulatedEmail, StudentBatch, Course, MasterCourse, StudentAssignment, StudentSubmission, AssignmentBankItem, StudentEvolution, EvolutionBankItem, AdmissionExamConfig } from './types';
+import { UserAccount, UserRole, ClassSchedule, ProgressRecord, AppNotification, BackupHistory, RegistrationRequest, SimulatedEmail, StudentBatch, Course, MasterCourse, StudentAssignment, StudentSubmission, AssignmentBankItem, StudentEvolution, EvolutionBankItem, AdmissionExamConfig } from './types';
 import {
   INITIAL_USERS,
   INITIAL_SCHEDULES,
@@ -411,7 +411,13 @@ function AppContent() {
 
   const studentUsers = useMemo(() => users.filter(u => u.role === 'student'), [users]);
   const instructorUsers = useMemo(() => users.filter(u => u.role === 'instructor'), [users]);
-  const subAdminUsers = useMemo(() => users.filter(u => u.role === 'sub-admin'), [users]);
+  const adminAndSubAdminUsers = useMemo(
+    () =>
+      users
+        .filter(u => u.role === 'admin' || u.role === 'sub-admin')
+        .sort((a, b) => (a.role === 'admin' && b.role !== 'admin' ? -1 : a.role !== 'admin' && b.role === 'admin' ? 1 : 0)),
+    [users]
+  );
 
   const getStudentEnrolledCourse = (user: UserAccount | null) =>
     findEnrolledCourse(user, courses);
@@ -1431,6 +1437,13 @@ function AppContent() {
     }
   }, [users, currentUser]);
 
+  // Redirect away from admin-only tabs if an active user's role changes
+  useEffect(() => {
+    if (currentUser && currentUser.role !== 'admin' && activeTab === 'backup') {
+      setActiveTab('dashboard');
+    }
+  }, [currentUser, activeTab]);
+
   // Firebase Verification Logic
   const handleSendPhoneOTP = async () => {
     if (!fastPhone) {
@@ -1765,6 +1778,48 @@ function AppContent() {
     if (currentUser && currentUser.id === subAdminId) {
       setCurrentUser(null);
     }
+  };
+
+  const handleChangeUserRole = (userId: string, newRole: UserRole) => {
+    if (!currentUser || currentUser.role !== 'admin') return;
+    if (userId === 'admin-1' || userId === currentUser.id) return;
+    if (!['admin', 'sub-admin', 'instructor'].includes(newRole)) return;
+
+    const targetUser = users.find(u => u.id === userId);
+    if (!targetUser || targetUser.role === newRole) return;
+
+    const formatRole = (r: UserRole) =>
+      r === 'admin' ? 'Admin (Super Admin)' : r === 'sub-admin' ? 'Sub-Admin' : r === 'instructor' ? 'Instructor' : 'Student';
+
+    setUsers(prev =>
+      prev.map(u => {
+        if (u.id !== userId) return u;
+        if (newRole === 'instructor') {
+          return {
+            ...u,
+            role: 'instructor',
+            canPublishCourses: u.canPublishCourses ?? true,
+            specialization: u.specialization || 'General Mentor / Coach',
+          };
+        }
+        return {
+          ...u,
+          role: newRole,
+        };
+      })
+    );
+
+    const notif: AppNotification = {
+      id: generateUniqueId('notif-role'),
+      title: 'Account Role Updated',
+      message: `${targetUser.name} has been changed from ${formatRole(targetUser.role)} to ${formatRole(newRole)}.`,
+      timestamp: new Date().toISOString(),
+      read: false,
+      type: 'general',
+      channel: 'system',
+    };
+    setNotifications(prev => [notif, ...prev]);
+    triggerToast(notif);
   };
 
   const handleEnrollStudentInClass = (studentId: string, classId: string) => {
@@ -6883,7 +6938,7 @@ function AppContent() {
                 currentUser={currentUser}
                 students={studentUsers}
                 instructors={instructorUsers}
-                subAdmins={subAdminUsers}
+                subAdmins={adminAndSubAdminUsers}
                 schedules={schedules}
                 batches={batches}
                 courses={courses}
@@ -6899,6 +6954,7 @@ function AppContent() {
                 onApproveRequest={handleApproveRegistration}
                 onRejectRequest={handleRejectRegistration}
                 onUpdateStudent={handleUpdateProfile}
+                onChangeUserRole={handleChangeUserRole}
                 onUpdateRegistrationRequest={handleUpdateRegistrationRequest}
                 onImpersonateStudent={handleImpersonateStudent}
               />

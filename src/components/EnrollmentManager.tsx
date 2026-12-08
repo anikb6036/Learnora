@@ -4,8 +4,8 @@
  */
 
 import React, { useState } from 'react';
-import { UserAccount, ClassSchedule, RegistrationRequest, StudentBatch, Course, ProgressRecord } from '../types';
-import { UserPlus, Search, User, Filter, Trash2, Mail, Phone, Calendar, ArrowRight, BookOpen, Check, X, ShieldAlert, MapPin, GraduationCap, Camera, Upload, Pencil, Clock, Video, CheckCircle2, Eye, AlertTriangle, Users, UserCheck, UserX } from 'lucide-react';
+import { UserAccount, UserRole, ClassSchedule, RegistrationRequest, StudentBatch, Course, ProgressRecord } from '../types';
+import { UserPlus, Search, User, Filter, Trash2, Mail, Phone, Calendar, ArrowRight, ArrowLeftRight, BookOpen, Check, X, ShieldAlert, MapPin, GraduationCap, Camera, Upload, Pencil, Clock, Video, CheckCircle2, Eye, AlertTriangle, Users, UserCheck, UserX } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { COUNTRY_PHONE_CONFIGS } from '../countryPhoneData';
 import { compressImage } from '../imageUtils';
@@ -31,6 +31,7 @@ interface EnrollmentManagerProps {
   onApproveRequest: (id: string) => void;
   onRejectRequest: (id: string) => void;
   onUpdateStudent?: (updatedStudent: UserAccount) => void;
+  onChangeUserRole?: (userId: string, newRole: UserRole) => void;
   onUpdateRegistrationRequest?: (updatedReq: RegistrationRequest) => void;
   onImpersonateStudent?: (student: UserAccount) => void;
 }
@@ -55,6 +56,7 @@ export default function EnrollmentManager({
   onApproveRequest,
   onRejectRequest,
   onUpdateStudent,
+  onChangeUserRole,
   onUpdateRegistrationRequest,
   onImpersonateStudent
 }: EnrollmentManagerProps) {
@@ -97,6 +99,7 @@ export default function EnrollmentManager({
   // Edit Student level states
   const [editingStudent, setEditingStudent] = useState<UserAccount | null>(null);
   const [userToDelete, setUserToDelete] = useState<{ id: string; name: string; role: 'student' | 'instructor' | 'sub-admin' } | null>(null);
+  const [roleChangeTarget, setRoleChangeTarget] = useState<{ user: UserAccount; targetRole: 'admin' | 'sub-admin' | 'instructor' } | null>(null);
   const [pendingStudentUpdate, setPendingStudentUpdate] = useState<UserAccount | null>(null);
   const [paymentSettleStudent, setPaymentSettleStudent] = useState<UserAccount | null>(null);
   const [editName, setEditName] = useState('');
@@ -158,6 +161,7 @@ export default function EnrollmentManager({
   const [newInstructorPassword, setNewInstructorPassword] = useState('');
   const [newInstructorCanPublish, setNewInstructorCanPublish] = useState(true);
   const [editInstructorCanPublish, setEditInstructorCanPublish] = useState(true);
+  const [editRole, setEditRole] = useState<UserRole>('student');
 
   // Class enrollment state
   const [enrollmentStudentId, setEnrollmentStudentId] = useState<string | null>(null);
@@ -1255,7 +1259,7 @@ export default function EnrollmentManager({
               }`}
             >
               <ShieldAlert className="w-3.5 h-3.5" />
-              <span>Sub-Admins</span>
+              <span>Admins & Sub-Admins</span>
               <span className={`text-[10px] px-1.5 py-0.5 rounded-md font-mono ${activeListView === 'sub-admins' ? 'bg-indigo-50 text-indigo-600 dark:bg-zinc-800 dark:text-zinc-300' : 'bg-slate-200/55 text-slate-500 dark:bg-zinc-800/40 dark:text-zinc-400'}`}>
                 {subAdmins?.length || 0}
               </span>
@@ -1275,7 +1279,7 @@ export default function EnrollmentManager({
                     ? "Search students by name or email ID..."
                     : activeListView === 'instructors'
                       ? "Search instructors by name, email, or specialization topic..."
-                      : "Search sub-administrators by name or email..."
+                      : "Search admins or sub-admins by name or email..."
                 }
                 value={searchTerm}
                 onChange={e => setSearchTerm(e.target.value)}
@@ -1538,29 +1542,21 @@ export default function EnrollmentManager({
                             );
                           }
                           
-                          let colorClass = "bg-emerald-500";
                           let textClass = "text-emerald-700 dark:text-emerald-400";
                           let label = "Good";
                           
                           if (attendanceRate < 80) {
-                            colorClass = "bg-rose-500";
                             textClass = "text-rose-600 dark:text-rose-400";
                             label = "Low";
                           } else if (attendanceRate < 90) {
-                            colorClass = "bg-amber-500";
                             textClass = "text-amber-600 dark:text-amber-400";
                             label = "Avg";
                           }
 
                           return (
-                            <div className="w-full flex flex-col gap-1.5">
-                              <div className="flex items-center justify-between text-[11px]">
-                                <span className={`font-medium ${textClass}`}>{Math.round(attendanceRate)}% {label}</span>
-                                <span className="text-slate-400 dark:text-slate-500">{presentClasses}/{totalClasses}</span>
-                              </div>
-                              <div className="w-full bg-slate-100 dark:bg-white/10 h-1.5 rounded-full overflow-hidden">
-                                <div className={`${colorClass} h-full rounded-full transition-all`} style={{ width: `${Math.min(100, Math.max(0, attendanceRate))}%` }} />
-                              </div>
+                            <div className="w-full flex items-center justify-between text-[11px]">
+                              <span className={`font-medium ${textClass}`}>{Math.round(attendanceRate)}% {label}</span>
+                              <span className="text-slate-400 dark:text-slate-500">{presentClasses}/{totalClasses}</span>
                             </div>
                           );
                         })()}
@@ -1700,10 +1696,10 @@ export default function EnrollmentManager({
               <div className="min-w-[800px]">
                 {/* Table Header Row */}
                 <div className="grid grid-cols-12 gap-4 px-5 py-3 border-b border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.02] text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider select-none items-center">
-              <div className="col-span-5 md:col-span-4">Instructor</div>
-              <div className="col-span-3 md:col-span-2">Status</div>
-              <div className="col-span-4 md:col-span-4">Specialization</div>
-              <div className="hidden md:block md:col-span-2 text-right">Joined</div>
+              <div className="col-span-4">Instructor</div>
+              <div className="col-span-2">Status</div>
+              <div className="col-span-3">Specialization</div>
+              <div className="col-span-3 text-right">Joined &amp; Actions</div>
             </div>
 
             <div className="divide-y divide-slate-100 dark:divide-white/5">
@@ -1743,7 +1739,7 @@ export default function EnrollmentManager({
                       className="grid grid-cols-12 gap-4 px-5 py-3.5 hover:bg-slate-50/50 dark:hover:bg-white/[0.01] transition duration-150 items-center text-xs group relative"
                     >
                       {/* Profile Column */}
-                      <div className="col-span-5 md:col-span-4 flex items-center gap-3.5 min-w-0">
+                      <div className="col-span-4 flex items-center gap-3.5 min-w-0">
                         <img
                           src={ins.avatarUrl || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100'}
                           alt={ins.name}
@@ -1761,7 +1757,7 @@ export default function EnrollmentManager({
                       </div>
 
                       {/* STATUS Column */}
-                      <div className="col-span-3 md:col-span-2 flex flex-col items-start gap-1">
+                      <div className="col-span-2 flex flex-col items-start gap-1">
                         <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400">
                           Faculty
                         </span>
@@ -1795,7 +1791,7 @@ export default function EnrollmentManager({
                       </div>
 
                       {/* SUBJECT/Specialization Column */}
-                      <div className="col-span-4 md:col-span-4 min-w-0">
+                      <div className="col-span-3 min-w-0">
                         <p className="font-medium text-slate-900 dark:text-slate-100 text-[13px] truncate">
                           {ins.specialization || 'General Mentor / Coach'}
                         </p>
@@ -1805,16 +1801,29 @@ export default function EnrollmentManager({
                       </div>
 
                       {/* SENT/Joined Column + Actions */}
-                      <div className="hidden md:flex md:col-span-2 items-center justify-end text-right gap-3">
-                        <span className="text-[12px] text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                      <div className="col-span-3 flex items-center justify-end text-right gap-2">
+                        <span className="text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap hidden xl:inline">
                           {joinedRelative}
                         </span>
 
                         {['admin', 'sub-admin'].includes(currentUser.role) && (
                           <div className="flex items-center gap-1 whitespace-nowrap">
+                            {currentUser.role === 'admin' && onChangeUserRole && (
+                              <button
+                                type="button"
+                                onClick={() => setRoleChangeTarget({ user: ins, targetRole: 'admin' })}
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-200/70 dark:border-indigo-500/20 hover:bg-indigo-100 dark:hover:bg-indigo-500/20 transition cursor-pointer"
+                                title="Change Instructor role to Admin or Sub-Admin"
+                              >
+                                <ArrowLeftRight className="w-3 h-3" />
+                                <span>Make Admin</span>
+                              </button>
+                            )}
                             <button
+                              type="button"
                               onClick={() => {
                                 setEditingStudent(ins);
+                                setEditRole(ins.role);
                                 setEditName(ins.name || '');
                                 setEditEmail(ins.email || '');
                                 setEditUsername(ins.username || '');
@@ -1832,14 +1841,15 @@ export default function EnrollmentManager({
                                   setEditPhonePrefix('+91');
                                 }
                               }}
-                              className="p-1.5 hover:bg-amber-500/10 text-slate-400 hover:text-amber-500 rounded-lg transition"
+                              className="p-1.5 hover:bg-amber-500/10 text-slate-400 hover:text-amber-500 rounded-lg transition cursor-pointer"
                               title="Edit Instructor Details"
                             >
                               <Pencil className="w-3.5 h-3.5" />
                             </button>
                             <button
+                              type="button"
                               onClick={() => setUserToDelete({ id: ins.id, name: ins.name, role: 'instructor' })}
-                              className="p-1.5 hover:bg-rose-500/10 text-slate-400 hover:text-rose-500 rounded-lg transition"
+                              className="p-1.5 hover:bg-rose-500/10 text-slate-400 hover:text-rose-500 rounded-lg transition cursor-pointer"
                               title="Remove Faculty Record"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -1856,22 +1866,22 @@ export default function EnrollmentManager({
             </div>
           </div>
         ) : (
-          /* Sub-admins list view */
+          /* Admins & Sub-Admins list view */
           <div className="rounded-xl border border-slate-200 dark:border-white/10 overflow-hidden bg-white dark:bg-[#080809] animate-fade-in font-sans shadow-sm">
             <div className="overflow-x-auto">
               <div className="min-w-[800px]">
                 {/* Table Header Row */}
                 <div className="grid grid-cols-12 gap-4 px-5 py-3 border-b border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.02] text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider select-none items-center">
-              <div className="col-span-5 md:col-span-4">Sub-Admin</div>
-              <div className="col-span-3 md:col-span-2">Status</div>
-              <div className="col-span-4 md:col-span-4">Authority Role</div>
-              <div className="hidden md:block md:col-span-2 text-right">Joined</div>
+              <div className="col-span-4">Admin Account</div>
+              <div className="col-span-2">Status</div>
+              <div className="col-span-3">Authority Role</div>
+              <div className="col-span-3 text-right">Joined &amp; Actions</div>
             </div>
 
             <div className="divide-y divide-slate-100 dark:divide-white/5">
               {filteredSubAdmins.length === 0 ? (
                 <div className="p-12 text-center text-[13px] text-slate-500 dark:text-slate-400">
-                  No sub-admins found matching search criteria.
+                  No admins or sub-admins found matching search criteria.
                 </div>
               ) : (
                 filteredSubAdmins.map(sa => {
@@ -1899,13 +1909,14 @@ export default function EnrollmentManager({
                   };
 
                   const joinedRelative = getRelativeTime(sa.joinedDate);
+                  const isProtectedAdmin = sa.id === 'admin-1' || sa.id === currentUser.id;
                   return (
                     <div
                       key={sa.id}
                       className="grid grid-cols-12 gap-4 px-5 py-3.5 hover:bg-slate-50/50 dark:hover:bg-white/[0.01] transition duration-150 items-center text-xs group relative"
                     >
                       {/* Profile Column */}
-                      <div className="col-span-5 md:col-span-4 flex items-center gap-3.5 min-w-0">
+                      <div className="col-span-4 flex items-center gap-3.5 min-w-0">
                         <img
                           src={sa.avatarUrl || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100'}
                           alt={sa.name}
@@ -1923,16 +1934,28 @@ export default function EnrollmentManager({
                       </div>
 
                       {/* STATUS Column */}
-                      <div className="col-span-3 md:col-span-2">
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
-                          Authorized
-                        </span>
+                      <div className="col-span-2 flex flex-col items-start gap-1">
+                        {sa.role === 'admin' ? (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 dark:bg-purple-500/10 text-purple-700 dark:text-purple-400 border border-purple-200/70 dark:border-purple-500/20">
+                            Super Admin
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
+                            Sub-Admin
+                          </span>
+                        )}
+                        {sa.id === 'admin-1' && (
+                          <span className="text-[10px] text-slate-400 dark:text-zinc-500 font-medium">Primary</span>
+                        )}
+                        {sa.id !== 'admin-1' && sa.id === currentUser.id && (
+                          <span className="text-[10px] text-slate-400 dark:text-zinc-500 font-medium">Active Session</span>
+                        )}
                       </div>
 
                       {/* SUBJECT/Authority Column */}
-                      <div className="col-span-4 md:col-span-4 min-w-0">
+                      <div className="col-span-3 min-w-0">
                         <p className="font-medium text-slate-900 dark:text-slate-100 text-[13px] truncate">
-                          Coordinating Officer / Sub-Administrator
+                          {sa.role === 'admin' ? 'Super Administrator (Full Access)' : 'Coordinating Officer / Sub-Admin'}
                         </p>
                         <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
                           Username: {sa.username}
@@ -1940,21 +1963,36 @@ export default function EnrollmentManager({
                       </div>
 
                       {/* SENT/Joined Column + Actions */}
-                      <div className="hidden md:flex md:col-span-2 items-center justify-end text-right gap-3">
-                        <span className="text-[12px] text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                      <div className="col-span-3 flex items-center justify-end text-right gap-2">
+                        <span className="text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap hidden xl:inline">
                           {joinedRelative}
                         </span>
 
                         {currentUser.role === 'admin' && (
                           <div className="flex items-center gap-1 whitespace-nowrap">
+                            {!isProtectedAdmin && onChangeUserRole && (
+                              <button
+                                type="button"
+                                onClick={() => setRoleChangeTarget({ user: sa, targetRole: 'instructor' })}
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-200/70 dark:border-amber-500/20 hover:bg-amber-100 dark:hover:bg-amber-500/20 transition cursor-pointer"
+                                title="Change Admin role to Instructor"
+                              >
+                                <ArrowLeftRight className="w-3 h-3" />
+                                <span>Make Instructor</span>
+                              </button>
+                            )}
                             <button
+                              type="button"
                               onClick={() => {
                                 setEditingStudent(sa);
+                                setEditRole(sa.role);
                                 setEditName(sa.name || '');
                                 setEditEmail(sa.email || '');
                                 setEditUsername(sa.username || '');
                                 setEditPassword(sa.password || '');
+                                setEditSpecialization(sa.specialization || '');
                                 setEditAvatarUrl(sa.avatarUrl || '');
+                                setEditInstructorCanPublish(sa.canPublishCourses !== false);
                                 
                                 if (sa.phone) {
                                   const match = COUNTRY_PHONE_CONFIGS.find(cfg => sa.phone?.startsWith(cfg.code));
@@ -1965,18 +2003,21 @@ export default function EnrollmentManager({
                                   setEditPhonePrefix('+91');
                                 }
                               }}
-                              className="p-1.5 hover:bg-amber-500/10 text-slate-400 hover:text-amber-500 rounded-lg transition"
-                              title="Edit Sub-Admin Details"
+                              className="p-1.5 hover:bg-amber-500/10 text-slate-400 hover:text-amber-500 rounded-lg transition cursor-pointer"
+                              title={sa.role === 'admin' ? 'Edit Admin Details' : 'Edit Sub-Admin Details'}
                             >
                               <Pencil className="w-3.5 h-3.5" />
                             </button>
-                            <button
-                              onClick={() => setUserToDelete({ id: sa.id, name: sa.name, role: 'sub-admin' })}
-                              className="p-1.5 hover:bg-rose-500/10 text-slate-400 hover:text-rose-500 rounded-lg transition"
-                              title="Remove Sub-Admin"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                            {!isProtectedAdmin && (
+                              <button
+                                type="button"
+                                onClick={() => setUserToDelete({ id: sa.id, name: sa.name, role: 'sub-admin' })}
+                                className="p-1.5 hover:bg-rose-500/10 text-slate-400 hover:text-rose-500 rounded-lg transition cursor-pointer"
+                                title={sa.role === 'admin' ? 'Remove Admin' : 'Remove Sub-Admin'}
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
                           </div>
                         )}
                       </div>
@@ -1999,7 +2040,7 @@ export default function EnrollmentManager({
             >
               <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/5 pb-3">
                 <h3 className="text-base font-serif italic font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                  <Pencil className="w-4 h-4 text-amber-500" /> Edit {editingStudent.role === 'instructor' ? 'Instructor' : editingStudent.role === 'sub-admin' ? 'Sub-Admin' : 'Student'} Details ({editingStudent.name})
+                  <Pencil className="w-4 h-4 text-amber-500" /> Edit {editingStudent.role === 'instructor' ? 'Instructor' : editingStudent.role === 'admin' ? 'Admin' : editingStudent.role === 'sub-admin' ? 'Sub-Admin' : 'Student'} Details ({editingStudent.name})
                 </h3>
                 <button
                   onClick={() => setEditingStudent(null)}
@@ -2039,8 +2080,18 @@ export default function EnrollmentManager({
                   const finalPhone = editPhoneRaw.replace(/\D/g, '') ? `${editPhonePrefix}${editPhoneRaw.replace(/\D/g, '')}` : '';
                   const finalFatherPhone = editFatherPhoneRaw.replace(/\D/g, '') ? `${editFatherPhonePrefix}${editFatherPhoneRaw.replace(/\D/g, '')}` : '';
 
+                  const canReassignRole =
+                    currentUser.role === 'admin' &&
+                    editingStudent.id !== 'admin-1' &&
+                    editingStudent.id !== currentUser.id &&
+                    ['instructor', 'sub-admin', 'admin'].includes(editingStudent.role) &&
+                    ['instructor', 'sub-admin', 'admin'].includes(editRole);
+
+                  const nextRole: UserRole = canReassignRole ? editRole : editingStudent.role;
+
                   const baseUpdated: UserAccount = {
                     ...editingStudent,
+                    role: nextRole,
                     name: editName.trim(),
                     email: editEmail.trim(),
                     phone: finalPhone,
@@ -2056,8 +2107,8 @@ export default function EnrollmentManager({
                     password: editPassword.trim() || undefined,
                     batch: editBatch,
                     course: editCourse || undefined,
-                    specialization: editSpecialization.trim() || undefined,
-                    canPublishCourses: editingStudent.role === 'instructor' ? editInstructorCanPublish : editingStudent.canPublishCourses,
+                    specialization: editSpecialization.trim() || (nextRole === 'instructor' ? 'General Mentor / Coach' : undefined),
+                    canPublishCourses: nextRole === 'instructor' ? editInstructorCanPublish : editingStudent.canPublishCourses,
                   };
                   let updatedStudent: UserAccount = baseUpdated;
                   if (editingStudent.role === 'student') {
@@ -2088,7 +2139,7 @@ export default function EnrollmentManager({
                   {/* Name */}
                   <div className="space-y-1">
                     <label className="text-xs  text-slate-500 dark:text-gray-400  font-semibold">
-                      {editingStudent.role === 'instructor' ? 'Instructor Name' : editingStudent.role === 'sub-admin' ? 'Sub-Admin Name' : 'Student Name'}
+                      {editingStudent.role === 'instructor' ? 'Instructor Name' : editingStudent.role === 'admin' ? 'Admin Name' : editingStudent.role === 'sub-admin' ? 'Sub-Admin Name' : 'Student Name'}
                     </label>
                     <input
                       type="text"
@@ -2135,8 +2186,35 @@ export default function EnrollmentManager({
                     {editPhoneError && <p className="text-xs text-rose-500  mt-0.5">{editPhoneError}</p>}
                   </div>
 
+                  {/* Super Admin Role Assignment (Instructor <-> Admin / Sub-Admin) */}
+                  {currentUser.role === 'admin' &&
+                    editingStudent.id !== 'admin-1' &&
+                    editingStudent.id !== currentUser.id &&
+                    ['instructor', 'sub-admin', 'admin'].includes(editingStudent.role) && (
+                      <div className="space-y-1">
+                        <label className="text-xs text-indigo-600 dark:text-indigo-400 font-semibold flex items-center gap-1.5">
+                          <ArrowLeftRight className="w-3.5 h-3.5" />
+                          Account Role (Super Admin Control)
+                        </label>
+                        <select
+                          value={editRole}
+                          onChange={e => setEditRole(e.target.value as UserRole)}
+                          className="w-full px-3 py-2 bg-slate-50 dark:bg-[#070708] border border-indigo-200/70 dark:border-indigo-500/20 rounded-xl text-slate-800 dark:text-gray-100 font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                        >
+                          <option value="instructor">Instructor (Faculty)</option>
+                          <option value="sub-admin">Sub-Admin (Coordinating Officer)</option>
+                          <option value="admin">Admin (Super Admin)</option>
+                        </select>
+                      </div>
+                    )}
+
                   {/* Instructor only fields */}
-                  {editingStudent.role === 'instructor' && (
+                  {((currentUser.role === 'admin' &&
+                    editingStudent.id !== 'admin-1' &&
+                    editingStudent.id !== currentUser.id &&
+                    ['instructor', 'sub-admin', 'admin'].includes(editingStudent.role)
+                      ? editRole
+                      : editingStudent.role) === 'instructor') && (
                     <>
                       <div className="space-y-1">
                         <label className="text-xs  text-slate-500 dark:text-gray-400  font-semibold">Specialization</label>
@@ -2508,6 +2586,110 @@ export default function EnrollmentManager({
                     className="px-5 py-2.5 text-xs bg-amber-500 hover:bg-amber-600 text-amber-955 font-bold rounded-xl cursor-pointer transition shadow-md active:scale-[0.98]"
                   >
                     Confirm & Update
+                  </button>
+                </div>
+              </motion.div>
+            </div>
+          )}
+
+          {/* Super Admin Role Switch Confirmation Modal (Instructor <-> Admin / Sub-Admin) */}
+          {roleChangeTarget && currentUser.role === 'admin' && (
+            <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
+              <motion.div
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.95 }}
+                className="w-full max-w-md bg-white dark:bg-[#161618] rounded-2xl border border-slate-100 dark:border-white/5 p-6 shadow-2xl relative space-y-4"
+              >
+                <div className="flex items-center gap-3 text-indigo-600 dark:text-indigo-400">
+                  <div className="p-2.5 bg-indigo-500/10 rounded-xl">
+                    <ArrowLeftRight className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-serif font-bold text-slate-900 dark:text-white">
+                      Change Account Role
+                    </h3>
+                    <p className="text-xs text-slate-400">
+                      Super Admin Role Assignment
+                    </p>
+                  </div>
+                </div>
+
+                <p className="text-xs text-slate-600 dark:text-gray-350 leading-relaxed">
+                  Select the new role for <strong className="font-bold text-slate-900 dark:text-white">{roleChangeTarget.user.name}</strong> (currently{' '}
+                  <span className="font-semibold">
+                    {roleChangeTarget.user.role === 'admin'
+                      ? 'Admin (Super Admin)'
+                      : roleChangeTarget.user.role === 'sub-admin'
+                        ? 'Sub-Admin'
+                        : 'Instructor'}
+                  </span>
+                  ).
+                </p>
+
+                <div className="space-y-2">
+                  {(['instructor', 'admin', 'sub-admin'] as const).map(optionRole => {
+                    const isCurrent = roleChangeTarget.user.role === optionRole;
+                    const isSelected = roleChangeTarget.targetRole === optionRole;
+                    const label =
+                      optionRole === 'admin'
+                        ? 'Admin (Super Admin)'
+                        : optionRole === 'sub-admin'
+                          ? 'Sub-Admin (Coordinating Officer)'
+                          : 'Instructor (Faculty)';
+                    const desc =
+                      optionRole === 'admin'
+                        ? 'Full administrative access including role controls, staff accounts, and backups.'
+                        : optionRole === 'sub-admin'
+                          ? 'Administrative access to schedules, enrollments, and progress without super-admin controls.'
+                          : 'Faculty access to assigned courses, classes, attendance, and student grading.';
+
+                    return (
+                      <button
+                        key={optionRole}
+                        type="button"
+                        disabled={isCurrent}
+                        onClick={() => setRoleChangeTarget({ ...roleChangeTarget, targetRole: optionRole })}
+                        className={`w-full text-left p-3 rounded-xl border transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                          isSelected
+                            ? 'border-indigo-500 bg-indigo-50/70 dark:bg-indigo-500/10'
+                            : 'border-slate-200 dark:border-white/10 hover:bg-slate-50 dark:hover:bg-white/[0.02]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-bold text-slate-900 dark:text-white">{label}</span>
+                          {isCurrent ? (
+                            <span className="text-[10px] font-semibold text-slate-400">Current Role</span>
+                          ) : isSelected ? (
+                            <CheckCircle2 className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                          ) : null}
+                        </div>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{desc}</p>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex justify-end gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setRoleChangeTarget(null)}
+                    className="px-4 py-2.5 text-xs bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-gray-300 font-bold hover:bg-slate-200 dark:hover:bg-white/10 rounded-xl cursor-pointer transition"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={roleChangeTarget.targetRole === roleChangeTarget.user.role}
+                    onClick={() => {
+                      if (onChangeUserRole) {
+                        onChangeUserRole(roleChangeTarget.user.id, roleChangeTarget.targetRole);
+                      }
+                      setRoleChangeTarget(null);
+                    }}
+                    className="px-5 py-2.5 text-xs bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-bold rounded-xl cursor-pointer transition shadow-md"
+                  >
+                    Confirm Role Change
                   </button>
                 </div>
               </motion.div>
