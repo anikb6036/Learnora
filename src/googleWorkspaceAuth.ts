@@ -6,10 +6,9 @@
 import {
   GoogleAuthProvider,
   onAuthStateChanged,
-  signInWithPopup,
   User,
 } from 'firebase/auth';
-import { auth } from './firebase';
+import { auth, safeSignInWithPopup } from './firebase';
 
 export const MEET_SCOPES = [
   'https://www.googleapis.com/auth/meetings.space.created',
@@ -75,6 +74,12 @@ export interface WorkspaceSignInOptions {
 export const signInWithGoogleWorkspace = async (
   options?: WorkspaceSignInOptions
 ): Promise<{ user: User; accessToken: string }> => {
+  if (isSigningIn) {
+    throw Object.assign(
+      new Error('A Google sign-in window is already open. Please finish or close it first.'),
+      { code: 'auth/cancelled-popup-request' }
+    );
+  }
   try {
     isSigningIn = true;
     const provider = new GoogleAuthProvider();
@@ -87,7 +92,7 @@ export const signInWithGoogleWorkspace = async (
       include_granted_scopes: 'true',
     });
 
-    const result = await signInWithPopup(auth, provider);
+    const result = await safeSignInWithPopup(provider);
     const credential = GoogleAuthProvider.credentialFromResult(result);
     if (!credential?.accessToken) {
       throw new Error('Google sign-in completed, but no Google Workspace access token was returned.');

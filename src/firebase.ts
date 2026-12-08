@@ -1,5 +1,11 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth } from 'firebase/auth';
+import {
+  getAuth,
+  signInWithPopup,
+  browserPopupRedirectResolver,
+  type AuthProvider,
+  type UserCredential,
+} from 'firebase/auth';
 import {
   initializeFirestore,
   getFirestore,
@@ -47,6 +53,54 @@ try {
 export const db = initializedDb;
 
 export const auth = getAuth(app);
+
+let activePopupPromise: Promise<UserCredential> | null = null;
+
+/**
+ * Serializes Firebase Auth popup sign-in calls across the entire app so overlapping
+ * PopupOperation instances never cancel each other and trigger @firebase/auth's
+ * "INTERNAL ASSERTION FAILED: Pending promise was never set" double-reject bug.
+ */
+export async function safeSignInWithPopup(provider: AuthProvider): Promise<UserCredential> {
+  if (activePopupPromise) {
+    throw Object.assign(
+      new Error('A sign-in popup is already open. Please complete or close the active window first.'),
+      { code: 'auth/cancelled-popup-request' }
+    );
+  }
+
+  let cleanupTimer: ReturnType<typeof setTimeout> | null = null;
+  const onUnhandledRejection = (event: PromiseRejectionEvent) => {
+    const reason = event.reason;
+    const msg = reason instanceof Error ? reason.message : String(reason || '');
+    if (msg.includes('Pending promise was never set')) {
+      event.preventDefault();
+    }
+  };
+
+  if (typeof window !== 'undefined') {
+    window.addEventListener('unhandledrejection', onUnhandledRejection);
+  }
+
+  const popupPromise = signInWithPopup(auth, provider, browserPopupRedirectResolver);
+  activePopupPromise = popupPromise;
+
+  try {
+    return await popupPromise;
+  } finally {
+    if (activePopupPromise === popupPromise) {
+      activePopupPromise = null;
+    }
+    if (typeof window !== 'undefined') {
+      cleanupTimer = setTimeout(() => {
+        window.removeEventListener('unhandledrejection', onUnhandledRejection);
+        if (cleanupTimer) {
+          cleanupTimer = null;
+        }
+      }, 500);
+    }
+  }
+}
 
 export enum OperationType {
   CREATE = 'create',

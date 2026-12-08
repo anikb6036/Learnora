@@ -164,8 +164,8 @@ import {
 import { motion, AnimatePresence } from 'motion/react';
 import { COUNTRY_PHONE_CONFIGS } from './countryPhoneData';
 import { GEO_COUNTRIES, getSmartPostOffices } from './geoAddressData';
-import { auth } from './firebase';
-import { RecaptchaVerifier, signInWithPhoneNumber, createUserWithEmailAndPassword, sendEmailVerification, checkActionCode, applyActionCode, ConfirmationResult, signInWithPopup, GoogleAuthProvider, GithubAuthProvider, signInWithRedirect, getRedirectResult, getAdditionalUserInfo } from 'firebase/auth';
+import { auth, safeSignInWithPopup } from './firebase';
+import { RecaptchaVerifier, signInWithPhoneNumber, createUserWithEmailAndPassword, sendEmailVerification, checkActionCode, applyActionCode, ConfirmationResult, GoogleAuthProvider, GithubAuthProvider, getAdditionalUserInfo } from 'firebase/auth';
 
 declare global {
   interface Window {
@@ -616,6 +616,7 @@ function AppContent() {
   const [isDomainError, setIsDomainError] = useState(false);
 
   const handleGoogleSignIn = async () => {
+    if (googleLoading || githubLoading) return;
     setGoogleLoading(true);
     setGoogleError('');
     setIsPopupError(false);
@@ -626,7 +627,7 @@ function AppContent() {
         prompt: 'select_account'
       });
       
-      const result = await signInWithPopup(auth, provider);
+      const result = await safeSignInWithPopup(provider);
       const user = result.user;
       
       if (user.email) {
@@ -832,6 +833,7 @@ function AppContent() {
   };
 
   const handleGithubSignIn = async () => {
+    if (githubLoading || googleLoading) return;
     setGithubLoading(true);
     setGithubError('');
     setIsPopupError(false);
@@ -839,7 +841,7 @@ function AppContent() {
     try {
       const provider = new GithubAuthProvider();
       
-      const result = await signInWithPopup(auth, provider);
+      const result = await safeSignInWithPopup(provider);
       const user = result.user;
       
       if (user.email) {
@@ -1212,91 +1214,6 @@ function AppContent() {
   const [otpCode, setOtpCode] = useState('');
   const [otpHash, setOtpHash] = useState('');
   const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
-
-  // Listen for Google Sign-in redirect results on mount
-  useEffect(() => {
-    const handleRedirectResult = async () => {
-      try {
-        const result = await getRedirectResult(auth);
-        if (result) {
-          const user = result.user;
-          
-          if (user.email) {
-            const emailLower = user.email.toLowerCase();
-            const matchedUser = users.find(u => u.email?.toLowerCase() === emailLower);
-
-            if (matchedUser) {
-              setCurrentUser(matchedUser);
-              triggerToast({
-                id: generateUniqueId('notif'),
-                title: 'Logged In',
-                message: `Welcome back, ${matchedUser.name || matchedUser.username}! Logged in using Google.`,
-                timestamp: new Date().toISOString(),
-                read: false,
-                type: 'general',
-                channel: 'system'
-              });
-              return;
-            } else {
-              if (onboardingTab === 'authLogin' || onboardingTab === 'adminLogin') {
-                setGoogleError(`This Google account (${user.email}) is not registered with Learnora. Only registered accounts can sign in.`);
-                setLoginError(`This Google account (${user.email}) is not registered with Learnora. Please register your account first.`);
-                await auth.signOut();
-                return;
-              }
-            }
-          }
-          
-          const displayName = user.displayName || '';
-          let first = '';
-          let last = '';
-          if (displayName) {
-            const parts = displayName.trim().split(/\s+/);
-            first = parts[0];
-            last = parts.slice(1).join(' ') || '';
-          } else if (user.email) {
-            const prefix = user.email.split('@')[0];
-            first = prefix.charAt(0).toUpperCase() + prefix.slice(1);
-            last = '';
-          }
-
-          setFastFirstName(first);
-          setFastLastName(last || 'Student');
-          setFastEmail(user.email || '');
-          setFastAvatarUrl(user.photoURL || '');
-          setEmailVerified(true);
-          setEmailVerState('verified');
-          setSocialProvider('google');
-          setAdmissionMethod('social-course-select');
-          
-          triggerToast({
-            id: generateUniqueId('notif'),
-            title: 'Google Connected',
-            message: `Connected successfully with ${user.email}`,
-            timestamp: new Date().toISOString(),
-            read: false,
-            type: 'general',
-            channel: 'system'
-          });
-        }
-      } catch (error: any) {
-        // console.error("Google Redirect Auth failed:", error);
-        const isUnauthorizedDomain =
-          error.code === 'auth/unauthorized-domain' ||
-          error.message?.includes('unauthorized-domain');
-
-        if (isUnauthorizedDomain) {
-          setGoogleError('Unauthorized domain detected. The domain learnora.in is not authorized in your Firebase Console.');
-          setIsDomainError(true);
-          setAdmissionMethod('google-login');
-        } else {
-          setGoogleError(error.message || 'Google redirect login failed.');
-        }
-      }
-    };
-
-    handleRedirectResult();
-  }, []);
 
   useEffect(() => {
     let timer: any;
@@ -4592,19 +4509,21 @@ function AppContent() {
                         <button
                           type="button"
                           onClick={handleGoogleSignIn}
-                          className="w-full py-3.5 px-4 bg-white hover:bg-slate-50 text-slate-800 font-bold border border-slate-200 rounded-2xl text-[14px] transition-all cursor-pointer flex items-center justify-center gap-3 shadow-2xs"
+                          disabled={googleLoading || githubLoading}
+                          className="w-full py-3.5 px-4 bg-white hover:bg-slate-50 text-slate-800 font-bold border border-slate-200 rounded-2xl text-[14px] transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-3 shadow-2xs"
                         >
                           <GoogleIcon className="w-5 h-5 shrink-0" />
-                          <span>Continue with Google</span>
+                          <span>{googleLoading ? 'Connecting Google...' : 'Continue with Google'}</span>
                         </button>
 
                         <button
                           type="button"
                           onClick={handleGithubSignIn}
-                          className="w-full py-3.5 px-4 bg-white hover:bg-slate-50 text-slate-800 font-bold border border-slate-200 rounded-2xl text-[14px] transition-all cursor-pointer flex items-center justify-center gap-3 shadow-2xs"
+                          disabled={googleLoading || githubLoading}
+                          className="w-full py-3.5 px-4 bg-white hover:bg-slate-50 text-slate-800 font-bold border border-slate-200 rounded-2xl text-[14px] transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-3 shadow-2xs"
                         >
                           <Github className="w-5 h-5 text-slate-900 shrink-0" />
-                          <span>Continue with GitHub</span>
+                          <span>{githubLoading ? 'Connecting GitHub...' : 'Continue with GitHub'}</span>
                         </button>
                       </div>
 
