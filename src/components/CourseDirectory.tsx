@@ -597,8 +597,16 @@ export const CourseDirectory: React.FC<CourseDirectoryProps> = ({
       {filteredCourses.length === 0 ? (
         <div className="py-16 text-center bg-white dark:bg-transparent border border-zinc-200 dark:border-white/5 rounded-xl">
           <BookOpen className="w-10 h-10 text-slate-300 dark:text-zinc-700 mx-auto mb-3" />
-          <p className="text-sm font-semibold text-slate-700 dark:text-zinc-300">No course programs found</p>
-          <p className="text-xs text-slate-400 dark:text-zinc-500 mt-1">Try resetting filter metrics or entering a different search keyword.</p>
+          <p className="text-sm font-semibold text-slate-700 dark:text-zinc-300">
+            {currentUser.role === 'instructor' && courses.length === 0
+              ? 'No courses assigned to you yet'
+              : 'No course programs found'}
+          </p>
+          <p className="text-xs text-slate-400 dark:text-zinc-500 mt-1">
+            {currentUser.role === 'instructor' && courses.length === 0
+              ? 'Publish a new course from the Courses Publish Dashboard or ask an admin to assign a course to you.'
+              : 'Try resetting filter metrics or entering a different search keyword.'}
+          </p>
         </div>
       ) : (
         <div id="deployments-rows-panel" className="bg-white dark:bg-[#070708] border border-slate-200/70 dark:border-white/5 rounded-xl p-6 md:p-10 divide-y divide-slate-150 dark:divide-white/[0.04] font-sans">
@@ -690,7 +698,7 @@ export const CourseDirectory: React.FC<CourseDirectoryProps> = ({
                                   <span>Edit Exam Questions</span>
                                 </button>
                               )}
-                              {onTriggerEdit && (
+                              {isAdminUser && onTriggerEdit && (
                                 <button
                                   type="button"
                                   onClick={() => {
@@ -760,11 +768,24 @@ export const CourseDirectory: React.FC<CourseDirectoryProps> = ({
 
                       const effExam = getEffectiveExamConfig(c);
                       const requiresExam = c.requiresAdmissionExam !== false;
+                      const assignedIds = Array.isArray(c.assignedInstructorIds)
+                        ? c.assignedInstructorIds
+                        : c.createdByInstructorId
+                          ? [c.createdByInstructorId]
+                          : [];
+                      const assignedNames = assignedIds
+                        .map(id => users.find(u => u.id === id)?.name)
+                        .filter(Boolean) as string[];
                       const limitItems = [
                         {
                           label: "Contacts / Admitted Students",
                           value: courseStudents.length > 0 ? `${courseStudents.length} / 100` : "0 / 100",
                           ringType: (courseStudents.length === 0 ? 'empty' : courseStudents.length >= 100 ? 'full' : 'partial') as 'empty' | 'partial' | 'full'
+                        },
+                        {
+                          label: "Assigned Instructors",
+                          value: assignedNames.length > 0 ? assignedNames.join(', ') : "Unassigned",
+                          ringType: (assignedNames.length > 0 ? 'full' : 'empty') as 'empty' | 'partial' | 'full'
                         },
                         {
                           label: "Duration Quota",

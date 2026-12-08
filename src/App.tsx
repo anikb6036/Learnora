@@ -82,6 +82,7 @@ import { PWAInstallButton } from './components/PWAInstallButton';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { RazorpayPayment } from './components/RazorpayPayment';
 import { getStudentPaymentAccess, getCourseTrialInfo, getStudentEnrolledCourse as findEnrolledCourse } from './utils/paymentUtils';
+import { filterCoursesForUser } from './utils/courseAccess';
 import learnoraOnboardingImg from './assets/images/learnora_onboarding_1784966250477.jpg';
 import admissionHeroImg from './assets/images/admission_hero_1781153839906.png';
 import heroCoupleImg from './assets/images/hero_couple_illustration_1781084705355.png';
@@ -420,6 +421,11 @@ function AppContent() {
 
   // Master base courses bank
   const [masterCourses, setMasterCourses, masterCoursesLoaded] = useFirebaseState<MasterCourse[]>('db-master-courses', INITIAL_MASTER_COURSES);
+
+  const instructorScopedCourses = useMemo(
+    () => filterCoursesForUser(courses, currentUser),
+    [courses, currentUser]
+  );
 
   // Student evolution months and scores (four evolutions system)
   const [studentEvolutions, setStudentEvolutions, studentEvolutionsLoaded] = useFirebaseState<StudentEvolution[]>('db-student-evolutions', []);
@@ -1966,10 +1972,18 @@ function AppContent() {
   };
 
   const handleAddCourse = (newCourse: Omit<Course, 'id' | 'createdDate'>) => {
+    const isPublishingInstructor = currentUser?.role === 'instructor';
+    const baseAssigned = Array.isArray(newCourse.assignedInstructorIds) ? newCourse.assignedInstructorIds : [];
+    const resolvedAssignedInstructorIds = isPublishingInstructor && currentUser?.id
+      ? Array.from(new Set([...baseAssigned, currentUser.id]))
+      : baseAssigned;
+
     const course: Course = {
       ...newCourse,
       id: generateUniqueId('course'),
-      createdDate: new Date().toISOString().split('T')[0]
+      createdDate: new Date().toISOString().split('T')[0],
+      assignedInstructorIds: resolvedAssignedInstructorIds,
+      createdByInstructorId: isPublishingInstructor && currentUser?.id ? currentUser.id : newCourse.createdByInstructorId,
     };
     setCourses(prev => [...prev, course]);
 
@@ -1987,10 +2001,18 @@ function AppContent() {
   };
 
   const handleAddMasterCourse = (newMaster: Omit<MasterCourse, 'id' | 'createdDate'>) => {
+    const isPublishingInstructor = currentUser?.role === 'instructor';
+    const baseAssigned = Array.isArray(newMaster.assignedInstructorIds) ? newMaster.assignedInstructorIds : [];
+    const resolvedAssignedInstructorIds = isPublishingInstructor && currentUser?.id
+      ? Array.from(new Set([...baseAssigned, currentUser.id]))
+      : baseAssigned;
+
     const master: MasterCourse = {
       ...newMaster,
       id: generateUniqueId('master-course'),
-      createdDate: new Date().toISOString().split('T')[0]
+      createdDate: new Date().toISOString().split('T')[0],
+      assignedInstructorIds: resolvedAssignedInstructorIds,
+      createdByInstructorId: isPublishingInstructor && currentUser?.id ? currentUser.id : newMaster.createdByInstructorId,
     };
     setMasterCourses(prev => [...prev, master]);
 
@@ -2008,12 +2030,21 @@ function AppContent() {
   };
 
   const handleUpdateMasterCourse = (updatedMaster: MasterCourse) => {
-    setMasterCourses(prev => prev.map(m => m.id === updatedMaster.id ? updatedMaster : m));
+    const originalMaster = masterCourses.find(m => m.id === updatedMaster.id);
+    const sanitizedMaster: MasterCourse = currentUser?.role === 'instructor' && originalMaster
+      ? {
+          ...updatedMaster,
+          assignedInstructorIds: originalMaster.assignedInstructorIds,
+          createdByInstructorId: originalMaster.createdByInstructorId,
+        }
+      : updatedMaster;
+
+    setMasterCourses(prev => prev.map(m => m.id === sanitizedMaster.id ? sanitizedMaster : m));
 
     const notif: AppNotification = {
       id: generateUniqueId('notif'),
       title: 'Base Course Updated',
-      message: `Base Course "${updatedMaster.name}" has been updated.`,
+      message: `Base Course "${sanitizedMaster.name}" has been updated.`,
       timestamp: new Date().toISOString(),
       read: false,
       type: 'general',
@@ -2045,9 +2076,16 @@ function AppContent() {
   const handleUpdateCourse = (updatedCourse: Course) => {
     // 1. Get original course
     const originalCourse = courses.find(c => c.id === updatedCourse.id);
+    const sanitizedCourse: Course = currentUser?.role === 'instructor' && originalCourse
+      ? {
+          ...updatedCourse,
+          assignedInstructorIds: originalCourse.assignedInstructorIds,
+          createdByInstructorId: originalCourse.createdByInstructorId,
+        }
+      : updatedCourse;
 
     // 2. Update courses
-    setCourses(prev => prev.map(c => c.id === updatedCourse.id ? updatedCourse : c));
+    setCourses(prev => prev.map(c => c.id === sanitizedCourse.id ? sanitizedCourse : c));
 
     // 3. Dynamically sync course and batch details to all student records, lectures, assignments, registrations
     if (originalCourse) {
@@ -5197,7 +5235,7 @@ function AppContent() {
                           </button>
                         )}
                         <div className={`space-y-1 overflow-hidden ${isSystemCategoriesExpanded || isActuallyCollapsed ? 'max-h-[350px] opacity-100 visible' : 'max-h-0 opacity-0 invisible pointer-events-none'}`}>
-                          {canUserPublishCourses(currentUser) && (
+                          {['admin', 'sub-admin', 'instructor'].includes(currentUser.role) && (
                             <button
                               type="button"
                               onClick={() => {
@@ -6533,7 +6571,7 @@ function AppContent() {
 
                   {currentUser.role === 'instructor' && (
                     <>
-                      <div className={`grid grid-cols-1 ${canUserPublishCourses(currentUser) ? 'md:grid-cols-3' : 'md:grid-cols-2'} gap-4 mb-8`}>
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
                         <div className="bg-white dark:bg-[#0B0C10] border border-slate-200/80 dark:border-white/10 rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow">
                           <p className="text-sm text-slate-500 dark:text-gray-400 font-medium">Live Sessions</p>
                           <p className="text-3xl font-semibold text-slate-900 dark:text-white mt-2 mb-4">
@@ -6554,18 +6592,22 @@ function AppContent() {
                           </button>
                         </div>
 
-                        {canUserPublishCourses(currentUser) && (
-                          <div className="bg-white dark:bg-[#0B0C10] border border-amber-500/25 dark:border-amber-500/20 rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow">
-                            <div className="flex items-center justify-between">
-                              <p className="text-sm text-slate-500 dark:text-gray-400 font-medium">Published Courses</p>
-                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
-                                Publish Permitted
-                              </span>
-                            </div>
-                            <p className="text-3xl font-semibold text-slate-900 dark:text-white mt-2 mb-4">
-                              {courses.length}
-                            </p>
-                            <div className="flex items-center justify-between gap-2">
+                        <div className="bg-white dark:bg-[#0B0C10] border border-amber-500/25 dark:border-amber-500/20 rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow">
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="text-sm text-slate-500 dark:text-gray-400 font-medium">Assigned Courses</p>
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                              canUserPublishCourses(currentUser)
+                                ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20'
+                                : 'bg-slate-100 text-slate-600 dark:bg-white/5 dark:text-zinc-400 border-slate-200 dark:border-white/10'
+                            }`}>
+                              {canUserPublishCourses(currentUser) ? 'Publish Permitted' : 'Publish Locked'}
+                            </span>
+                          </div>
+                          <p className="text-3xl font-semibold text-slate-900 dark:text-white mt-2 mb-4">
+                            {instructorScopedCourses.length}
+                          </p>
+                          <div className="flex items-center justify-between gap-2">
+                            {canUserPublishCourses(currentUser) ? (
                               <button
                                 type="button"
                                 onClick={() => {
@@ -6576,18 +6618,20 @@ function AppContent() {
                                 }}
                                 className="text-[13px] font-bold text-amber-600 dark:text-amber-400 hover:text-amber-700 dark:hover:text-amber-300 flex items-center gap-1 transition-colors cursor-pointer"
                               >
-                                Publish / Push Course <ChevronRight className="w-3.5 h-3.5" />
+                                Publish / Manage <ChevronRight className="w-3.5 h-3.5" />
                               </button>
-                              <button
-                                type="button"
-                                onClick={() => setActiveTab('courses-directory')}
-                                className="text-[12px] font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
-                              >
-                                Directory
-                              </button>
-                            </div>
+                            ) : (
+                              <span className="text-[12px] text-slate-400 dark:text-zinc-500">Assigned courses only</span>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => setActiveTab('courses-directory')}
+                              className="text-[12px] font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
+                            >
+                              Directory
+                            </button>
                           </div>
-                        )}
+                        </div>
                       </div>
 
                       {/* Your Schedule Section */}
@@ -7040,10 +7084,10 @@ function AppContent() {
               <GoogleClassroomHub currentUser={currentUser} />
             )}
 
-            {activeTab === 'courses-directory' && canUserPublishCourses(currentUser) && (
+            {activeTab === 'courses-directory' && ['admin', 'sub-admin', 'instructor'].includes(currentUser.role) && (
               <CourseDirectory
                 currentUser={currentUser}
-                courses={courses}
+                courses={instructorScopedCourses}
                 users={users}
                 onUpdateCourse={handleUpdateCourse}
                 onDeleteCourse={handleDeleteCourse}
@@ -7117,7 +7161,7 @@ function AppContent() {
             {activeTab === 'assignment-pipeline' && ['admin', 'sub-admin', 'instructor'].includes(currentUser.role) && (
               <AssignmentPipeline
                 currentUser={currentUser}
-                courses={courses}
+                courses={instructorScopedCourses}
                 batches={batches}
                 assignmentBank={assignmentBank}
                 setAssignmentBank={setAssignmentBank}
@@ -7137,7 +7181,7 @@ function AppContent() {
               <AssignmentTracker
                 currentUser={currentUser}
                 users={users}
-                courses={courses}
+                courses={instructorScopedCourses}
                 batches={batches}
                 assignments={assignments}
                 setAssignments={setAssignments}

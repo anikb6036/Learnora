@@ -216,6 +216,8 @@ export interface Course {
   trialDays?: number; // Optional course trial period in days
   requiresAdmissionExam?: boolean; // true = requires exam (default), false = no admission exam needed
   admissionExam?: AdmissionExamConfig; // Course-specific admission exam questions & settings
+  assignedInstructorIds?: string[]; // Instructors assigned to teach/manage this course batch
+  createdByInstructorId?: string; // Instructor who originally created/published this course batch
 }
 
 export interface MasterCourse {
@@ -236,6 +238,8 @@ export interface MasterCourse {
   trialDays?: number; // Optional course trial period in days
   requiresAdmissionExam?: boolean; // Default admission exam requirement for this curriculum
   admissionExam?: AdmissionExamConfig; // Default admission exam template for this curriculum
+  assignedInstructorIds?: string[]; // Instructors assigned to use/manage this curriculum template
+  createdByInstructorId?: string; // Instructor who originally created this curriculum template
 }
 
 export interface StudentSubmission {

@@ -273,8 +273,12 @@ export default function AssignmentTracker({
   // Filter students (students only)
   const allStudents = users.filter((u) => u.role === 'student');
 
-  // Find unique course/batch options actually represented in courses/batches lists, or among students
-  const activeCourses = courses.length > 0 ? courses : Array.from(new Set(allStudents.map((s) => s.course).filter(Boolean))) as unknown as Course[];
+  // Find unique course/batch options actually represented in courses/batches lists, or among students (admin/sub-admin fallback only)
+  const activeCourses = courses.length > 0
+    ? courses
+    : currentUser.role === 'instructor'
+      ? []
+      : (Array.from(new Set(allStudents.map((s) => s.course).filter(Boolean))) as unknown as Course[]);
   
   const getBatchDisplayLabel = (nameOrId: string): string => {
     if (!nameOrId) return '';

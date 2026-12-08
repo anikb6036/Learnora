@@ -5,12 +5,13 @@
 
 import React, { useState } from 'react';
 import { UserAccount, ClassSchedule, StudentBatch, Course, MasterCourse, ProgressRecord, PaymentMode, AdmissionExamConfig } from '../types';
-import { Calendar, Clock, MapPin, Users, Plus, CheckCircle, Ban, Filter, Search, User, Trash2, GraduationCap, Sparkles, Pencil, Download, BookOpen, GitBranch, GitCommit, X, Image as ImageIcon, Upload, Video, ExternalLink, Settings, CreditCard, Repeat, FileText, Award, ShieldCheck } from 'lucide-react';
+import { Calendar, Clock, MapPin, Users, Plus, CheckCircle, Ban, Filter, Search, User, Trash2, GraduationCap, Sparkles, Pencil, Download, BookOpen, GitBranch, GitCommit, X, Image as ImageIcon, Upload, Video, ExternalLink, Settings, CreditCard, Repeat, FileText, Award, ShieldCheck, Check, UserCheck, ChevronDown } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import GoogleSignInButton from './GoogleSignInButton';
 import ClassNotesModal from './ClassNotesModal';
 import AdmissionExamBuilderModal from './AdmissionExamBuilderModal';
 import { createMeetSpace, getMeetAccessToken, signInWithGoogleMeet, MeetAccessType } from '../googleMeet';
+import { isCourseAssignedToInstructor } from '../utils/courseAccess';
 
 interface ScheduleManagerProps {
   currentUser: UserAccount;
@@ -146,6 +147,33 @@ export default function ScheduleManager({
   onJoinClassroom,
   onInspectGoogleMeet,
 }: ScheduleManagerProps) {
+  const isAdminOrSubAdmin = ['admin', 'sub-admin'].includes(currentUser.role);
+  const visibleDashboardCourses = React.useMemo(
+    () =>
+      currentUser.role === 'instructor'
+        ? courses.filter(c => isCourseAssignedToInstructor(c, currentUser.id))
+        : courses,
+    [courses, currentUser.role, currentUser.id]
+  );
+  const visibleDashboardMasters = React.useMemo(
+    () =>
+      currentUser.role === 'instructor'
+        ? masterCourses.filter(m => isCourseAssignedToInstructor(m, currentUser.id))
+        : masterCourses,
+    [masterCourses, currentUser.role, currentUser.id]
+  );
+
+  const getInstructorNames = (ids?: string[], fallbackCreatorId?: string): string[] => {
+    const resolvedIds = Array.isArray(ids)
+      ? ids
+      : fallbackCreatorId
+        ? [fallbackCreatorId]
+        : [];
+    return resolvedIds
+      .map(id => instructors.find(ins => ins.id === id)?.name)
+      .filter(Boolean) as string[];
+  };
+
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedAttendanceClassId, setSelectedAttendanceClassId] = useState<string | null>(null);
   const [notesModalClass, setNotesModalClass] = useState<ClassSchedule | null>(null);
@@ -227,6 +255,7 @@ export default function ScheduleManager({
   const [newCourseRequiresExam, setNewCourseRequiresExam] = useState(true);
   const [newCourseAdmissionExam, setNewCourseAdmissionExam] = useState<AdmissionExamConfig | undefined>(undefined);
   const [newCourseDurationUnit, setNewCourseDurationUnit] = useState<'months' | 'weeks'>('months');
+  const [newCourseAssignedInstructorIds, setNewCourseAssignedInstructorIds] = useState<string[]>([]);
   const [roadmapDetails, setRoadmapDetails] = useState<{ month: number; title: string; description: string }[]>([]);
   const [selectedRoadmapMonth, setSelectedRoadmapMonth] = useState<number>(1);
   const [internalEditingCourse, setInternalEditingCourse] = useState<Course | null>(null);
@@ -246,6 +275,7 @@ export default function ScheduleManager({
   const [newMasterTrialDays, setNewMasterTrialDays] = useState('7');
   const [newMasterRequiresExam, setNewMasterRequiresExam] = useState(true);
   const [newMasterAdmissionExam, setNewMasterAdmissionExam] = useState<AdmissionExamConfig | undefined>(undefined);
+  const [newMasterAssignedInstructorIds, setNewMasterAssignedInstructorIds] = useState<string[]>([]);
   const [masterRoadmap, setMasterRoadmap] = useState<{ month: number; title: string; description: string }[]>([]);
   const [selectedMasterRoadmapMonth, setSelectedMasterRoadmapMonth] = useState<number>(1);
   const [editingMasterCourse, setEditingMasterCourse] = useState<MasterCourse | null>(null);
@@ -259,6 +289,7 @@ export default function ScheduleManager({
   const [publishTrialDays, setPublishTrialDays] = useState('7');
   const [publishRequiresExam, setPublishRequiresExam] = useState(true);
   const [publishAdmissionExam, setPublishAdmissionExam] = useState<AdmissionExamConfig | undefined>(undefined);
+  const [publishAssignedInstructorIds, setPublishAssignedInstructorIds] = useState<string[]>([]);
   const [examBuilderTarget, setExamBuilderTarget] = useState<'master' | 'publish' | 'course' | null>(null);
   const [publishBatchDate, setPublishBatchDate] = useState(() => {
     const d = new Date();
@@ -273,7 +304,7 @@ export default function ScheduleManager({
   const [publishStatus, setPublishStatus] = useState<'ongoing' | 'upcoming' | 'completed'>('upcoming');
   const [publishImageUrl, setPublishImageUrl] = useState('');
 
-  // Auto-sync cover image, payment mode, fee, trial days, and admission exam from master curriculum when selected
+  // Auto-sync cover image, payment mode, fee, trial days, admission exam, and instructor assignments from master curriculum when selected
   React.useEffect(() => {
     if (selectedMasterId) {
       const matched = masterCourses.find(m => m.id === selectedMasterId);
@@ -296,6 +327,17 @@ export default function ScheduleManager({
         }
         setPublishRequiresExam(matched.requiresAdmissionExam !== false);
         setPublishAdmissionExam(matched.admissionExam);
+        if (currentUser.role === 'instructor') {
+          setPublishAssignedInstructorIds([currentUser.id]);
+        } else {
+          setPublishAssignedInstructorIds(
+            Array.isArray(matched.assignedInstructorIds)
+              ? matched.assignedInstructorIds
+              : matched.createdByInstructorId
+                ? [matched.createdByInstructorId]
+                : []
+          );
+        }
       }
     } else {
       setPublishImageUrl('');
@@ -304,11 +346,15 @@ export default function ScheduleManager({
       setPublishTrialDays('7');
       setPublishRequiresExam(true);
       setPublishAdmissionExam(undefined);
+      setPublishAssignedInstructorIds(currentUser.role === 'instructor' ? [currentUser.id] : []);
     }
-  }, [selectedMasterId, masterCourses]);
+  }, [selectedMasterId, masterCourses, currentUser.role, currentUser.id]);
 
   const [courseDashboardSubTab, setCourseDashboardSubTab] = useState<'publish' | 'master'>('publish');
   const [courseSearchQuery, setCourseSearchQuery] = useState('');
+  const [courseInstructorFilter, setCourseInstructorFilter] = useState<string>('all');
+  const [assignPopoverCourseId, setAssignPopoverCourseId] = useState<string | null>(null);
+  const [assignPopoverMasterId, setAssignPopoverMasterId] = useState<string | null>(null);
 
   // Synchronize master roadmap milestones with the durationMonths (represented by newMasterDuration)
   React.useEffect(() => {
@@ -488,7 +534,7 @@ export default function ScheduleManager({
   const [hasMeetToken, setHasMeetToken] = useState<boolean>(() => Boolean(getMeetAccessToken()));
 
   const uniqueActiveCourseNames = Array.from(
-    new Set(courses.filter(c => c.status !== 'completed').map(c => c.name))
+    new Set(visibleDashboardCourses.filter(c => c.status !== 'completed').map(c => c.name))
   );
 
   const availableBatchesForSelectedCourse = classCourse === 'All'
@@ -497,7 +543,7 @@ export default function ScheduleManager({
         'All',
         ...Array.from(
           new Set(
-            courses
+            visibleDashboardCourses
               .filter(c => c.name === classCourse)
               .map(c => c.batchNumber)
               .filter(Boolean) as string[]
@@ -735,7 +781,10 @@ export default function ScheduleManager({
           imageUrl: newCourseImageUrl || undefined,
           trialDays: finalTrialDays,
           requiresAdmissionExam: newCourseRequiresExam,
-          admissionExam: newCourseRequiresExam ? newCourseAdmissionExam : undefined
+          admissionExam: newCourseRequiresExam ? newCourseAdmissionExam : undefined,
+          assignedInstructorIds: isAdminOrSubAdmin
+            ? newCourseAssignedInstructorIds
+            : editingCourse.assignedInstructorIds
         });
       }
       setEditingCourse(null);
@@ -758,7 +807,9 @@ export default function ScheduleManager({
           imageUrl: newCourseImageUrl || undefined,
           trialDays: finalTrialDays,
           requiresAdmissionExam: newCourseRequiresExam,
-          admissionExam: newCourseRequiresExam ? newCourseAdmissionExam : undefined
+          admissionExam: newCourseRequiresExam ? newCourseAdmissionExam : undefined,
+          assignedInstructorIds: currentUser.role === 'instructor' ? [currentUser.id] : newCourseAssignedInstructorIds,
+          createdByInstructorId: currentUser.role === 'instructor' ? currentUser.id : undefined
         });
       }
     }
@@ -776,6 +827,7 @@ export default function ScheduleManager({
     setNewCourseRequiresExam(true);
     setNewCourseAdmissionExam(undefined);
     setNewCourseDurationUnit('months');
+    setNewCourseAssignedInstructorIds([]);
     setRoadmapDetails([]);
     setNewCourseImageUrl('');
   };
@@ -790,6 +842,13 @@ export default function ScheduleManager({
     setNewCoursePublishDate(course.publishDate || course.createdDate || '2026-06-15');
     setNewCourseAdmissionLastDate(course.admissionLastDate || '2026-06-14');
     setNewCourseDurationUnit(course.durationUnit || 'months');
+    setNewCourseAssignedInstructorIds(
+      Array.isArray(course.assignedInstructorIds)
+        ? course.assignedInstructorIds
+        : course.createdByInstructorId
+          ? [course.createdByInstructorId]
+          : []
+    );
     setRoadmapDetails(course.roadmap || []);
     setNewCourseFee(course.fee ? String(course.fee) : '14999');
     setNewCoursePaymentMode(course.paymentMode || 'one-shot');
@@ -822,6 +881,7 @@ export default function ScheduleManager({
     setNewCourseRequiresExam(true);
     setNewCourseAdmissionExam(undefined);
     setNewCourseDurationUnit('months');
+    setNewCourseAssignedInstructorIds([]);
     setRoadmapDetails([]);
     setNewCourseImageUrl('');
     setAiError(null);
@@ -849,7 +909,10 @@ export default function ScheduleManager({
           paymentMode: newMasterPaymentMode,
           trialDays: finalTrialDays,
           requiresAdmissionExam: newMasterRequiresExam,
-          admissionExam: newMasterRequiresExam ? newMasterAdmissionExam : undefined
+          admissionExam: newMasterRequiresExam ? newMasterAdmissionExam : undefined,
+          assignedInstructorIds: isAdminOrSubAdmin
+            ? newMasterAssignedInstructorIds
+            : editingMasterCourse.assignedInstructorIds
         });
       }
       setEditingMasterCourse(null);
@@ -865,7 +928,9 @@ export default function ScheduleManager({
           paymentMode: newMasterPaymentMode,
           trialDays: finalTrialDays,
           requiresAdmissionExam: newMasterRequiresExam,
-          admissionExam: newMasterRequiresExam ? newMasterAdmissionExam : undefined
+          admissionExam: newMasterRequiresExam ? newMasterAdmissionExam : undefined,
+          assignedInstructorIds: currentUser.role === 'instructor' ? [currentUser.id] : newMasterAssignedInstructorIds,
+          createdByInstructorId: currentUser.role === 'instructor' ? currentUser.id : undefined
         });
       }
     }
@@ -880,6 +945,7 @@ export default function ScheduleManager({
     setNewMasterTrialDays('7');
     setNewMasterRequiresExam(true);
     setNewMasterAdmissionExam(undefined);
+    setNewMasterAssignedInstructorIds([]);
     setMasterRoadmap([]);
     setAiInfo("Master course registered successfully!");
   };
@@ -897,6 +963,13 @@ export default function ScheduleManager({
     setNewMasterTrialDays(master.trialDays ? String(master.trialDays) : '7');
     setNewMasterRequiresExam(master.requiresAdmissionExam !== false);
     setNewMasterAdmissionExam(master.admissionExam);
+    setNewMasterAssignedInstructorIds(
+      Array.isArray(master.assignedInstructorIds)
+        ? master.assignedInstructorIds
+        : master.createdByInstructorId
+          ? [master.createdByInstructorId]
+          : []
+    );
     setCourseDashboardSubTab('master');
   };
 
@@ -912,6 +985,7 @@ export default function ScheduleManager({
     setNewMasterTrialDays('7');
     setNewMasterRequiresExam(true);
     setNewMasterAdmissionExam(undefined);
+    setNewMasterAssignedInstructorIds([]);
     setMasterRoadmap([]);
   };
 
@@ -919,7 +993,7 @@ export default function ScheduleManager({
     e.preventDefault();
     if (!selectedMasterId) return;
 
-    const matchedMaster = masterCourses.find(m => m.id === selectedMasterId);
+    const matchedMaster = visibleDashboardMasters.find(m => m.id === selectedMasterId) || masterCourses.find(m => m.id === selectedMasterId);
     if (!matchedMaster) return;
 
     const parsedPublishFee = Number(publishFee);
@@ -955,7 +1029,9 @@ export default function ScheduleManager({
         imageUrl: publishImageUrl || matchedMaster.imageUrl,
         trialDays: finalTrialDays,
         requiresAdmissionExam: publishRequiresExam,
-        admissionExam: publishRequiresExam ? publishAdmissionExam : undefined
+        admissionExam: publishRequiresExam ? publishAdmissionExam : undefined,
+        assignedInstructorIds: currentUser.role === 'instructor' ? [currentUser.id] : publishAssignedInstructorIds,
+        createdByInstructorId: currentUser.role === 'instructor' ? currentUser.id : undefined
       });
     }
 
@@ -968,6 +1044,7 @@ export default function ScheduleManager({
     setPublishTrialDays('7');
     setPublishRequiresExam(true);
     setPublishAdmissionExam(undefined);
+    setPublishAssignedInstructorIds(currentUser.role === 'instructor' ? [currentUser.id] : []);
     setPublishImageUrl('');
     const futureDate = new Date();
     futureDate.setDate(futureDate.getDate() + 10);
@@ -1417,6 +1494,67 @@ export default function ScheduleManager({
                   )}
                 </div>
 
+                {/* Assigned Instructors Control inside Configure Course Modal */}
+                <div className="space-y-2.5 bg-slate-50 dark:bg-white/5 p-4 rounded-xl border border-slate-200 dark:border-white/10">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="text-xs font-bold text-slate-800 dark:text-zinc-200 flex items-center gap-1.5">
+                      <UserCheck className="w-4 h-4 text-amber-500" />
+                      Assigned Instructors
+                    </label>
+                    {isAdminOrSubAdmin && newCourseAssignedInstructorIds.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setNewCourseAssignedInstructorIds([])}
+                        className="text-[10.5px] font-semibold text-rose-500 hover:text-rose-600 cursor-pointer"
+                      >
+                        Clear All
+                      </button>
+                    )}
+                  </div>
+                  {isAdminOrSubAdmin ? (
+                    instructors.length === 0 ? (
+                      <p className="text-[11px] text-slate-500 dark:text-zinc-400">No instructors registered yet.</p>
+                    ) : (
+                      <div className="flex flex-wrap gap-2">
+                        {instructors.map(ins => {
+                          const isSelected = newCourseAssignedInstructorIds.includes(ins.id);
+                          return (
+                            <button
+                              key={ins.id}
+                              type="button"
+                              onClick={() =>
+                                setNewCourseAssignedInstructorIds(prev =>
+                                  prev.includes(ins.id) ? prev.filter(id => id !== ins.id) : [...prev, ins.id]
+                                )
+                              }
+                              className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold border flex items-center gap-1.5 transition cursor-pointer ${
+                                isSelected
+                                  ? 'border-amber-500 bg-amber-500/15 text-amber-800 dark:text-amber-300'
+                                  : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#050507] text-slate-600 dark:text-zinc-300 hover:border-slate-300'
+                              }`}
+                            >
+                              {isSelected && <Check className="w-3 h-3 text-amber-600 dark:text-amber-400" />}
+                              <span>{ins.name}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )
+                  ) : (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {getInstructorNames(editingCourse.assignedInstructorIds, editingCourse.createdByInstructorId).length > 0 ? (
+                        getInstructorNames(editingCourse.assignedInstructorIds, editingCourse.createdByInstructorId).map(name => (
+                          <span key={name} className="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 text-[11px] font-semibold">
+                            {name}
+                          </span>
+                        ))
+                      ) : (
+                        <span className="text-[11px] text-slate-500 dark:text-zinc-400">Assigned to you</span>
+                      )}
+                    </div>
+                  )}
+                </div>
+
                 <div className="flex items-center justify-end gap-3 pt-3 border-t border-zinc-150 dark:border-white/10">
                   <button
                     type="button"
@@ -1469,14 +1607,16 @@ export default function ScheduleManager({
                <div className="p-6 rounded-lg bg-white dark:bg-[#08080a] border border-slate-200 dark:border-white/10 space-y-6">
                 
                 {/* Dashboard Header */}
-                <div className="flex justify-between items-center border-b border-slate-100 dark:border-white/10 pb-4">
+                <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 border-b border-slate-100 dark:border-white/10 pb-4">
                   <div className="flex items-center gap-2">
                     <div>
                       <h3 className="text-base font-bold text-slate-900 dark:text-zinc-100 font-sans mb-1">
                         Academy Course & Batch Publisher
                       </h3>
                       <p className="text-sm text-slate-500 dark:text-zinc-400 font-sans">
-                        Define curriculum templates and publish active course batches for student enrollments.
+                        {currentUser.role === 'instructor'
+                          ? 'Viewing courses assigned to you. Any curriculum or batch you publish is automatically assigned to your instructor account.'
+                          : 'Define curriculum templates, publish active course batches, and assign courses to instructors.'}
                       </p>
                     </div>
                   </div>
@@ -1486,7 +1626,7 @@ export default function ScheduleManager({
                       cancelEditMasterCourse();
                       setShowCourseDashboard(false);
                     }}
-                    className="p-1.5 hover:bg-slate-100 dark:hover:bg-white/5 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-white transition cursor-pointer"
+                    className="p-1.5 hover:bg-slate-100 dark:hover:bg-white/5 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-white transition cursor-pointer self-end sm:self-auto"
                     type="button"
                     title="Close Course Dashboard"
                   >
@@ -1516,9 +1656,9 @@ export default function ScheduleManager({
                     onClick={() => {
                       setCourseDashboardSubTab('publish');
                       cancelEditMasterCourse();
-                      // Auto-select first masterCourse if available
-                      if (!selectedMasterId && masterCourses.length > 0) {
-                        setSelectedMasterId(masterCourses[0].id);
+                      // Auto-select first visible masterCourse if available
+                      if (!selectedMasterId && visibleDashboardMasters.length > 0) {
+                        setSelectedMasterId(visibleDashboardMasters[0].id);
                       }
                     }}
                     className={`px-4 py-2 font-medium text-sm border-b-2 transition-all flex items-center gap-2 cursor-pointer ${
@@ -1764,6 +1904,60 @@ export default function ScheduleManager({
                             )}
                           </div>
 
+                          {/* Master Course Instructor Assignment */}
+                          <div className="md:col-span-2 border-t border-slate-100 dark:border-white/5 pt-3 mt-1 space-y-2">
+                            <div className="flex items-center justify-between">
+                              <label className="text-xs font-bold text-slate-700 dark:text-zinc-300 flex items-center gap-1.5">
+                                <UserCheck className="w-3.5 h-3.5 text-amber-500" />
+                                Assign Instructors to Curriculum
+                              </label>
+                              {isAdminOrSubAdmin && newMasterAssignedInstructorIds.length > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() => setNewMasterAssignedInstructorIds([])}
+                                  className="text-[10.5px] font-semibold text-rose-500 hover:text-rose-600 cursor-pointer"
+                                >
+                                  Clear
+                                </button>
+                              )}
+                            </div>
+                            {isAdminOrSubAdmin ? (
+                              instructors.length === 0 ? (
+                                <p className="text-[11px] text-slate-500 dark:text-zinc-400">No instructors registered.</p>
+                              ) : (
+                                <div className="flex flex-wrap gap-1.5">
+                                  {instructors.map(ins => {
+                                    const selected = newMasterAssignedInstructorIds.includes(ins.id);
+                                    return (
+                                      <button
+                                        key={ins.id}
+                                        type="button"
+                                        onClick={() =>
+                                          setNewMasterAssignedInstructorIds(prev =>
+                                            prev.includes(ins.id) ? prev.filter(id => id !== ins.id) : [...prev, ins.id]
+                                          )
+                                        }
+                                        className={`px-2.5 py-1 rounded-md text-[11px] font-semibold border flex items-center gap-1 transition cursor-pointer ${
+                                          selected
+                                            ? 'border-amber-500 bg-amber-500/15 text-amber-800 dark:text-amber-300'
+                                            : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#050507] text-slate-600 dark:text-zinc-400 hover:border-slate-300'
+                                        }`}
+                                      >
+                                        {selected && <Check className="w-3 h-3 text-amber-600 dark:text-amber-400" />}
+                                        <span>{ins.name}</span>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              )
+                            ) : (
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 text-[11px] font-semibold">
+                                <UserCheck className="w-3.5 h-3.5" />
+                                Automatically assigned to you ({currentUser.name})
+                              </span>
+                            )}
+                          </div>
+
                           <div className="space-y-1 md:col-span-2">
                             <label className="text-xs font-semibold text-slate-600 dark:text-zinc-400 block">Course Description</label>
                             <textarea
@@ -1874,15 +2068,17 @@ export default function ScheduleManager({
                               className="w-full px-3 py-1.5 text-xs border border-slate-300 dark:border-white/15 rounded-md bg-white dark:bg-[#050507] text-slate-855 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500/30 font-medium"
                             >
                               <option value="">-- Choose Curriculum --</option>
-                              {masterCourses.map(m => (
+                              {visibleDashboardMasters.map(m => (
                                 <option key={m.id} value={m.id}>
                                   {m.name} ({m.durationMonths || 6} {m.durationUnit === 'weeks' ? 'Weeks' : 'Months'} Template)
                                 </option>
                               ))}
                             </select>
-                            {masterCourses.length === 0 && (
+                            {visibleDashboardMasters.length === 0 && (
                               <p className="text-xs text-red-500 font-semibold mt-1 bg-red-500/5 p-2 rounded">
-                                ⚠️ No course templates in curriculum bank. Define one in Tab 1 first!
+                                {currentUser.role === 'instructor'
+                                  ? 'No curriculum templates assigned to you yet. Define a new curriculum in Tab 1 (auto-assigned to you) or ask an admin to assign one.'
+                                  : 'No course templates in curriculum bank. Define one in Tab 1 first!'}
                               </p>
                             )}
                           </div>
@@ -2127,6 +2323,60 @@ export default function ScheduleManager({
                             )}
                           </div>
 
+                          {/* Assign Instructors to Published Batch */}
+                          <div className="md:col-span-2 border-t border-slate-100 dark:border-white/5 pt-3 mt-1 space-y-2">
+                            <div className="flex items-center justify-between gap-2">
+                              <label className="text-xs font-bold text-slate-700 dark:text-zinc-300 flex items-center gap-1.5">
+                                <UserCheck className="w-3.5 h-3.5 text-amber-500" />
+                                Assign Course Batch to Instructors
+                              </label>
+                              {isAdminOrSubAdmin && publishAssignedInstructorIds.length > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() => setPublishAssignedInstructorIds([])}
+                                  className="text-[10.5px] font-semibold text-rose-500 hover:text-rose-600 cursor-pointer"
+                                >
+                                  Clear All
+                                </button>
+                              )}
+                            </div>
+                            {isAdminOrSubAdmin ? (
+                              instructors.length === 0 ? (
+                                <p className="text-[11px] text-slate-500 dark:text-zinc-400">No instructors registered yet.</p>
+                              ) : (
+                                <div className="flex flex-wrap gap-1.5">
+                                  {instructors.map(ins => {
+                                    const selected = publishAssignedInstructorIds.includes(ins.id);
+                                    return (
+                                      <button
+                                        key={ins.id}
+                                        type="button"
+                                        onClick={() =>
+                                          setPublishAssignedInstructorIds(prev =>
+                                            prev.includes(ins.id) ? prev.filter(id => id !== ins.id) : [...prev, ins.id]
+                                          )
+                                        }
+                                        className={`px-2.5 py-1 rounded-md text-[11px] font-semibold border flex items-center gap-1 transition cursor-pointer ${
+                                          selected
+                                            ? 'border-amber-500 bg-amber-500/15 text-amber-800 dark:text-amber-300'
+                                            : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#050507] text-slate-600 dark:text-zinc-400 hover:border-slate-300'
+                                        }`}
+                                      >
+                                        {selected && <Check className="w-3 h-3 text-amber-600 dark:text-amber-400" />}
+                                        <span>{ins.name}</span>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              )
+                            ) : (
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 text-[11px] font-semibold">
+                                <UserCheck className="w-3.5 h-3.5" />
+                                Automatically assigned to you ({currentUser.name}) upon publishing
+                              </span>
+                            )}
+                          </div>
+
                           {/* Cover Image Upload & Selection for New Published Batch */}
                           <div className="space-y-2.5 col-span-1 md:col-span-2 bg-slate-100/50 dark:bg-white/5 p-4 rounded-xl border border-slate-200/60 dark:border-white/5 mt-2">
                             <label className="text-xs font-bold text-slate-700 dark:text-zinc-300 flex items-center gap-1.5">
@@ -2357,19 +2607,40 @@ export default function ScheduleManager({
                     <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-slate-200 dark:border-white/10 pb-4">
                       <div>
                         <h4 className="text-base font-bold text-slate-900 dark:text-zinc-100">
-                          Published Course Batches
+                          {currentUser.role === 'instructor' ? 'Your Assigned Course Batches' : 'Published Course Batches'}
                         </h4>
-                        <p className="text-sm text-slate-500 dark:text-zinc-400 mt-0.5 animate-pulse">Manage active or upcoming course cohorts and their associated curriculums.</p>
+                        <p className="text-sm text-slate-500 dark:text-zinc-400 mt-0.5">
+                          {currentUser.role === 'instructor'
+                            ? 'Courses assigned to you or published by you.'
+                            : 'Manage active or upcoming course cohorts and assign instructors.'}
+                        </p>
                       </div>
-                      <div className="relative w-full sm:w-72 font-sans">
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 dark:text-zinc-500" />
-                        <input
-                          type="text"
-                          value={courseSearchQuery}
-                          onChange={e => setCourseSearchQuery(e.target.value)}
-                          placeholder="Filter batches..."
-                          className="w-full pl-9 pr-3 py-1.5 text-sm bg-white dark:bg-black/20 border border-slate-300 dark:border-white/15 rounded-md text-slate-800 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500/30"
-                        />
+                      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto font-sans">
+                        {isAdminOrSubAdmin && (
+                          <select
+                            value={courseInstructorFilter}
+                            onChange={e => setCourseInstructorFilter(e.target.value)}
+                            className="px-3 py-1.5 text-sm bg-white dark:bg-black/20 border border-slate-300 dark:border-white/15 rounded-md text-slate-800 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500/30"
+                          >
+                            <option value="all">All Instructors</option>
+                            <option value="unassigned">Unassigned Only</option>
+                            {instructors.map(ins => (
+                              <option key={ins.id} value={ins.id}>
+                                {ins.name}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                        <div className="relative w-full sm:w-64">
+                          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 dark:text-zinc-500" />
+                          <input
+                            type="text"
+                            value={courseSearchQuery}
+                            onChange={e => setCourseSearchQuery(e.target.value)}
+                            placeholder="Filter batches..."
+                            className="w-full pl-9 pr-3 py-1.5 text-sm bg-white dark:bg-black/20 border border-slate-300 dark:border-white/15 rounded-md text-slate-800 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500/30"
+                          />
+                        </div>
                       </div>
                     </div>
 
@@ -2378,70 +2649,110 @@ export default function ScheduleManager({
                       <button
                         type="button"
                         onClick={() => setCourseDashboardTab('all')}
-                        className={`px-4 py-2 text-sm font-medium border-b-2 transition ${
+                        className={`px-4 py-2 text-sm font-medium border-b-2 transition cursor-pointer ${
                           courseDashboardTab === 'all'
                             ? 'border-amber-500 text-slate-900 dark:text-white font-semibold'
                             : 'border-transparent text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-350'
                         }`}
                       >
-                        All Batches ({courses.length})
+                        All Batches ({visibleDashboardCourses.length})
                       </button>
                       <button
                         type="button"
                         onClick={() => setCourseDashboardTab('ongoing')}
-                        className={`px-4 py-2 text-sm font-medium border-b-2 transition ${
+                        className={`px-4 py-2 text-sm font-medium border-b-2 transition cursor-pointer ${
                           courseDashboardTab === 'ongoing'
-                            ? 'border-amber-550 text-slate-900 dark:text-white font-semibold'
+                            ? 'border-amber-500 text-slate-900 dark:text-white font-semibold'
                             : 'border-transparent text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-350'
                         }`}
                       >
-                        Ongoing ({courses.filter(c => c.status === 'ongoing').length})
+                        Ongoing ({visibleDashboardCourses.filter(c => c.status === 'ongoing').length})
                       </button>
                       <button
                         type="button"
                         onClick={() => setCourseDashboardTab('upcoming')}
-                        className={`px-4 py-2 text-sm font-medium border-b-2 transition ${
+                        className={`px-4 py-2 text-sm font-medium border-b-2 transition cursor-pointer ${
                           courseDashboardTab === 'upcoming'
-                            ? 'border-amber-550 text-slate-900 dark:text-white font-semibold'
+                            ? 'border-amber-500 text-slate-900 dark:text-white font-semibold'
                             : 'border-transparent text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-350'
                         }`}
                       >
-                        Upcoming Admissions ({courses.filter(c => c.status === 'upcoming').length})
+                        Upcoming Admissions ({visibleDashboardCourses.filter(c => c.status === 'upcoming').length})
                       </button>
                     </div>
 
                     {/* Table View */}
                     <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#070708]">
-                      <table className="w-full text-left border-collapse min-w-[700px]">
+                      <table className="w-full text-left border-collapse min-w-[820px]">
                         <thead>
                           <tr className="bg-slate-50 dark:bg-black/15 border-b border-slate-200 dark:border-white/10 text-sm font-medium text-slate-600 dark:text-zinc-400">
                             <th className="px-4 py-3">Course Batch / Name</th>
                             <th className="px-4 py-3">Batch Code</th>
                             <th className="px-4 py-3">Payment Mode</th>
+                            <th className="px-4 py-3">Assigned Instructors</th>
                             <th className="px-4 py-3 text-center">Status</th>
                             <th className="px-4 py-3 text-right">Actions</th>
                           </tr>
                         </thead>
                         <tbody>
-                          {courses
-                            .filter(c => {
-                              if (courseDashboardTab === 'all') return true;
-                              return c.status === courseDashboardTab;
-                            })
-                            .filter(c => {
-                              if (!courseSearchQuery) return true;
-                              const q = courseSearchQuery.toLowerCase();
+                          {(() => {
+                            const filteredRows = visibleDashboardCourses
+                              .filter(c => {
+                                if (courseDashboardTab === 'all') return true;
+                                return c.status === courseDashboardTab;
+                              })
+                              .filter(c => {
+                                if (!isAdminOrSubAdmin || courseInstructorFilter === 'all') return true;
+                                const assignedIds = Array.isArray(c.assignedInstructorIds)
+                                  ? c.assignedInstructorIds
+                                  : c.createdByInstructorId
+                                    ? [c.createdByInstructorId]
+                                    : [];
+                                if (courseInstructorFilter === 'unassigned') return assignedIds.length === 0;
+                                return assignedIds.includes(courseInstructorFilter);
+                              })
+                              .filter(c => {
+                                if (!courseSearchQuery) return true;
+                                const q = courseSearchQuery.toLowerCase();
+                                return (
+                                  c.name.toLowerCase().includes(q) ||
+                                  (c.code || '').toLowerCase().includes(q) ||
+                                  (c.batchNumber || '').toLowerCase().includes(q) ||
+                                  (c.description || '').toLowerCase().includes(q)
+                                );
+                              });
+
+                            if (filteredRows.length === 0) {
                               return (
-                                c.name.toLowerCase().includes(q) ||
-                                (c.code || '').toLowerCase().includes(q) ||
-                                (c.batchNumber || '').toLowerCase().includes(q) ||
-                                (c.description || '').toLowerCase().includes(q)
+                                <tr>
+                                  <td colSpan={6} className="py-12 text-center text-slate-400 dark:text-zinc-500">
+                                    <div className="flex flex-col items-center justify-center space-y-2">
+                                      <div className="w-10 h-10 rounded-full bg-slate-100 dark:bg-zinc-850 flex items-center justify-center">
+                                        <GraduationCap className="w-5 h-5 text-slate-400" />
+                                      </div>
+                                      <span className="text-sm">
+                                        {currentUser.role === 'instructor' && visibleDashboardCourses.length === 0
+                                          ? 'No courses assigned to you yet. Publish a new course or ask an admin to assign one.'
+                                          : 'No batches match the active filter.'}
+                                      </span>
+                                    </div>
+                                  </td>
+                                </tr>
                               );
-                            })
-                            .map(classRow => {
+                            }
+
+                            return filteredRows.map(classRow => {
                               const rowIsMonthly = classRow.paymentMode === 'monthly';
+                              const rowAssignedIds = Array.isArray(classRow.assignedInstructorIds)
+                                ? classRow.assignedInstructorIds
+                                : classRow.createdByInstructorId
+                                  ? [classRow.createdByInstructorId]
+                                  : [];
+                              const rowAssignedNames = getInstructorNames(classRow.assignedInstructorIds, classRow.createdByInstructorId);
+                              const isAssignOpen = assignPopoverCourseId === classRow.id;
+
                               return (
-                                <tr key={classRow.id} className="border-b border-slate-200 dark:border-white/10 hover:bg-slate-50/20 dark:hover:bg-zinc-900/10 group text-sm transition-all">
+                                <tr key={classRow.id} className="border-b border-slate-200 dark:border-white/10 hover:bg-slate-50/20 dark:hover:bg-zinc-900/10 text-sm transition-all">
                                   <td className="px-4 py-3.5">
                                     <div>
                                       <span className="font-semibold text-slate-800 dark:text-zinc-200 block leading-tight">{classRow.name}</span>
@@ -2488,6 +2799,84 @@ export default function ScheduleManager({
                                           : 'Exam: Default Placement'}
                                     </span>
                                   </td>
+                                  <td className="px-4 py-3.5 relative">
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      {rowAssignedNames.length === 0 ? (
+                                        <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-100 dark:bg-zinc-800/60 text-slate-500 dark:text-zinc-400 border border-slate-200 dark:border-white/10">
+                                          Unassigned
+                                        </span>
+                                      ) : (
+                                        rowAssignedNames.map(name => (
+                                          <span
+                                            key={name}
+                                            className="px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20"
+                                          >
+                                            {currentUser.role === 'instructor' && name === currentUser.name ? 'Assigned to you' : name}
+                                          </span>
+                                        ))
+                                      )}
+                                      {isAdminOrSubAdmin && onUpdateCourse && (
+                                        <button
+                                          type="button"
+                                          onClick={() => setAssignPopoverCourseId(isAssignOpen ? null : classRow.id)}
+                                          className="px-2 py-0.5 rounded text-[11px] font-bold bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/25 flex items-center gap-1 cursor-pointer transition"
+                                        >
+                                          <UserCheck className="w-3 h-3" />
+                                          <span>Assign</span>
+                                          <ChevronDown className="w-3 h-3" />
+                                        </button>
+                                      )}
+                                    </div>
+                                    {isAdminOrSubAdmin && onUpdateCourse && isAssignOpen && (
+                                      <>
+                                        <div className="fixed inset-0 z-30" onClick={() => setAssignPopoverCourseId(null)} />
+                                        <div className="absolute left-4 top-full mt-1 w-60 bg-white dark:bg-[#0B0C10] border border-slate-200 dark:border-white/15 rounded-xl shadow-xl p-2.5 z-40 space-y-1.5">
+                                          <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/10 pb-1.5 mb-1">
+                                            <span className="text-[11px] font-bold text-slate-700 dark:text-zinc-200">Assign Instructors</span>
+                                            <button
+                                              type="button"
+                                              onClick={() => setAssignPopoverCourseId(null)}
+                                              className="text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
+                                            >
+                                              <X className="w-3.5 h-3.5" />
+                                            </button>
+                                          </div>
+                                          {instructors.length === 0 ? (
+                                            <p className="text-[11px] text-slate-500 py-2 text-center">No instructors available.</p>
+                                          ) : (
+                                            <div className="max-h-48 overflow-y-auto space-y-1">
+                                              {instructors.map(ins => {
+                                                const checked = rowAssignedIds.includes(ins.id);
+                                                return (
+                                                  <button
+                                                    key={ins.id}
+                                                    type="button"
+                                                    onClick={() => {
+                                                      const nextIds = checked
+                                                        ? rowAssignedIds.filter(id => id !== ins.id)
+                                                        : [...rowAssignedIds, ins.id];
+                                                      onUpdateCourse({
+                                                        ...classRow,
+                                                        assignedInstructorIds: nextIds
+                                                      });
+                                                    }}
+                                                    className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center justify-between gap-2 cursor-pointer transition ${
+                                                      checked
+                                                        ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300 font-semibold'
+                                                        : 'hover:bg-slate-100 dark:hover:bg-white/5 text-slate-700 dark:text-zinc-300'
+                                                    }`}
+                                                  >
+                                                    <span className="truncate">{ins.name}</span>
+                                                    {checked && <Check className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />}
+                                                  </button>
+                                                );
+                                              })}
+                                            </div>
+                                          )}
+                                        </div>
+                                      </>
+                                    )}
+                                  </td>
                                   <td className="px-4 py-3.5 text-center">
                                     <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold capitalize ${
                                       classRow.status === 'ongoing'
@@ -2500,13 +2889,13 @@ export default function ScheduleManager({
                                     </span>
                                   </td>
                                   <td className="px-4 py-3.5 text-right">
-                                    <div className="flex justify-end gap-1.5 opacity-80 group-hover:opacity-100 transition-opacity">
+                                    <div className="flex justify-end gap-1.5">
                                       <button
                                         type="button"
                                         onClick={() => {
                                           startEditCourse(classRow);
                                         }}
-                                        className="p-1.5 bg-slate-50 hover:bg-slate-100 dark:bg-zinc-900 dark:hover:bg-zinc-800 rounded text-amber-700 dark:text-amber-400 transition"
+                                        className="p-1.5 bg-slate-50 hover:bg-slate-100 dark:bg-zinc-900 dark:hover:bg-zinc-800 rounded text-amber-700 dark:text-amber-400 transition cursor-pointer"
                                         title="Configure curriculum parameters"
                                       >
                                         <Pencil className="w-3.5 h-3.5" />
@@ -2515,7 +2904,7 @@ export default function ScheduleManager({
                                         <button
                                           type="button"
                                           onClick={() => setCourseToDelete(classRow)}
-                                          className="p-1.5 bg-slate-50 hover:bg-rose-500/10 dark:bg-zinc-900 rounded text-rose-500 transition"
+                                          className="p-1.5 bg-slate-50 hover:bg-rose-500/10 dark:bg-zinc-900 rounded text-rose-500 transition cursor-pointer"
                                           title="Decommission Batch"
                                         >
                                           <Trash2 className="w-3.5 h-3.5" />
@@ -2525,19 +2914,8 @@ export default function ScheduleManager({
                                   </td>
                                 </tr>
                               );
-                            })}
-                          {courses.length === 0 && (
-                            <tr>
-                              <td colSpan={5} className="py-12 text-center text-slate-400 dark:text-zinc-500">
-                                <div className="flex flex-col items-center justify-center space-y-2">
-                                  <div className="w-10 h-10 rounded-full bg-slate-100 dark:bg-zinc-850 flex items-center justify-center">
-                                    <GraduationCap className="w-5 h-5 text-slate-400" />
-                                  </div>
-                                  <span className="text-sm">No batches registered.</span>
-                                </div>
-                              </td>
-                            </tr>
-                          )}
+                            });
+                          })()}
                         </tbody>
                       </table>
                     </div>
@@ -2548,62 +2926,146 @@ export default function ScheduleManager({
                         <div>
                           <h4 className="text-sm font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-1.5">
                             <BookOpen className="w-4 h-4 text-amber-500" />
-                            Curriculum Blueprints Bank ({masterCourses.length})
+                            Curriculum Blueprints Bank ({visibleDashboardMasters.length})
                           </h4>
-                          <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">Master definitions bank representing established academic syllabus templates.</p>
+                          <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
+                            {currentUser.role === 'instructor'
+                              ? 'Curriculum blueprints assigned to or created by you.'
+                              : 'Master definitions bank representing established academic syllabus templates.'}
+                          </p>
                         </div>
                       </div>
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        {masterCourses
+                        {visibleDashboardMasters
                           .filter(m => {
                             if (!courseSearchQuery) return true;
                             const q = courseSearchQuery.toLowerCase();
                             return m.name.toLowerCase().includes(q) || (m.description || '').toLowerCase().includes(q);
                           })
-                          .map(master => (
-                            <div key={master.id} className="p-4 bg-slate-50/50 dark:bg-[#0A0A0C]/40 hover:bg-slate-50/80 dark:hover:bg-[#0A0A0C]/80 border border-slate-200/50 dark:border-white/5 rounded-2xl flex flex-col justify-between space-y-3 group transition-all duration-250">
-                              <div className="flex justify-between items-start gap-4">
-                                <div>
-                                  <h5 className="text-xs font-bold text-slate-800 dark:text-zinc-200 leading-snug">{master.name}</h5>
-                                  <p className="text-xs text-slate-500 dark:text-zinc-400 font-medium mt-1">
-                                    {master.durationMonths || 6} {master.durationUnit === 'weeks' ? 'Weeks' : 'Months'} Duration •{' '}
-                                    <span className={master.requiresAdmissionExam === false ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-amber-600 dark:text-amber-400 font-semibold'}>
-                                      {master.requiresAdmissionExam === false
-                                        ? 'No Exam Needed'
-                                        : master.admissionExam?.questions?.length
-                                          ? `Exam (${master.admissionExam.questions.length} Qs)`
-                                          : 'Default Exam'}
-                                    </span>
-                                  </p>
-                                  <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1.5 leading-relaxed line-clamp-2">{master.description || 'No course template summary provided.'}</p>
-                                </div>
-                                <div className="flex items-center gap-1">
-                                  <button
-                                    type="button"
-                                    onClick={() => startEditMasterCourse(master)}
-                                    className="p-1.5 bg-white dark:bg-zinc-900 rounded-lg text-amber-600 dark:text-amber-400 hover:scale-105 transition shadow-2xs"
-                                    title="Edit Template Description"
-                                  >
-                                    <Pencil className="w-3.5 h-3.5" />
-                                  </button>
-                                  {onDeleteMasterCourse && (
+                          .map(master => {
+                            const masterAssignedIds = Array.isArray(master.assignedInstructorIds)
+                              ? master.assignedInstructorIds
+                              : master.createdByInstructorId
+                                ? [master.createdByInstructorId]
+                                : [];
+                            const masterAssignedNames = getInstructorNames(master.assignedInstructorIds, master.createdByInstructorId);
+                            const isMasterAssignOpen = assignPopoverMasterId === master.id;
+
+                            return (
+                              <div key={master.id} className="p-4 bg-slate-50/50 dark:bg-[#0A0A0C]/40 hover:bg-slate-50/80 dark:hover:bg-[#0A0A0C]/80 border border-slate-200/50 dark:border-white/5 rounded-2xl flex flex-col justify-between space-y-3 transition-all duration-250 relative">
+                                <div className="flex justify-between items-start gap-4">
+                                  <div className="min-w-0 flex-1">
+                                    <h5 className="text-xs font-bold text-slate-800 dark:text-zinc-200 leading-snug">{master.name}</h5>
+                                    <p className="text-xs text-slate-500 dark:text-zinc-400 font-medium mt-1">
+                                      {master.durationMonths || 6} {master.durationUnit === 'weeks' ? 'Weeks' : 'Months'} Duration •{' '}
+                                      <span className={master.requiresAdmissionExam === false ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-amber-600 dark:text-amber-400 font-semibold'}>
+                                        {master.requiresAdmissionExam === false
+                                          ? 'No Exam Needed'
+                                          : master.admissionExam?.questions?.length
+                                            ? `Exam (${master.admissionExam.questions.length} Qs)`
+                                            : 'Default Exam'}
+                                      </span>
+                                    </p>
+                                    <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1.5 leading-relaxed line-clamp-2">{master.description || 'No course template summary provided.'}</p>
+                                    <div className="flex flex-wrap items-center gap-1.5 mt-2.5">
+                                      {masterAssignedNames.length === 0 ? (
+                                        <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-100 dark:bg-zinc-800/60 text-slate-500 dark:text-zinc-400 border border-slate-200 dark:border-white/10">
+                                          Unassigned Template
+                                        </span>
+                                      ) : (
+                                        masterAssignedNames.map(name => (
+                                          <span
+                                            key={name}
+                                            className="px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20"
+                                          >
+                                            {currentUser.role === 'instructor' && name === currentUser.name ? 'Assigned to you' : name}
+                                          </span>
+                                        ))
+                                      )}
+                                      {isAdminOrSubAdmin && onUpdateMasterCourse && (
+                                        <button
+                                          type="button"
+                                          onClick={() => setAssignPopoverMasterId(isMasterAssignOpen ? null : master.id)}
+                                          className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/25 flex items-center gap-1 cursor-pointer transition"
+                                        >
+                                          <UserCheck className="w-2.5 h-2.5" />
+                                          <span>Assign</span>
+                                        </button>
+                                      )}
+                                    </div>
+                                  </div>
+                                  <div className="flex items-center gap-1 shrink-0">
                                     <button
                                       type="button"
-                                      onClick={() => setMasterToDelete(master)}
-                                      className="p-1.5 bg-white dark:bg-zinc-900 rounded-lg text-rose-500 hover:bg-rose-500/10 dark:hover:bg-red-500/15 transition hover:scale-105"
-                                      title="Delete from curriculum bank"
+                                      onClick={() => startEditMasterCourse(master)}
+                                      className="p-1.5 bg-white dark:bg-zinc-900 rounded-lg text-amber-600 dark:text-amber-400 transition shadow-2xs cursor-pointer"
+                                      title="Edit Template Description"
                                     >
-                                      <Trash2 className="w-3.5 h-3.5" />
+                                      <Pencil className="w-3.5 h-3.5" />
                                     </button>
-                                  )}
+                                    {onDeleteMasterCourse && (
+                                      <button
+                                        type="button"
+                                        onClick={() => setMasterToDelete(master)}
+                                        className="p-1.5 bg-white dark:bg-zinc-900 rounded-lg text-rose-500 hover:bg-rose-500/10 dark:hover:bg-red-500/15 transition cursor-pointer"
+                                        title="Delete from curriculum bank"
+                                      >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                      </button>
+                                    )}
+                                  </div>
                                 </div>
+                                {isAdminOrSubAdmin && onUpdateMasterCourse && isMasterAssignOpen && (
+                                  <div className="pt-2.5 border-t border-slate-200 dark:border-white/10 space-y-1.5">
+                                    <div className="flex items-center justify-between">
+                                      <span className="text-[10.5px] font-bold text-slate-600 dark:text-zinc-300">Assign Curriculum Instructors</span>
+                                      <button
+                                        type="button"
+                                        onClick={() => setAssignPopoverMasterId(null)}
+                                        className="text-[10.5px] font-semibold text-amber-600 dark:text-amber-400 cursor-pointer"
+                                      >
+                                        Done
+                                      </button>
+                                    </div>
+                                    <div className="flex flex-wrap gap-1.5">
+                                      {instructors.map(ins => {
+                                        const checked = masterAssignedIds.includes(ins.id);
+                                        return (
+                                          <button
+                                            key={ins.id}
+                                            type="button"
+                                            onClick={() => {
+                                              const nextIds = checked
+                                                ? masterAssignedIds.filter(id => id !== ins.id)
+                                                : [...masterAssignedIds, ins.id];
+                                              onUpdateMasterCourse({
+                                                ...master,
+                                                assignedInstructorIds: nextIds
+                                              });
+                                            }}
+                                            className={`px-2 py-1 rounded-md text-[10.5px] font-semibold border flex items-center gap-1 cursor-pointer transition ${
+                                              checked
+                                                ? 'border-amber-500 bg-amber-500/15 text-amber-800 dark:text-amber-300'
+                                                : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#050507] text-slate-600 dark:text-zinc-400'
+                                            }`}
+                                          >
+                                            {checked && <Check className="w-2.5 h-2.5 text-amber-600 dark:text-amber-400" />}
+                                            <span>{ins.name}</span>
+                                          </button>
+                                        );
+                                      })}
+                                    </div>
+                                  </div>
+                                )}
                               </div>
-                            </div>
-                          ))}
-                        {masterCourses.length === 0 && (
+                            );
+                          })}
+                        {visibleDashboardMasters.length === 0 && (
                           <div className="col-span-full py-8 text-center text-xs text-slate-400 dark:text-zinc-650 border border-dashed border-slate-200 dark:border-white/10 rounded-2xl">
-                            No base master courses configured. Click the first tab to register.
+                            {currentUser.role === 'instructor'
+                              ? 'No curriculum blueprints assigned to you yet. Click "Define Course Curriculum" to create your own.'
+                              : 'No base master courses configured. Click the first tab to register.'}
                           </div>
                         )}
                       </div>
@@ -2751,7 +3213,7 @@ export default function ScheduleManager({
                     {classCourse === 'All' ? (
                       <>
                         <option value="All">All Batches</option>
-                        {Array.from(new Set(courses.map(c => c.batchNumber).filter(Boolean))).map(batchNumber => (
+                        {Array.from(new Set(visibleDashboardCourses.map(c => c.batchNumber).filter(Boolean))).map(batchNumber => (
                           <option key={batchNumber} value={batchNumber}>{batchNumber}</option>
                         ))}
                       </>
