@@ -106,7 +106,9 @@ export const CourseDirectory: React.FC<CourseDirectoryProps> = ({
   const [inlineOptions, setInlineOptions] = useState<[string, string, string, string]>(['', '', '', '']);
   const [inlineCorrectIdx, setInlineCorrectIdx] = useState<number>(0);
 
-  const isAdminUser = ['admin', 'sub-admin'].includes(currentUser.role);
+  const isAdminUser =
+    ['admin', 'sub-admin'].includes(currentUser.role) ||
+    (currentUser.role === 'instructor' && currentUser.canPublishCourses !== false);
 
   const getEffectiveExamConfig = (c: Course): AdmissionExamConfig => {
     if (c.admissionExam && Array.isArray(c.admissionExam.questions) && c.admissionExam.questions.length > 0) {

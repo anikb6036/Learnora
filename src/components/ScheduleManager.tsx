@@ -1459,7 +1459,7 @@ export default function ScheduleManager({
 
         {/* Dynamic Courses Publish Dashboard */}
         <AnimatePresence>
-          {showCourseDashboard && (
+          {showCourseDashboard && (['admin', 'sub-admin'].includes(currentUser.role) || (currentUser.role === 'instructor' && currentUser.canPublishCourses !== false)) && (
             <motion.div
               initial={{ height: 0, opacity: 0 }}
               animate={{ height: 'auto', opacity: 1 }}

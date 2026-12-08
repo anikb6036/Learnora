@@ -444,20 +444,24 @@ export default function AssignmentTracker({
   }, [allStudents, selectedCourse, selectedBatch]);
 
   // Filter assignments based on selected Course & Batch (including 'All' wildcard assignments)
-  const matchedAssignments = assignments.filter((asg) => {
-    const matchesCourse =
-      !selectedCourse ||
-      !asg.course ||
-      asg.course === 'All' ||
-      asg.course?.toLowerCase() === selectedCourse?.toLowerCase();
-    const matchesBatch =
-      !selectedBatch ||
-      !asg.batch ||
-      asg.batch === 'All' ||
-      asg.batch === selectedBatch ||
-      areBatchesEquivalent(asg.batch, selectedBatch);
-    return matchesCourse && matchesBatch;
-  });
+  const matchedAssignments = React.useMemo(
+    () =>
+      assignments.filter((asg) => {
+        const matchesCourse =
+          !selectedCourse ||
+          !asg.course ||
+          asg.course === 'All' ||
+          asg.course?.toLowerCase() === selectedCourse?.toLowerCase();
+        const matchesBatch =
+          !selectedBatch ||
+          !asg.batch ||
+          asg.batch === 'All' ||
+          asg.batch === selectedBatch ||
+          areBatchesEquivalent(asg.batch, selectedBatch);
+        return matchesCourse && matchesBatch;
+      }),
+    [assignments, selectedCourse, selectedBatch]
+  );
 
   // Automatically select the first matched assignment if current selection is invalid
   React.useEffect(() => {
@@ -466,7 +470,7 @@ export default function AssignmentTracker({
       if (!exists) {
         setSelectedAsgId(matchedAssignments[0].id);
       }
-    } else {
+    } else if (selectedAsgId !== '') {
       setSelectedAsgId('');
     }
   }, [matchedAssignments, selectedAsgId]);

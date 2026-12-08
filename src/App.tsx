@@ -4,7 +4,7 @@
  * Vercel Deployment Trigger: Supabase integration removed successfully.
  */
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { UserAccount, ClassSchedule, ProgressRecord, AppNotification, BackupHistory, RegistrationRequest, SimulatedEmail, StudentBatch, Course, MasterCourse, StudentAssignment, StudentSubmission, AssignmentBankItem, StudentEvolution, EvolutionBankItem, AdmissionExamConfig } from './types';
 import {
   INITIAL_USERS,
@@ -274,6 +274,44 @@ const isScheduleDateOnOrAfterJoinedDate = (scheduleDate: string, joinedDateStr: 
   }
 };
 
+type AppTab = 'dashboard' | 'enrollments' | 'schedule' | 'lectures' | 'courses-directory' | 'progress' | 'reports' | 'backup' | 'inbox' | 'profile' | 'assignment-pipeline' | 'assignment-tracker' | 'evolution-pipeline' | 'voice-notes' | 'google-meet' | 'google-classroom';
+
+const PATH_TO_TAB_MAP: Record<string, AppTab> = {
+  '/dashboard': 'dashboard',
+  '/enrollments': 'enrollments',
+  '/schedule': 'schedule',
+  '/lectures': 'lectures',
+  '/courses': 'courses-directory',
+  '/courses-directory': 'courses-directory',
+  '/progress': 'progress',
+  '/reports': 'reports',
+  '/inbox': 'inbox',
+  '/messages': 'inbox',
+  '/backup': 'backup',
+  '/assignment-pipeline': 'assignment-pipeline',
+  '/assignment-tracker': 'assignment-tracker',
+  '/google-meet': 'google-meet',
+  '/google-classroom': 'google-classroom',
+  '/profile': 'profile'
+};
+
+const TAB_TO_PATH_MAP: Partial<Record<AppTab, string>> = {
+  'dashboard': '/dashboard',
+  'enrollments': '/enrollments',
+  'schedule': '/schedule',
+  'lectures': '/lectures',
+  'courses-directory': '/courses',
+  'progress': '/progress',
+  'reports': '/reports',
+  'inbox': '/inbox',
+  'backup': '/backup',
+  'assignment-pipeline': '/assignment-pipeline',
+  'assignment-tracker': '/assignment-tracker',
+  'google-meet': '/google-meet',
+  'google-classroom': '/google-classroom',
+  'profile': '/profile'
+};
+
 function AppContent() {
   const { isDark } = useTheme();
 
@@ -281,7 +319,8 @@ function AppContent() {
 
   useEffect(() => {
     const handleLocationChange = () => {
-      setCurrentPath(window.location.pathname);
+      const nextPath = window.location.pathname;
+      setCurrentPath(prev => (prev === nextPath ? prev : nextPath));
     };
     window.addEventListener('popstate', handleLocationChange);
     
@@ -360,10 +399,18 @@ function AppContent() {
 
   // Student courses published by admin/sub-admin
   const [rawCourses, setCourses, coursesLoaded] = useFirebaseState<Course[]>('db-courses', INITIAL_COURSES);
-  const courses = rawCourses.map(c => ({
-    ...c,
-    name: c.name ? c.name.replace(/\.+$/, '').trim() : ''
-  }));
+  const courses = useMemo(
+    () =>
+      rawCourses.map(c => ({
+        ...c,
+        name: c.name ? c.name.replace(/\.+$/, '').trim() : ''
+      })),
+    [rawCourses]
+  );
+
+  const studentUsers = useMemo(() => users.filter(u => u.role === 'student'), [users]);
+  const instructorUsers = useMemo(() => users.filter(u => u.role === 'instructor'), [users]);
+  const subAdminUsers = useMemo(() => users.filter(u => u.role === 'sub-admin'), [users]);
 
   const getStudentEnrolledCourse = (user: UserAccount | null) =>
     findEnrolledCourse(user, courses);
@@ -381,7 +428,12 @@ function AppContent() {
                        backupsLoaded && registrationLoaded && emailsLoaded && batchesLoaded && coursesLoaded && masterCoursesLoaded && assignmentsLoaded && studentEvolutionsLoaded && evolutionBankLoaded;
 
   // Navigation tab state
-  const [activeTab, setActiveTab ] = useState<'dashboard' | 'enrollments' | 'schedule' | 'lectures' | 'courses-directory' | 'progress' | 'reports' | 'backup' | 'inbox' | 'profile' | 'assignment-pipeline' | 'assignment-tracker' | 'evolution-pipeline' | 'voice-notes' | 'google-meet' | 'google-classroom'>('dashboard');
+  const [activeTab, setActiveTab] = useState<AppTab>(() => {
+    if (typeof window !== 'undefined') {
+      return PATH_TO_TAB_MAP[window.location.pathname] || 'dashboard';
+    }
+    return 'dashboard';
+  });
   const [meetInspectTarget, setMeetInspectTarget] = useState<string | null>(null);
 
   // Active integrated classroom session
@@ -517,12 +569,10 @@ function AppContent() {
     };
   }, [currentUser]);
 
-  // Sidebar expand/collapse and hover active state checks
+  // Sidebar mobile drawer state (always expanded on md+ screens without hover animations)
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(
-    typeof window !== 'undefined' ? window.innerWidth < 1024 : true
+    typeof window !== 'undefined' ? window.innerWidth < 768 : true
   );
-  const [isSidebarHovered, setIsSidebarHovered] = useState<boolean>(false);
-  const [ignoreHover, setIgnoreHover] = useState<boolean>(false);
 
   // Collapsible sidebar sub-menu states
   const [isStudentAcademicExpanded, setIsStudentAcademicExpanded] = useState<boolean>(true);
@@ -531,7 +581,7 @@ function AppContent() {
 
   useEffect(() => {
     const handleResize = () => {
-      if (window.innerWidth < 1024) {
+      if (window.innerWidth < 768) {
         setIsSidebarCollapsed(true);
       } else {
         setIsSidebarCollapsed(false);
@@ -542,7 +592,14 @@ function AppContent() {
   }, []);
 
   // Onboarding screens and fast registration workflow states
-  const [onboardingTab, setOnboardingTab] = useState<'fastReg' | 'authLogin' | 'adminLogin'>('authLogin');
+  const [onboardingTab, setOnboardingTab] = useState<'fastReg' | 'authLogin' | 'adminLogin'>(() => {
+    if (typeof window !== 'undefined') {
+      const p = window.location.pathname;
+      if (p === '/admissions' || p === '/register') return 'fastReg';
+      if (p === '/admin' || p === '/admin-login') return 'adminLogin';
+    }
+    return 'authLogin';
+  });
   const [admissionMethod, setAdmissionMethod] = useState<'selection' | 'google-login' | 'github-login' | 'manual' | 'social-course-select'>('selection');
   const [socialProvider, setSocialProvider] = useState<'google' | 'github' | null>(null);
   const [googleEmail, setGoogleEmail] = useState('baidyaanik18@gmail.com');
@@ -987,7 +1044,12 @@ function AppContent() {
   const [githubError, setGithubError] = useState('');
   const [githubLoading, setGithubLoading] = useState(false);
   const [currentRegStep, setCurrentRegStep] = useState<number>(1);
-  const [showPortal, setShowPortal] = useState<boolean>(false);
+  const [showPortal, setShowPortal] = useState<boolean>(() => {
+    if (typeof window !== 'undefined') {
+      return ['/portal', '/login', '/admissions', '/register', '/admin', '/admin-login'].includes(window.location.pathname);
+    }
+    return false;
+  });
   const [fastFirstName, setFastFirstName] = useState('');
   const [fastLastName, setFastLastName] = useState('');
   const [fastEmail, setFastEmail] = useState('');
@@ -1000,127 +1062,105 @@ function AppContent() {
   const [sandboxOtp, setSandboxOtp] = useState<string | null>(null);
 
   // --- REAL-TIME ROUTING & DEEP-LINKING SYNC ---
-  // 1. Sync Browser URL path changes back into App State
-  useEffect(() => {
-    const path = currentPath;
-    
-    if (!currentUser) {
-      if (path === '/privacy' || path === '/terms' || path === '/cookies' || path.startsWith('/course/')) {
-        // Handled directly by rendering the full policy or course component
-        return;
-      }
-      
-      if (path === '/portal' || path === '/login') {
-        if (!showPortal || onboardingTab !== 'authLogin') {
-          setShowPortal(true);
-          setOnboardingTab('authLogin');
-        }
-      } else if (path === '/admissions' || path === '/register') {
-        if (!showPortal || onboardingTab !== 'fastReg') {
-          setShowPortal(true);
-          setOnboardingTab('fastReg');
-        }
-      } else if (path === '/admin' || path === '/admin-login') {
-        if (!showPortal || onboardingTab !== 'adminLogin') {
-          setShowPortal(true);
-          setOnboardingTab('adminLogin');
-        }
-      } else if (path === '/') {
-        if (showPortal) {
-          setShowPortal(false);
-        }
-      } else {
-        // Redirect any other path to homepage in logged-out state
-        window.history.replaceState(null, '', '/');
-      }
-    } else {
-      // Logged in
-      if (path === '/privacy' || path === '/terms' || path === '/cookies') {
-        // Handled directly by rendering the full policy component
-        return;
-      }
-      
-      const pathToTabMap: Record<string, typeof activeTab> = {
-        '/dashboard': 'dashboard',
-        '/enrollments': 'enrollments',
-        '/schedule': 'schedule',
-        '/lectures': 'lectures',
-        '/courses': 'courses-directory',
-        '/courses-directory': 'courses-directory',
-        '/progress': 'progress',
-        '/reports': 'reports',
-        '/inbox': 'inbox',
-        '/messages': 'inbox',
-        '/backup': 'backup',
-        '/assignment-pipeline': 'assignment-pipeline',
-        '/assignment-tracker': 'assignment-tracker',
-        '/google-meet': 'google-meet',
-        '/google-classroom': 'google-classroom',
-        '/profile': 'profile'
-      };
+  const prevRoutePathRef = useRef(currentPath);
+  const prevRouteStateRef = useRef({
+    isLoggedIn: Boolean(currentUser),
+    showPortal,
+    onboardingTab,
+    activeTab
+  });
 
-      const matchedTab = pathToTabMap[path];
+  useEffect(() => {
+    const isLoggedIn = Boolean(currentUser);
+    const pathChanged = prevRoutePathRef.current !== currentPath;
+    const prevState = prevRouteStateRef.current;
+    const authChanged = prevState.isLoggedIn !== isLoggedIn;
+    const stateChanged =
+      authChanged ||
+      prevState.showPortal !== showPortal ||
+      prevState.onboardingTab !== onboardingTab ||
+      prevState.activeTab !== activeTab;
+
+    prevRoutePathRef.current = currentPath;
+    prevRouteStateRef.current = { isLoggedIn, showPortal, onboardingTab, activeTab };
+
+    const path = currentPath;
+    const isPublicOverlayPath =
+      path === '/privacy' ||
+      path === '/terms' ||
+      path === '/cookies' ||
+      (!isLoggedIn && path.startsWith('/course/'));
+
+    if (isPublicOverlayPath) {
+      return;
+    }
+
+    if (!isLoggedIn) {
+      if (pathChanged || authChanged) {
+        if (path === '/portal' || path === '/login') {
+          if (!showPortal) setShowPortal(true);
+          if (onboardingTab !== 'authLogin') setOnboardingTab('authLogin');
+          return;
+        }
+        if (path === '/admissions' || path === '/register') {
+          if (!showPortal) setShowPortal(true);
+          if (onboardingTab !== 'fastReg') setOnboardingTab('fastReg');
+          return;
+        }
+        if (path === '/admin' || path === '/admin-login') {
+          if (!showPortal) setShowPortal(true);
+          if (onboardingTab !== 'adminLogin') setOnboardingTab('adminLogin');
+          return;
+        }
+        if (path === '/') {
+          if (showPortal) setShowPortal(false);
+          return;
+        }
+        window.history.replaceState(null, '', '/');
+        setCurrentPath('/');
+        if (showPortal) setShowPortal(false);
+        return;
+      }
+
+      if (stateChanged) {
+        const targetPath = showPortal
+          ? onboardingTab === 'fastReg'
+            ? '/admissions'
+            : onboardingTab === 'adminLogin'
+            ? '/admin'
+            : '/login'
+          : '/';
+        if (window.location.pathname !== targetPath) {
+          window.history.pushState(null, '', targetPath);
+        }
+      }
+      return;
+    }
+
+    // Logged-in mode
+    if (pathChanged || authChanged) {
+      const matchedTab = PATH_TO_TAB_MAP[path];
       if (matchedTab) {
         if (activeTab !== matchedTab) {
           setActiveTab(matchedTab);
         }
-      } else if (path === '/' || path === '/portal' || path === '/login' || path === '/admissions' || path === '/register' || path === '/admin' || path === '/admin-login') {
-        // Logged in user shouldn't view home page/portal, redirect to dashboard
-        window.history.replaceState(null, '', '/dashboard');
       } else {
-        // Unknown path, fallback to /dashboard
         window.history.replaceState(null, '', '/dashboard');
+        setCurrentPath('/dashboard');
+        if (activeTab !== 'dashboard') {
+          setActiveTab('dashboard');
+        }
       }
+      return;
     }
-  }, [currentPath, currentUser]);
 
-  // 2. Sync Onboarding/Login tab state changes back to browser URL
-  useEffect(() => {
-    if (currentUser) return;
-    
-    if (showPortal) {
-      const tabToPathMap: Record<string, string> = {
-        'authLogin': '/login',
-        'fastReg': '/admissions',
-        'adminLogin': '/admin'
-      };
-      const targetPath = tabToPathMap[onboardingTab];
-      if (targetPath && window.location.pathname !== targetPath && window.location.pathname !== '/privacy' && window.location.pathname !== '/terms' && window.location.pathname !== '/cookies' && !window.location.pathname.startsWith('/course/')) {
+    if (stateChanged) {
+      const targetPath = TAB_TO_PATH_MAP[activeTab];
+      if (targetPath && window.location.pathname !== targetPath) {
         window.history.pushState(null, '', targetPath);
       }
-    } else {
-      if (window.location.pathname !== '/' && window.location.pathname !== '/privacy' && window.location.pathname !== '/terms' && window.location.pathname !== '/cookies' && !window.location.pathname.startsWith('/course/')) {
-        window.history.pushState(null, '', '/');
-      }
     }
-  }, [showPortal, onboardingTab, currentUser]);
-
-  // 3. Sync Active Dashboard Tab state changes back to browser URL
-  useEffect(() => {
-    if (!currentUser) return;
-    
-    const tabToPathMap: Record<string, string> = {
-      'dashboard': '/dashboard',
-      'enrollments': '/enrollments',
-      'schedule': '/schedule',
-      'lectures': '/lectures',
-      'courses-directory': '/courses',
-      'progress': '/progress',
-      'reports': '/reports',
-      'inbox': '/inbox',
-      'backup': '/backup',
-      'assignment-pipeline': '/assignment-pipeline',
-      'assignment-tracker': '/assignment-tracker',
-      'google-meet': '/google-meet',
-      'google-classroom': '/google-classroom',
-      'profile': '/profile'
-    };
-
-    const targetPath = tabToPathMap[activeTab];
-    if (targetPath && window.location.pathname !== targetPath && window.location.pathname !== '/privacy' && window.location.pathname !== '/terms' && window.location.pathname !== '/cookies') {
-      window.history.pushState(null, '', targetPath);
-    }
-  }, [activeTab, currentUser]);
+  }, [currentPath, currentUser, showPortal, onboardingTab, activeTab]);
 
 
   const [fastFirstNameError, setFastFirstNameError] = useState('');
@@ -1392,6 +1432,9 @@ function AppContent() {
 
   // Push notifications toast overlay state
   const [toastAlert, setToastAlert] = useState<AppNotification | null>(null);
+
+  const canUserPublishCourses = (user?: UserAccount | null): boolean =>
+    !!user && (['admin', 'sub-admin'].includes(user.role) || (user.role === 'instructor' && user.canPublishCourses !== false));
 
   const getCourseExamMeta = (courseName?: string, batchName?: string): {
     requiresExam: boolean;
@@ -1765,6 +1808,7 @@ function AppContent() {
   };
 
   const handleRemoveStudent = (studentId: string) => {
+    if (!currentUser || !['admin', 'sub-admin'].includes(currentUser.role)) return;
     const student = users.find(u => u.id === studentId);
     if (student) {
       setRegistrationRequests(prev => prev.filter(r => r.email.toLowerCase() !== student.email.toLowerCase()));
@@ -3684,7 +3728,7 @@ function AppContent() {
     }
   };
 
-  const isActuallyCollapsed = isSidebarCollapsed && !(isSidebarHovered && !ignoreHover);
+  const isActuallyCollapsed = false;
 
   if (!isDataLoaded) {
     return (
@@ -4642,21 +4686,12 @@ function AppContent() {
 
           {/* Responsive Navigation Rail / Drawer */}
           <aside 
-            onMouseEnter={() => {
-              if (!ignoreHover) {
-                setIsSidebarHovered(true);
-              }
-            }}
-            onMouseLeave={() => {
-              setIsSidebarHovered(false);
-              setIgnoreHover(false);
-            }}
             className={`
               fixed inset-y-0 left-0 z-50 w-72 md:relative md:inset-auto md:z-auto md:flex-shrink-0
-              ${isActuallyCollapsed ? 'md:w-20 px-3' : 'md:w-64 px-5'} 
+              md:w-64 px-5
               ${isSidebarCollapsed ? '-translate-x-full md:translate-x-0' : 'translate-x-0'}
               py-5 bg-[#fafafa] dark:bg-[#080809] border-r border-slate-200 dark:border-white/5 
-              flex flex-col justify-between transition-all duration-300 ease-in-out select-none overflow-y-auto h-full md:h-auto
+              flex flex-col justify-between select-none overflow-y-auto h-full md:h-auto
             `}
           >
             <div className="space-y-6">
@@ -4772,19 +4807,17 @@ function AppContent() {
                   {(() => {
                     const studentAccess = getStudentPaymentAccess(currentUser, courses);
                     return currentUser && currentUser.role === 'student' && studentAccess.isLocked ? (
-                    <motion.button
+                    <button
                       type="button"
-                      whileHover={{ scale: 1.02 }}
-                      whileTap={{ scale: 0.98 }}
                       className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs bg-rose-50 border border-rose-100 text-rose-600 dark:bg-rose-500/10 dark:border-rose-500/20 dark:text-rose-400 font-bold cursor-pointer"
                     >
-                      <Lock className="w-4 h-4 text-rose-500 flex-shrink-0 animate-pulse" />
+                      <Lock className="w-4 h-4 text-rose-500 flex-shrink-0" />
                       {!isActuallyCollapsed && (
-                        <span className="truncate animate-fadeIn">
+                        <span className="truncate">
                           {studentAccess.lockReason === 'monthly-due' ? 'Monthly Payout Due' : 'Fee Settle Required'}
                         </span>
                       )}
-                    </motion.button>
+                    </button>
                     ) : null;
                   })() || (
                     <>
@@ -4795,239 +4828,159 @@ function AppContent() {
                             <button
                               type="button"
                               onClick={() => setIsStudentAcademicExpanded(!isStudentAcademicExpanded)}
-                              className="w-full flex items-center justify-between pt-2 pb-1.5 pl-3.5 pr-2 group/header text-left cursor-pointer"
+                              className="w-full flex items-center justify-between pt-2 pb-1.5 pl-3.5 pr-2 text-left cursor-pointer"
                             >
                               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Academic Portal</p>
-                              <ChevronDown className={`w-3.5 h-3.5 text-slate-400 group-hover/header:text-slate-900 dark:group-hover/header:text-white transition-transform duration-200 ${isStudentAcademicExpanded ? 'rotate-0' : '-rotate-90'}`} />
+                              <ChevronDown className={`w-3.5 h-3.5 text-slate-400 ${isStudentAcademicExpanded ? 'rotate-0' : '-rotate-90'}`} />
                             </button>
                           )}
-                          <div className={`space-y-1 transition-all duration-300 overflow-hidden ${isStudentAcademicExpanded || isActuallyCollapsed ? 'max-h-[450px] opacity-100 visible' : 'max-h-0 opacity-0 invisible pointer-events-none'}`}>
-                            <motion.button
+                          <div className={`space-y-1 overflow-hidden ${isStudentAcademicExpanded || isActuallyCollapsed ? 'max-h-[450px] opacity-100 visible' : 'max-h-0 opacity-0 invisible pointer-events-none'}`}>
+                            <button
                               type="button"
                               onClick={() => {
                                 setActiveTab('dashboard');
                                 setStudentScheduleTab('schedule');
                                 if (window.innerWidth < 768) setIsSidebarCollapsed(true);
                               }}
-                              whileHover={{ x: isActuallyCollapsed ? 0 : 6 }}
-                              whileTap={{ scale: 0.98 }}
-                              transition={{ type: 'spring', stiffness: 400, damping: 25 }}
-                              className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none transition-colors duration-200 ${
+                              className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none ${
                                 activeTab === 'dashboard' && studentScheduleTab === 'schedule'
-                                  ? 'text-slate-900 dark:text-white font-bold shadow-sm'
-                                  : 'text-slate-500 dark:text-gray-400 hover:text-slate-900 dark:hover:text-gray-100 border border-transparent'
+                                  ? 'text-slate-900 dark:text-white font-bold bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 shadow-xs'
+                                  : 'text-slate-500 dark:text-gray-400 border border-transparent'
                               }`}
                               title={isActuallyCollapsed ? "My Schedule" : undefined}
                             >
-                              {activeTab === 'dashboard' && studentScheduleTab === 'schedule' && (
-                                <motion.div
-                                  layoutId="active-nav-pill"
-                                  className="absolute inset-0 bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 rounded-xl -z-10 shadow-xs"
-                                  transition={{ type: "spring", stiffness: 380, damping: 30 }}
-                                />
-                              )}
                               <Calendar className="w-4 h-4 flex-shrink-0" />
-                              {!isActuallyCollapsed && <span className="truncate animate-fadeIn">My Schedule</span>}
-                            </motion.button>
+                              {!isActuallyCollapsed && <span className="truncate">My Schedule</span>}
+                            </button>
 
-                            <motion.button
+                            <button
                               type="button"
                               onClick={() => {
                                 setActiveTab('dashboard');
                                 setStudentScheduleTab('tasks');
                                 if (window.innerWidth < 768) setIsSidebarCollapsed(true);
                               }}
-                              whileHover={{ x: isActuallyCollapsed ? 0 : 6 }}
-                              whileTap={{ scale: 0.98 }}
-                              transition={{ type: 'spring', stiffness: 400, damping: 25 }}
-                              className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none transition-colors duration-200 ${
+                              className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none ${
                                 activeTab === 'dashboard' && studentScheduleTab === 'tasks'
-                                  ? 'text-slate-900 dark:text-white font-bold shadow-sm'
-                                  : 'text-slate-500 dark:text-gray-400 hover:text-slate-900 dark:hover:text-gray-100 border border-transparent'
+                                  ? 'text-slate-900 dark:text-white font-bold bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 shadow-xs'
+                                  : 'text-slate-500 dark:text-gray-400 border border-transparent'
                               }`}
                               title={isActuallyCollapsed ? "Pending Tasks" : undefined}
                             >
-                              {activeTab === 'dashboard' && studentScheduleTab === 'tasks' && (
-                                <motion.div
-                                  layoutId="active-nav-pill"
-                                  className="absolute inset-0 bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 rounded-xl -z-10 shadow-xs"
-                                  transition={{ type: "spring", stiffness: 380, damping: 30 }}
-                                />
-                              )}
                               <Clock className="w-4 h-4 flex-shrink-0" />
-                              {!isActuallyCollapsed && <span className="truncate animate-fadeIn">Pending Tasks</span>}
-                            </motion.button>
+                              {!isActuallyCollapsed && <span className="truncate">Pending Tasks</span>}
+                            </button>
 
-                            <motion.button
+                            <button
                               type="button"
                               onClick={() => {
                                 setActiveTab('dashboard');
                                 setStudentScheduleTab('completed');
                                 if (window.innerWidth < 768) setIsSidebarCollapsed(true);
                               }}
-                              whileHover={{ x: isActuallyCollapsed ? 0 : 6 }}
-                              whileTap={{ scale: 0.98 }}
-                              transition={{ type: 'spring', stiffness: 400, damping: 25 }}
-                              className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none transition-colors duration-200 ${
+                              className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none ${
                                 activeTab === 'dashboard' && studentScheduleTab === 'completed'
-                                  ? 'text-slate-900 dark:text-white font-bold shadow-sm'
-                                  : 'text-slate-500 dark:text-gray-400 hover:text-slate-900 dark:hover:text-gray-100 border border-transparent'
+                                  ? 'text-slate-900 dark:text-white font-bold bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 shadow-xs'
+                                  : 'text-slate-500 dark:text-gray-400 border border-transparent'
                               }`}
                               title={isActuallyCollapsed ? "Completed Classes" : undefined}
                             >
-                              {activeTab === 'dashboard' && studentScheduleTab === 'completed' && (
-                                <motion.div
-                                  layoutId="active-nav-pill"
-                                  className="absolute inset-0 bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 rounded-xl -z-10 shadow-xs"
-                                  transition={{ type: "spring", stiffness: 380, damping: 30 }}
-                                />
-                              )}
                               <CheckCircle className="w-4 h-4 flex-shrink-0" />
-                              {!isActuallyCollapsed && <span className="truncate animate-fadeIn font-sans">Completed Classes</span>}
-                            </motion.button>
+                              {!isActuallyCollapsed && <span className="truncate font-sans">Completed Classes</span>}
+                            </button>
 
-                            <motion.button
+                            <button
                               type="button"
                               onClick={() => {
                                 setActiveTab('dashboard');
                                 setStudentScheduleTab('assignments');
                                 if (window.innerWidth < 768) setIsSidebarCollapsed(true);
                               }}
-                              whileHover={{ x: isActuallyCollapsed ? 0 : 6 }}
-                              whileTap={{ scale: 0.98 }}
-                              transition={{ type: 'spring', stiffness: 400, damping: 25 }}
-                              className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none transition-colors duration-200 ${
+                              className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none ${
                                 activeTab === 'dashboard' && studentScheduleTab === 'assignments'
-                                  ? 'text-slate-900 dark:text-white font-bold shadow-sm'
-                                  : 'text-slate-500 dark:text-gray-400 hover:text-slate-900 dark:hover:text-gray-100 border border-transparent'
+                                  ? 'text-slate-900 dark:text-white font-bold bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 shadow-xs'
+                                  : 'text-slate-500 dark:text-gray-400 border border-transparent'
                               }`}
                               title={isActuallyCollapsed ? "Assignments & Homework" : undefined}
                             >
-                              {activeTab === 'dashboard' && studentScheduleTab === 'assignments' && (
-                                <motion.div
-                                  layoutId="active-nav-pill"
-                                  className="absolute inset-0 bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 rounded-xl -z-10 shadow-xs"
-                                  transition={{ type: "spring", stiffness: 380, damping: 30 }}
-                                />
-                              )}
                               <ClipboardList className="w-4 h-4 flex-shrink-0" />
-                              {!isActuallyCollapsed && <span className="truncate animate-fadeIn">Assignments & Homework</span>}
-                            </motion.button>
+                              {!isActuallyCollapsed && <span className="truncate">Assignments & Homework</span>}
+                            </button>
 
-                            <motion.button
+                            <button
                               type="button"
                               onClick={() => {
                                 setActiveTab('voice-notes');
                                 if (window.innerWidth < 768) setIsSidebarCollapsed(true);
                               }}
-                              whileHover={{ x: isActuallyCollapsed ? 0 : 6 }}
-                              whileTap={{ scale: 0.98 }}
-                              transition={{ type: 'spring', stiffness: 400, damping: 25 }}
-                              className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none transition-colors duration-200 ${
+                              className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none ${
                                 activeTab === 'voice-notes'
-                                  ? 'text-slate-900 dark:text-white font-bold shadow-sm'
-                                  : 'text-slate-500 dark:text-gray-400 hover:text-slate-900 dark:hover:text-gray-100 border border-transparent'
+                                  ? 'text-slate-900 dark:text-white font-bold bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 shadow-xs'
+                                  : 'text-slate-500 dark:text-gray-400 border border-transparent'
                               }`}
                               title={isActuallyCollapsed ? "Voice Notes" : undefined}
                             >
-                              {activeTab === 'voice-notes' && (
-                                <motion.div
-                                  layoutId="active-nav-pill"
-                                  className="absolute inset-0 bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 rounded-xl -z-10 shadow-xs"
-                                  transition={{ type: "spring", stiffness: 380, damping: 30 }}
-                                />
-                              )}
                               <Mic className="w-4 h-4 flex-shrink-0" />
-                              {!isActuallyCollapsed && <span className="truncate animate-fadeIn">Voice Notes</span>}
-                            </motion.button>
+                              {!isActuallyCollapsed && <span className="truncate">Voice Notes</span>}
+                            </button>
 
-                            <motion.button
+                            <button
                               type="button"
                               onClick={() => {
                                 setActiveTab('google-classroom');
                                 if (window.innerWidth < 768) setIsSidebarCollapsed(true);
                               }}
-                              whileHover={{ x: isActuallyCollapsed ? 0 : 6 }}
-                              whileTap={{ scale: 0.98 }}
-                              transition={{ type: 'spring', stiffness: 400, damping: 25 }}
-                              className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none transition-colors duration-200 ${
+                              className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none ${
                                 activeTab === 'google-classroom'
-                                  ? 'text-slate-900 dark:text-white font-bold shadow-sm'
-                                  : 'text-slate-500 dark:text-gray-400 hover:text-slate-900 dark:hover:text-gray-100 border border-transparent'
+                                  ? 'text-slate-900 dark:text-white font-bold bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 shadow-xs'
+                                  : 'text-slate-500 dark:text-gray-400 border border-transparent'
                               }`}
                               title={isActuallyCollapsed ? "Google Classroom" : undefined}
                             >
-                              {activeTab === 'google-classroom' && (
-                                <motion.div
-                                  layoutId="active-nav-pill"
-                                  className="absolute inset-0 bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 rounded-xl -z-10 shadow-xs"
-                                  transition={{ type: "spring", stiffness: 380, damping: 30 }}
-                                />
-                              )}
                               <BookOpen className="w-4 h-4 flex-shrink-0" />
-                              {!isActuallyCollapsed && <span className="truncate animate-fadeIn">Google Classroom</span>}
-                            </motion.button>
+                              {!isActuallyCollapsed && <span className="truncate">Google Classroom</span>}
+                            </button>
                           </div>
                         </div>
                       ) : (
-                        <motion.button
+                        <button
                           type="button"
                           onClick={() => {
                             setActiveTab('dashboard');
                             if (window.innerWidth < 768) setIsSidebarCollapsed(true);
                           }}
-                          whileHover={{ x: isActuallyCollapsed ? 0 : 6 }}
-                          whileTap={{ scale: 0.98 }}
-                          transition={{ type: 'spring', stiffness: 400, damping: 25 }}
-                          className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none transition-colors duration-200 ${
+                          className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none ${
                             activeTab === 'dashboard'
-                              ? 'text-slate-900 dark:text-white font-bold shadow-sm'
-                              : 'text-slate-500 dark:text-gray-400 hover:text-slate-900 dark:hover:text-gray-100 border border-transparent'
+                              ? 'text-slate-900 dark:text-white font-bold bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 shadow-xs'
+                              : 'text-slate-500 dark:text-gray-400 border border-transparent'
                           }`}
                           title={isActuallyCollapsed ? "Center Dashboard" : undefined}
                         >
-                          {activeTab === 'dashboard' && (
-                            <motion.div
-                              layoutId="active-nav-pill"
-                              className="absolute inset-0 bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 rounded-xl -z-10 shadow-xs"
-                              transition={{ type: "spring", stiffness: 380, damping: 30 }}
-                            />
-                          )}
                           <LayoutDashboard className="w-4 h-4 flex-shrink-0" />
-                          {!isActuallyCollapsed && <span className="truncate animate-fadeIn">Center Dashboard</span>}
-                        </motion.button>
+                          {!isActuallyCollapsed && <span className="truncate">Center Dashboard</span>}
+                        </button>
                       )}
 
-                      <motion.button
+                      <button
                         type="button"
                         onClick={() => {
                           setActiveTab('profile');
                           if (window.innerWidth < 768) setIsSidebarCollapsed(true);
                         }}
-                        whileHover={{ x: isActuallyCollapsed ? 0 : 6 }}
-                        whileTap={{ scale: 0.98 }}
-                        transition={{ type: 'spring', stiffness: 400, damping: 25 }}
-                        className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none transition-colors duration-200 ${
+                        className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none ${
                           activeTab === 'profile'
-                            ? 'text-slate-900 dark:text-white font-bold shadow-sm'
-                            : 'text-slate-500 dark:text-gray-400 hover:text-slate-900 dark:hover:text-gray-100 border border-transparent'
+                            ? 'text-slate-900 dark:text-white font-bold bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 shadow-xs'
+                            : 'text-slate-500 dark:text-gray-400 border border-transparent'
                         }`}
                         title={isActuallyCollapsed ? (currentUser.role === 'student' ? 'My Profile' : "Profile & Password Settings") : undefined}
                       >
-                        {activeTab === 'profile' && (
-                          <motion.div
-                            layoutId="active-nav-pill"
-                            className="absolute inset-0 bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 rounded-xl -z-10 shadow-xs"
-                            transition={{ type: "spring", stiffness: 380, damping: 30 }}
-                          />
-                        )}
                         <User className="w-4 h-4 flex-shrink-0" />
                         {!isActuallyCollapsed && (
-                          <span className="truncate animate-fadeIn">
+                          <span className="truncate">
                             {currentUser.role === 'student' ? 'My Profile' : 'Profile Settings'}
                           </span>
                         )}
-                      </motion.button>
+                      </button>
 
                       {currentUser.role !== 'student' && (
                         <div className="space-y-1">
@@ -5035,39 +4988,29 @@ function AppContent() {
                             <button
                               type="button"
                               onClick={() => setIsStaffAcademicExpanded(!isStaffAcademicExpanded)}
-                              className="w-full flex items-center justify-between pt-4 pb-1.5 pl-3.5 pr-2 group/header text-left cursor-pointer"
+                              className="w-full flex items-center justify-between pt-4 pb-1.5 pl-3.5 pr-2 text-left cursor-pointer"
                             >
                               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Academic shortcuts</p>
-                              <ChevronDown className={`w-3.5 h-3.5 text-slate-400 group-hover/header:text-slate-900 dark:group-hover/header:text-white transition-transform duration-200 ${isStaffAcademicExpanded ? 'rotate-0' : '-rotate-90'}`} />
+                              <ChevronDown className={`w-3.5 h-3.5 text-slate-400 ${isStaffAcademicExpanded ? 'rotate-0' : '-rotate-90'}`} />
                             </button>
                           )}
-                          <div className={`space-y-1 transition-all duration-300 overflow-hidden ${isStaffAcademicExpanded || isActuallyCollapsed ? 'max-h-[500px] opacity-100 visible' : 'max-h-0 opacity-0 invisible pointer-events-none'}`}>
-                            <motion.button
+                          <div className={`space-y-1 overflow-hidden ${isStaffAcademicExpanded || isActuallyCollapsed ? 'max-h-[500px] opacity-100 visible' : 'max-h-0 opacity-0 invisible pointer-events-none'}`}>
+                            <button
                               type="button"
                               onClick={() => {
                                 setActiveTab('enrollments');
                                 if (window.innerWidth < 768) setIsSidebarCollapsed(true);
                               }}
-                              whileHover={{ x: isActuallyCollapsed ? 0 : 6 }}
-                              whileTap={{ scale: 0.98 }}
-                              transition={{ type: 'spring', stiffness: 400, damping: 25 }}
-                              className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none transition-colors duration-200 ${
+                              className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none ${
                                 activeTab === 'enrollments'
-                                  ? 'text-slate-900 dark:text-white font-bold shadow-sm'
-                                  : 'text-slate-500 dark:text-gray-400 hover:text-slate-900 dark:hover:text-gray-100 border border-transparent'
+                                  ? 'text-slate-900 dark:text-white font-bold bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 shadow-xs'
+                                  : 'text-slate-500 dark:text-gray-400 border border-transparent'
                               }`}
                               title={isActuallyCollapsed ? (currentUser.role === 'admin' ? 'Accounts & Enrollments' : currentUser.role === 'sub-admin' ? 'Enrollments & Faculty' : currentUser.role === 'instructor' ? 'Student Profiles Registry' : '') : undefined}
                             >
-                              {activeTab === 'enrollments' && (
-                                <motion.div
-                                  layoutId="active-nav-pill"
-                                  className="absolute inset-0 bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 rounded-xl -z-10 shadow-xs"
-                                  transition={{ type: "spring", stiffness: 380, damping: 30 }}
-                                />
-                              )}
                               <Users className="w-4 h-4 flex-shrink-0" />
                               {!isActuallyCollapsed && (
-                                <span className="truncate animate-fadeIn">
+                                <span className="truncate">
                                   {currentUser.role === 'admin' 
                                     ? 'Accounts & Enrollments' 
                                     : currentUser.role === 'sub-admin' 
@@ -5075,12 +5018,12 @@ function AppContent() {
                                       : 'Student Profiles Registry'}
                                 </span>
                               )}
-                            </motion.button>
+                            </button>
 
                             {['admin', 'sub-admin', 'instructor'].includes(currentUser.role) && (
                               <>
                                 {/* First-level: Schedule New Live Class */}
-                                <motion.button
+                                <button
                                   type="button"
                                   onClick={() => {
                                     if (activeTab === 'schedule' && scheduleShowAddForm) {
@@ -5093,30 +5036,20 @@ function AppContent() {
                                     }
                                     if (window.innerWidth < 768) setIsSidebarCollapsed(true);
                                   }}
-                                  whileHover={{ x: isActuallyCollapsed ? 0 : 6 }}
-                                  whileTap={{ scale: 0.98 }}
-                                  transition={{ type: 'spring', stiffness: 400, damping: 25 }}
-                                  className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none transition-colors duration-200 ${
+                                  className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none ${
                                     activeTab === 'schedule' && scheduleShowAddForm
-                                      ? 'text-slate-900 dark:text-white font-bold shadow-sm'
-                                      : 'text-slate-500 dark:text-gray-400 hover:text-slate-900 dark:hover:text-gray-100 border border-transparent'
+                                      ? 'text-slate-900 dark:text-white font-bold bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 shadow-xs'
+                                      : 'text-slate-500 dark:text-gray-400 border border-transparent'
                                   }`}
                                   title={isActuallyCollapsed ? "Schedule New Live Class" : undefined}
                                 >
-                                  {activeTab === 'schedule' && scheduleShowAddForm && (
-                                    <motion.div
-                                      layoutId="active-nav-pill"
-                                      className="absolute inset-0 bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 rounded-xl -z-10 shadow-xs"
-                                      transition={{ type: "spring", stiffness: 380, damping: 30 }}
-                                    />
-                                  )}
                                   <Plus className="w-4 h-4 flex-shrink-0" />
-                                  {!isActuallyCollapsed && <span className="truncate animate-fadeIn">Schedule New Live Class</span>}
-                                </motion.button>
+                                  {!isActuallyCollapsed && <span className="truncate">Schedule New Live Class</span>}
+                                </button>
 
                                 {/* First-level: Courses Publish Dashboard */}
-                                {['admin', 'sub-admin'].includes(currentUser.role) && (
-                                  <motion.button
+                                {canUserPublishCourses(currentUser) && (
+                                  <button
                                     type="button"
                                     onClick={() => {
                                       if (activeTab === 'schedule' && scheduleShowCourseDashboard) {
@@ -5129,30 +5062,20 @@ function AppContent() {
                                       }
                                       if (window.innerWidth < 768) setIsSidebarCollapsed(true);
                                     }}
-                                    whileHover={{ x: isActuallyCollapsed ? 0 : 6 }}
-                                    whileTap={{ scale: 0.98 }}
-                                    transition={{ type: 'spring', stiffness: 400, damping: 25 }}
-                                    className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none transition-colors duration-200 ${
+                                    className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none ${
                                       activeTab === 'schedule' && scheduleShowCourseDashboard
-                                        ? 'text-slate-900 dark:text-white font-bold shadow-sm'
-                                        : 'text-slate-500 dark:text-gray-400 hover:text-slate-900 dark:hover:text-gray-100 border border-transparent'
+                                        ? 'text-slate-900 dark:text-white font-bold bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 shadow-xs'
+                                        : 'text-slate-500 dark:text-gray-400 border border-transparent'
                                     }`}
                                     title={isActuallyCollapsed ? "Courses Publish Dashboard" : undefined}
                                   >
-                                    {activeTab === 'schedule' && scheduleShowCourseDashboard && (
-                                      <motion.div
-                                        layoutId="active-nav-pill"
-                                        className="absolute inset-0 bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 rounded-xl -z-10 shadow-xs"
-                                        transition={{ type: "spring", stiffness: 380, damping: 30 }}
-                                      />
-                                    )}
                                     <GraduationCap className="w-4 h-4 flex-shrink-0" />
-                                    {!isActuallyCollapsed && <span className="truncate animate-fadeIn">Courses Publish Dashboard</span>}
-                                  </motion.button>
+                                    {!isActuallyCollapsed && <span className="truncate">Courses Publish Dashboard</span>}
+                                  </button>
                                 )}
 
                                 {/* First-level: Scheduled Lectures */}
-                                <motion.button
+                                <button
                                   type="button"
                                   onClick={() => {
                                     setActiveTab('lectures');
@@ -5161,29 +5084,19 @@ function AppContent() {
                                     setScheduleShowBatchManager(false);
                                     if (window.innerWidth < 768) setIsSidebarCollapsed(true);
                                   }}
-                                  whileHover={{ x: isActuallyCollapsed ? 0 : 6 }}
-                                  whileTap={{ scale: 0.98 }}
-                                  transition={{ type: 'spring', stiffness: 400, damping: 25 }}
-                                  className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none transition-colors duration-200 ${
+                                  className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none ${
                                     activeTab === 'lectures'
-                                      ? 'text-slate-900 dark:text-white font-bold shadow-sm'
-                                      : 'text-slate-500 dark:text-gray-400 hover:text-slate-900 dark:hover:text-gray-100 border border-transparent'
+                                      ? 'text-slate-900 dark:text-white font-bold bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 shadow-xs'
+                                      : 'text-slate-500 dark:text-gray-400 border border-transparent'
                                   }`}
                                   title={isActuallyCollapsed ? "Scheduled Lectures" : undefined}
                                 >
-                                  {activeTab === 'lectures' && (
-                                    <motion.div
-                                      layoutId="active-nav-pill"
-                                      className="absolute inset-0 bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 rounded-xl -z-10 shadow-xs"
-                                      transition={{ type: "spring", stiffness: 380, damping: 30 }}
-                                    />
-                                  )}
                                   <Calendar className="w-4 h-4 flex-shrink-0" />
-                                  {!isActuallyCollapsed && <span className="truncate animate-fadeIn">Scheduled Lectures</span>}
-                                </motion.button>
+                                  {!isActuallyCollapsed && <span className="truncate">Scheduled Lectures</span>}
+                                </button>
 
                                 {/* First-level: Google Meet Workspace */}
-                                <motion.button
+                                <button
                                   type="button"
                                   onClick={() => {
                                     setActiveTab('google-meet');
@@ -5192,29 +5105,19 @@ function AppContent() {
                                     setScheduleShowBatchManager(false);
                                     if (window.innerWidth < 768) setIsSidebarCollapsed(true);
                                   }}
-                                  whileHover={{ x: isActuallyCollapsed ? 0 : 6 }}
-                                  whileTap={{ scale: 0.98 }}
-                                  transition={{ type: 'spring', stiffness: 400, damping: 25 }}
-                                  className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none transition-colors duration-200 ${
+                                  className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none ${
                                     activeTab === 'google-meet'
-                                      ? 'text-slate-900 dark:text-white font-bold shadow-sm'
-                                      : 'text-slate-500 dark:text-gray-400 hover:text-slate-900 dark:hover:text-gray-100 border border-transparent'
+                                      ? 'text-slate-900 dark:text-white font-bold bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 shadow-xs'
+                                      : 'text-slate-500 dark:text-gray-400 border border-transparent'
                                   }`}
                                   title={isActuallyCollapsed ? "Google Meet" : undefined}
                                 >
-                                  {activeTab === 'google-meet' && (
-                                    <motion.div
-                                      layoutId="active-nav-pill"
-                                      className="absolute inset-0 bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 rounded-xl -z-10 shadow-xs"
-                                      transition={{ type: "spring", stiffness: 380, damping: 30 }}
-                                    />
-                                  )}
                                   <Video className="w-4 h-4 flex-shrink-0" />
-                                  {!isActuallyCollapsed && <span className="truncate animate-fadeIn">Google Meet</span>}
-                                </motion.button>
+                                  {!isActuallyCollapsed && <span className="truncate">Google Meet</span>}
+                                </button>
 
                                 {/* First-level: Google Classroom Workspace */}
-                                <motion.button
+                                <button
                                   type="button"
                                   onClick={() => {
                                     setActiveTab('google-classroom');
@@ -5223,29 +5126,19 @@ function AppContent() {
                                     setScheduleShowBatchManager(false);
                                     if (window.innerWidth < 768) setIsSidebarCollapsed(true);
                                   }}
-                                  whileHover={{ x: isActuallyCollapsed ? 0 : 6 }}
-                                  whileTap={{ scale: 0.98 }}
-                                  transition={{ type: 'spring', stiffness: 400, damping: 25 }}
-                                  className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none transition-colors duration-200 ${
+                                  className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none ${
                                     activeTab === 'google-classroom'
-                                      ? 'text-slate-900 dark:text-white font-bold shadow-sm'
-                                      : 'text-slate-500 dark:text-gray-400 hover:text-slate-900 dark:hover:text-gray-100 border border-transparent'
+                                      ? 'text-slate-900 dark:text-white font-bold bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 shadow-xs'
+                                      : 'text-slate-500 dark:text-gray-400 border border-transparent'
                                   }`}
                                   title={isActuallyCollapsed ? "Google Classroom" : undefined}
                                 >
-                                  {activeTab === 'google-classroom' && (
-                                    <motion.div
-                                      layoutId="active-nav-pill"
-                                      className="absolute inset-0 bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 rounded-xl -z-10 shadow-xs"
-                                      transition={{ type: "spring", stiffness: 380, damping: 30 }}
-                                    />
-                                  )}
                                   <BookOpen className="w-4 h-4 flex-shrink-0" />
-                                  {!isActuallyCollapsed && <span className="truncate animate-fadeIn">Google Classroom</span>}
-                                </motion.button>
+                                  {!isActuallyCollapsed && <span className="truncate">Google Classroom</span>}
+                                </button>
 
                                 {/* Consolidated Academic & Evolution Pipeline */}
-                                <motion.button
+                                <button
                                   type="button"
                                   onClick={() => {
                                     setActiveTab('assignment-pipeline');
@@ -5254,29 +5147,19 @@ function AppContent() {
                                     setScheduleShowBatchManager(false);
                                     if (window.innerWidth < 768) setIsSidebarCollapsed(true);
                                   }}
-                                  whileHover={{ x: isActuallyCollapsed ? 0 : 6 }}
-                                  whileTap={{ scale: 0.98 }}
-                                  transition={{ type: 'spring', stiffness: 400, damping: 25 }}
-                                  className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none transition-colors duration-200 ${
+                                  className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none ${
                                     activeTab === 'assignment-pipeline'
-                                      ? 'text-slate-900 dark:text-white font-bold shadow-sm'
-                                      : 'text-slate-500 dark:text-gray-400 hover:text-slate-900 dark:hover:text-gray-100 border border-transparent'
+                                      ? 'text-slate-900 dark:text-white font-bold bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 shadow-xs'
+                                      : 'text-slate-500 dark:text-gray-400 border border-transparent'
                                   }`}
                                   title={isActuallyCollapsed ? "Academic & Evolution Pipeline" : undefined}
                                 >
-                                  {activeTab === 'assignment-pipeline' && (
-                                    <motion.div
-                                      layoutId="active-nav-pill"
-                                      className="absolute inset-0 bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 rounded-xl -z-10 shadow-xs"
-                                      transition={{ type: "spring", stiffness: 380, damping: 30 }}
-                                    />
-                                  )}
                                   <Layers className="w-4 h-4 flex-shrink-0" />
-                                  {!isActuallyCollapsed && <span className="truncate animate-fadeIn">Academic & Evolution Pipeline</span>}
-                                </motion.button>
+                                  {!isActuallyCollapsed && <span className="truncate">Academic & Evolution Pipeline</span>}
+                                </button>
 
                                 {/* First-level: Assignment Submission Tracker */}
-                                <motion.button
+                                <button
                                   type="button"
                                   onClick={() => {
                                     setActiveTab('assignment-tracker');
@@ -5285,26 +5168,16 @@ function AppContent() {
                                     setScheduleShowBatchManager(false);
                                     if (window.innerWidth < 768) setIsSidebarCollapsed(true);
                                   }}
-                                  whileHover={{ x: isActuallyCollapsed ? 0 : 6 }}
-                                  whileTap={{ scale: 0.98 }}
-                                  transition={{ type: 'spring', stiffness: 400, damping: 25 }}
-                                  className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none transition-colors duration-200 ${
+                                  className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none ${
                                     activeTab === 'assignment-tracker'
-                                      ? 'text-slate-900 dark:text-white font-bold shadow-sm'
-                                      : 'text-slate-500 dark:text-gray-400 hover:text-slate-900 dark:hover:text-gray-100 border border-transparent'
+                                      ? 'text-slate-900 dark:text-white font-bold bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 shadow-xs'
+                                      : 'text-slate-500 dark:text-gray-400 border border-transparent'
                                   }`}
                                   title={isActuallyCollapsed ? "Assignment Status Tracker" : undefined}
                                 >
-                                  {activeTab === 'assignment-tracker' && (
-                                    <motion.div
-                                      layoutId="active-nav-pill"
-                                      className="absolute inset-0 bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 rounded-xl -z-10 shadow-xs"
-                                      transition={{ type: "spring", stiffness: 380, damping: 30 }}
-                                    />
-                                  )}
                                   <CheckCircle className="w-4 h-4 flex-shrink-0" />
-                                  {!isActuallyCollapsed && <span className="truncate animate-fadeIn">Assignment Status Tracker</span>}
-                                </motion.button>
+                                  {!isActuallyCollapsed && <span className="truncate">Assignment Status Tracker</span>}
+                                </button>
                               </>
                             )}
                           </div>
@@ -5317,15 +5190,15 @@ function AppContent() {
                           <button
                             type="button"
                             onClick={() => setIsSystemCategoriesExpanded(!isSystemCategoriesExpanded)}
-                            className="w-full flex items-center justify-between pt-4 pb-1.5 pl-3.5 pr-2 group/header text-left cursor-pointer"
+                            className="w-full flex items-center justify-between pt-4 pb-1.5 pl-3.5 pr-2 text-left cursor-pointer"
                           >
                             <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">System Categories</p>
-                            <ChevronDown className={`w-3.5 h-3.5 text-slate-400 group-hover/header:text-slate-900 dark:group-hover/header:text-white transition-transform duration-200 ${isSystemCategoriesExpanded ? 'rotate-0' : '-rotate-90'}`} />
+                            <ChevronDown className={`w-3.5 h-3.5 text-slate-400 ${isSystemCategoriesExpanded ? 'rotate-0' : '-rotate-90'}`} />
                           </button>
                         )}
-                        <div className={`space-y-1 transition-all duration-300 overflow-hidden ${isSystemCategoriesExpanded || isActuallyCollapsed ? 'max-h-[350px] opacity-100 visible' : 'max-h-0 opacity-0 invisible pointer-events-none'}`}>
-                          {['admin', 'sub-admin'].includes(currentUser.role) && (
-                            <motion.button
+                        <div className={`space-y-1 overflow-hidden ${isSystemCategoriesExpanded || isActuallyCollapsed ? 'max-h-[350px] opacity-100 visible' : 'max-h-0 opacity-0 invisible pointer-events-none'}`}>
+                          {canUserPublishCourses(currentUser) && (
+                            <button
                               type="button"
                               onClick={() => {
                                 setActiveTab('courses-directory');
@@ -5334,114 +5207,74 @@ function AppContent() {
                                 setScheduleShowBatchManager(false);
                                 if (window.innerWidth < 768) setIsSidebarCollapsed(true);
                               }}
-                              whileHover={{ x: isActuallyCollapsed ? 0 : 6 }}
-                              whileTap={{ scale: 0.98 }}
-                              transition={{ type: 'spring', stiffness: 400, damping: 25 }}
-                              className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none transition-colors duration-200 ${
+                              className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none ${
                                 activeTab === 'courses-directory'
-                                  ? 'text-slate-900 dark:text-white font-bold shadow-sm'
-                                  : 'text-slate-500 dark:text-gray-400 hover:text-slate-900 dark:hover:text-gray-100 border border-transparent'
+                                  ? 'text-slate-900 dark:text-white font-bold bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 shadow-xs'
+                                  : 'text-slate-500 dark:text-gray-400 border border-transparent'
                               }`}
                               title={isActuallyCollapsed ? "Academic Course Roadmap" : undefined}
                             >
-                              {activeTab === 'courses-directory' && (
-                                <motion.div
-                                  layoutId="active-nav-pill"
-                                  className="absolute inset-0 bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 rounded-xl -z-10 shadow-xs"
-                                  transition={{ type: "spring", stiffness: 380, damping: 30 }}
-                                />
-                              )}
                               <BookOpen className="w-4 h-4 flex-shrink-0" />
-                              {!isActuallyCollapsed && <span className="truncate animate-fadeIn">Academic Course Roadmap</span>}
-                            </motion.button>
+                              {!isActuallyCollapsed && <span className="truncate">Academic Course Roadmap</span>}
+                            </button>
                           )}
 
-                          <motion.button
+                          <button
                             type="button"
                             onClick={() => {
                               setActiveTab('reports');
                               if (window.innerWidth < 768) setIsSidebarCollapsed(true);
                             }}
-                            whileHover={{ x: isActuallyCollapsed ? 0 : 6 }}
-                            whileTap={{ scale: 0.98 }}
-                            transition={{ type: 'spring', stiffness: 400, damping: 25 }}
-                            className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none transition-colors duration-200 ${
+                            className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none ${
                               activeTab === 'reports'
-                                ? 'text-slate-900 dark:text-white font-bold shadow-sm'
-                                : 'text-slate-500 dark:text-gray-400 hover:text-slate-900 dark:hover:text-gray-100 border border-transparent'
+                                ? 'text-slate-900 dark:text-white font-bold bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 shadow-xs'
+                                : 'text-slate-500 dark:text-gray-400 border border-transparent'
                             }`}
                             title={isActuallyCollapsed ? "Reports & Analytics" : undefined}
                           >
-                            {activeTab === 'reports' && (
-                              <motion.div
-                                layoutId="active-nav-pill"
-                                className="absolute inset-0 bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 rounded-xl -z-10 shadow-xs"
-                                transition={{ type: "spring", stiffness: 380, damping: 30 }}
-                              />
-                            )}
                             <BarChart3 className="w-4 h-4 flex-shrink-0" />
-                            {!isActuallyCollapsed && <span className="truncate animate-fadeIn">Reports & Analytics</span>}
-                          </motion.button>
+                            {!isActuallyCollapsed && <span className="truncate">Reports & Analytics</span>}
+                          </button>
 
-                          <motion.button
+                          <button
                             type="button"
                             onClick={() => {
                               setActiveTab('inbox');
                               if (window.innerWidth < 768) setIsSidebarCollapsed(true);
                             }}
-                            whileHover={{ x: isActuallyCollapsed ? 0 : 6 }}
-                            whileTap={{ scale: 0.98 }}
-                            transition={{ type: 'spring', stiffness: 400, damping: 25 }}
-                            className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none transition-colors duration-200 ${
+                            className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none ${
                               activeTab === 'inbox'
-                                ? 'text-slate-900 dark:text-white font-bold shadow-sm'
-                                : 'text-slate-500 dark:text-gray-400 hover:text-slate-900 dark:hover:text-gray-100 border border-transparent'
+                                ? 'text-slate-900 dark:text-white font-bold bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 shadow-xs'
+                                : 'text-slate-500 dark:text-gray-400 border border-transparent'
                             }`}
                             title={isActuallyCollapsed ? "Secure Mailbox" : undefined}
                           >
-                            {activeTab === 'inbox' && (
-                              <motion.div
-                                layoutId="active-nav-pill"
-                                className="absolute inset-0 bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 rounded-xl -z-10 shadow-xs"
-                                transition={{ type: "spring", stiffness: 380, damping: 30 }}
-                              />
-                            )}
                             <Mail className="w-4 h-4 flex-shrink-0" />
-                            {!isActuallyCollapsed && <span className="truncate animate-fadeIn">Secure Mailbox</span>}
+                            {!isActuallyCollapsed && <span className="truncate">Secure Mailbox</span>}
                             {simulatedEmails.filter(m => m.to.toLowerCase() === currentUser.email.toLowerCase()).length > 0 && (
-                              <span className={`absolute ${isActuallyCollapsed ? 'top-1 right-1' : 'right-3.5 top-1/2 -translate-y-1/2'} min-w-[16px] h-4 leading-none text-sm font-mono font-bold bg-blue-500 text-white px-1 rounded-full flex items-center justify-center border border-white dark:border-[#161618] transition-all`}>
+                              <span className={`absolute ${isActuallyCollapsed ? 'top-1 right-1' : 'right-3.5 top-1/2 -translate-y-1/2'} min-w-[16px] h-4 leading-none text-sm font-mono font-bold bg-blue-500 text-white px-1 rounded-full flex items-center justify-center border border-white dark:border-[#161618]`}>
                                 {simulatedEmails.filter(m => m.to.toLowerCase() === currentUser.email.toLowerCase()).length}
                               </span>
                             )}
-                          </motion.button>
+                          </button>
 
                           {currentUser.role === 'admin' && (
-                            <motion.button
+                            <button
                               type="button"
                               onClick={() => {
                                 setActiveTab('backup');
                                 if (window.innerWidth < 768) setIsSidebarCollapsed(true);
                               }}
-                              whileHover={{ x: isActuallyCollapsed ? 0 : 6 }}
-                              whileTap={{ scale: 0.98 }}
-                              transition={{ type: 'spring', stiffness: 400, damping: 25 }}
-                              className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none transition-colors duration-200 ${
+                              className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none ${
                                 activeTab === 'backup'
-                                  ? 'text-slate-900 dark:text-white font-bold shadow-sm'
-                                  : 'text-slate-500 dark:text-gray-400 hover:text-slate-900 dark:hover:text-gray-100 border border-transparent'
+                                  ? 'text-slate-900 dark:text-white font-bold bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 shadow-xs'
+                                  : 'text-slate-500 dark:text-gray-400 border border-transparent'
                               }`}
                               title={isActuallyCollapsed ? "Secure Backups" : undefined}
                             >
-                              {activeTab === 'backup' && (
-                                <motion.div
-                                  layoutId="active-nav-pill"
-                                  className="absolute inset-0 bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 rounded-xl -z-10 shadow-xs"
-                                  transition={{ type: "spring", stiffness: 380, damping: 30 }}
-                                />
-                              )}
                               <CloudLightning className="w-4 h-4 flex-shrink-0" />
-                              {!isActuallyCollapsed && <span className="truncate animate-fadeIn">Secure Backups</span>}
-                            </motion.button>
+                              {!isActuallyCollapsed && <span className="truncate">Secure Backups</span>}
+                            </button>
                           )}
                         </div>
                       </div>
@@ -5452,18 +5285,15 @@ function AppContent() {
                 {/* Install App & Logout anchor workspace */}
                 <div className="pt-2 border-t border-slate-100 dark:border-white/5 space-y-2">
                   <PWAInstallButton compact={isActuallyCollapsed} className="w-full" />
-                  <motion.button
+                  <button
                     type="button"
                     onClick={() => handleLogout()}
-                    whileHover={{ scale: 1.02 }}
-                    whileTap={{ scale: 0.98 }}
-                    transition={{ type: 'spring', stiffness: 400, damping: 25 }}
-                    className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-3' : 'gap-3.5 px-3.5 py-3'} rounded-xl border border-slate-100 dark:border-white/5 hover:bg-slate-50 dark:hover:bg-white/[0.03] hover:text-slate-900 dark:hover:text-white font-bold text-xs text-slate-550 dark:text-gray-400 transition cursor-pointer`}
+                    className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-3' : 'gap-3.5 px-3.5 py-3'} rounded-xl border border-slate-100 dark:border-white/5 font-bold text-xs text-slate-550 dark:text-gray-400 cursor-pointer`}
                     title={isActuallyCollapsed ? "Change Simulator Role" : undefined}
                   >
                     <LogOut className="w-4 h-4 text-slate-400 flex-shrink-0" />
-                    {!isActuallyCollapsed && <span className="truncate animate-fadeIn">Change Simulator Role</span>}
-                  </motion.button>
+                    {!isActuallyCollapsed && <span className="truncate">Change Simulator Role</span>}
+                  </button>
                 </div>
               </div>
             </div>
@@ -6703,13 +6533,13 @@ function AppContent() {
 
                   {currentUser.role === 'instructor' && (
                     <>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
+                      <div className={`grid grid-cols-1 ${canUserPublishCourses(currentUser) ? 'md:grid-cols-3' : 'md:grid-cols-2'} gap-4 mb-8`}>
                         <div className="bg-white dark:bg-[#0B0C10] border border-slate-200/80 dark:border-white/10 rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow">
                           <p className="text-sm text-slate-500 dark:text-gray-400 font-medium">Live Sessions</p>
                           <p className="text-3xl font-semibold text-slate-900 dark:text-white mt-2 mb-4">
                             {schedules.filter(s => s.instructorId === currentUser.id && s.status === 'scheduled').length}
                           </p>
-                          <button onClick={() => setActiveTab('schedule')} className="text-[13px] font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center gap-1 transition-colors animate-pulseFast">
+                          <button onClick={() => setActiveTab('schedule')} className="text-[13px] font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center gap-1 transition-colors animate-pulseFast cursor-pointer">
                             Manage schedule <ChevronRight className="w-3.5 h-3.5" />
                           </button>
                         </div>
@@ -6719,10 +6549,45 @@ function AppContent() {
                           <p className="text-3xl font-semibold text-slate-900 dark:text-white mt-2 mb-4">
                             {progressRecords.filter(r => r.instructorId === currentUser.id).length}
                           </p>
-                          <button onClick={() => setActiveTab('progress')} className="text-[13px] font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center gap-1 transition-colors">
+                          <button onClick={() => setActiveTab('progress')} className="text-[13px] font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center gap-1 transition-colors cursor-pointer">
                             Open gradebook <ChevronRight className="w-3.5 h-3.5" />
                           </button>
                         </div>
+
+                        {canUserPublishCourses(currentUser) && (
+                          <div className="bg-white dark:bg-[#0B0C10] border border-amber-500/25 dark:border-amber-500/20 rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow">
+                            <div className="flex items-center justify-between">
+                              <p className="text-sm text-slate-500 dark:text-gray-400 font-medium">Published Courses</p>
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
+                                Publish Permitted
+                              </span>
+                            </div>
+                            <p className="text-3xl font-semibold text-slate-900 dark:text-white mt-2 mb-4">
+                              {courses.length}
+                            </p>
+                            <div className="flex items-center justify-between gap-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setActiveTab('schedule');
+                                  setScheduleShowCourseDashboard(true);
+                                  setScheduleShowAddForm(false);
+                                  setScheduleShowBatchManager(false);
+                                }}
+                                className="text-[13px] font-bold text-amber-600 dark:text-amber-400 hover:text-amber-700 dark:hover:text-amber-300 flex items-center gap-1 transition-colors cursor-pointer"
+                              >
+                                Publish / Push Course <ChevronRight className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setActiveTab('courses-directory')}
+                                className="text-[12px] font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
+                              >
+                                Directory
+                              </button>
+                            </div>
+                          </div>
+                        )}
                       </div>
 
                       {/* Your Schedule Section */}
@@ -7053,9 +6918,9 @@ function AppContent() {
             {activeTab === 'enrollments' && (
               <EnrollmentManager
                 currentUser={currentUser}
-                students={users.filter(u => u.role === 'student')}
-                instructors={users.filter(u => u.role === 'instructor')}
-                subAdmins={users.filter(u => u.role === 'sub-admin')}
+                students={studentUsers}
+                instructors={instructorUsers}
+                subAdmins={subAdminUsers}
                 schedules={schedules}
                 batches={batches}
                 courses={courses}
@@ -7080,8 +6945,8 @@ function AppContent() {
               <ScheduleManager
                 currentUser={currentUser}
                 schedules={schedules}
-                instructors={users.filter(u => u.role === 'instructor')}
-                students={users.filter(u => u.role === 'student')}
+                instructors={instructorUsers}
+                students={studentUsers}
                 batches={batches}
                 courses={courses}
                 masterCourses={masterCourses}
@@ -7120,8 +6985,8 @@ function AppContent() {
               <ScheduleManager
                 currentUser={currentUser}
                 schedules={schedules}
-                instructors={users.filter(u => u.role === 'instructor')}
-                students={users.filter(u => u.role === 'student')}
+                instructors={instructorUsers}
+                students={studentUsers}
                 batches={batches}
                 courses={courses}
                 masterCourses={masterCourses}
@@ -7175,7 +7040,7 @@ function AppContent() {
               <GoogleClassroomHub currentUser={currentUser} />
             )}
 
-            {activeTab === 'courses-directory' && ['admin', 'sub-admin'].includes(currentUser.role) && (
+            {activeTab === 'courses-directory' && canUserPublishCourses(currentUser) && (
               <CourseDirectory
                 currentUser={currentUser}
                 courses={courses}
@@ -7193,7 +7058,7 @@ function AppContent() {
             {activeTab === 'progress' && (
               <ProgressTracker
                 currentUser={currentUser}
-                students={users.filter(u => u.role === 'student')}
+                students={studentUsers}
                 courses={courses}
                 schedules={schedules}
                 progressRecords={progressRecords}
@@ -7210,7 +7075,7 @@ function AppContent() {
               <ReportingDashboard
                 currentUser={currentUser}
                 users={users}
-                students={users.filter(u => u.role === 'student')}
+                students={studentUsers}
                 schedules={schedules}
                 progressRecords={progressRecords}
                 batches={batches}
@@ -7229,8 +7094,8 @@ function AppContent() {
 
             {activeTab === 'backup' && currentUser.role === 'admin' && (
               <CloudBackup
-                students={users.filter(u => u.role === 'student')}
-                instructors={users.filter(u => u.role === 'instructor')}
+                students={studentUsers}
+                instructors={instructorUsers}
                 schedules={schedules}
                 progressRecords={progressRecords}
                 backupHistory={backupHistory}
@@ -7290,7 +7155,7 @@ function AppContent() {
             {activeTab === 'profile' && (
               <ProfileSettings
                 currentUser={currentUser}
-                instructors={users.filter(u => u.role === 'instructor')}
+                instructors={instructorUsers}
                 onUpdateProfile={handleUpdateProfile}
                 onTriggerToast={triggerToast}
                 users={users}

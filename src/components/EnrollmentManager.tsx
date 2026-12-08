@@ -156,6 +156,8 @@ export default function EnrollmentManager({
   const [newSpecialization, setNewSpecialization] = useState('');
   const [newInstructorUsername, setNewInstructorUsername] = useState('');
   const [newInstructorPassword, setNewInstructorPassword] = useState('');
+  const [newInstructorCanPublish, setNewInstructorCanPublish] = useState(true);
+  const [editInstructorCanPublish, setEditInstructorCanPublish] = useState(true);
 
   // Class enrollment state
   const [enrollmentStudentId, setEnrollmentStudentId] = useState<string | null>(null);
@@ -199,7 +201,8 @@ export default function EnrollmentManager({
           specialization: newSpecialization || undefined,
           username: newInstructorUsername,
           password: newInstructorPassword,
-          avatarUrl: newAvatarUrl || undefined
+          avatarUrl: newAvatarUrl || undefined,
+          canPublishCourses: newInstructorCanPublish
         });
       }
 
@@ -212,6 +215,7 @@ export default function EnrollmentManager({
       setNewSpecialization('');
       setNewInstructorUsername('');
       setNewInstructorPassword('');
+      setNewInstructorCanPublish(true);
       setNewAvatarUrl('');
       setNewAvatarError('');
       setShowAddForm(false);
@@ -905,6 +909,20 @@ export default function EnrollmentManager({
                         className="w-full px-3 py-2 text-xs border border-slate-200 dark:border-slate-800 rounded-xl bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 "
                       />
                     </div>
+
+                    <div className="md:col-span-2 lg:col-span-4">
+                      <label className="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.02] cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={newInstructorCanPublish}
+                          onChange={e => setNewInstructorCanPublish(e.target.checked)}
+                          className="w-4 h-4 rounded text-amber-500 focus:ring-amber-500/30 cursor-pointer"
+                        />
+                        <span className="text-xs font-bold text-slate-700 dark:text-zinc-200">
+                          Allow Course & Batch Publishing (Instructor can push courses, batches, and admission exams from Instructor Panel)
+                        </span>
+                      </label>
+                    </div>
                   </>
                 ) : addFormType === 'sub-admin' ? (
                   <>
@@ -1459,7 +1477,7 @@ export default function EnrollmentManager({
                                   ₹{(student.paidAmount || displayFee).toLocaleString('en-IN')} Paid
                                   {isMonthly ? ` • M${studentAccess.currentBillingCycle}` : ''}
                                 </span>
-                                {['admin', 'sub-admin'].includes(currentUser.role) && <Pencil className="w-2.5 h-2.5 opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />}
+                                {['admin', 'sub-admin'].includes(currentUser.role) && <Pencil className="w-2.5 h-2.5 opacity-75 shrink-0" />}
                               </button>
                             );
                           }
@@ -1490,7 +1508,7 @@ export default function EnrollmentManager({
                                   ? `${studentAccess.lockReason === 'monthly-due' ? `M${studentAccess.currentBillingCycle} Due` : 'Monthly Unpaid'} (₹${displayFee.toLocaleString('en-IN')}/mo)`
                                   : `Unpaid (₹${displayFee.toLocaleString('en-IN')})`}
                               </span>
-                              {['admin', 'sub-admin'].includes(currentUser.role) && <Pencil className="w-2.5 h-2.5 opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />}
+                              {['admin', 'sub-admin'].includes(currentUser.role) && <Pencil className="w-2.5 h-2.5 opacity-75 shrink-0" />}
                             </button>
                           );
                         })()}
@@ -1604,54 +1622,52 @@ export default function EnrollmentManager({
                           {joinedRelative}
                         </span>
 
-                        {['admin', 'sub-admin', 'instructor'].includes(currentUser.role) && (
-                          <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition whitespace-nowrap">
-                            {['admin', 'sub-admin'].includes(currentUser.role) && (
-                              <button
-                                onClick={() => {
-                                  setEditingStudent(student);
-                                  setEditName(student.name || '');
-                                  setEditEmail(student.email || '');
-                                  setEditAssignedInstructorId(student.assignedInstructorId || '');
-                                  setEditFatherName(student.fatherName || '');
-                                  setEditAddress(student.address || '');
-                                  setEditLastQualification(student.lastQualification || '');
-                                  setEditGender(student.gender || '');
-                                  setEditDob(student.dob || '');
-                                  setEditAvatarUrl(student.avatarUrl || '');
-                                  setEditUsername(student.username || '');
-                                  setEditPassword(student.password || '');
-                                  setEditBatch(student.batch || 'Batch A');
-                                  setEditCourse(student.course || '');
-                                  setEditPaymentStatus(student.paymentStatus || 'pending');
-                                  setEditPhoneError('');
-                                  setEditFatherPhoneError('');
- 
-                                  if (student.phone) {
-                                    const match = COUNTRY_PHONE_CONFIGS.find(cfg => student.phone?.startsWith(cfg.code));
-                                    setEditPhonePrefix(match ? match.code : '+91');
-                                    setEditPhoneRaw(match ? student.phone.slice(match.code.length) : student.phone);
-                                  } else {
-                                    setEditPhoneRaw('');
-                                    setEditPhonePrefix('+91');
-                                  }
- 
-                                  if (student.fatherPhone) {
-                                    const match = COUNTRY_PHONE_CONFIGS.find(cfg => student.fatherPhone?.startsWith(cfg.code));
-                                    setEditFatherPhonePrefix(match ? match.code : '+91');
-                                    setEditFatherPhoneRaw(match ? student.fatherPhone.slice(match.code.length) : student.fatherPhone);
-                                  } else {
-                                    setEditFatherPhoneRaw('');
-                                    setEditFatherPhonePrefix('+91');
-                                  }
-                                }}
-                                className="p-1.5 hover:bg-amber-500/10 text-slate-400 hover:text-amber-500 rounded-lg transition"
-                                title="Edit Student Details"
-                              >
-                                <Pencil className="w-3.5 h-3.5" />
-                              </button>
-                            )}
-                            {['admin', 'sub-admin'].includes(currentUser.role) && onImpersonateStudent && (
+                        {['admin', 'sub-admin'].includes(currentUser.role) && (
+                          <div className="flex items-center gap-1 whitespace-nowrap">
+                            <button
+                              onClick={() => {
+                                setEditingStudent(student);
+                                setEditName(student.name || '');
+                                setEditEmail(student.email || '');
+                                setEditAssignedInstructorId(student.assignedInstructorId || '');
+                                setEditFatherName(student.fatherName || '');
+                                setEditAddress(student.address || '');
+                                setEditLastQualification(student.lastQualification || '');
+                                setEditGender(student.gender || '');
+                                setEditDob(student.dob || '');
+                                setEditAvatarUrl(student.avatarUrl || '');
+                                setEditUsername(student.username || '');
+                                setEditPassword(student.password || '');
+                                setEditBatch(student.batch || 'Batch A');
+                                setEditCourse(student.course || '');
+                                setEditPaymentStatus(student.paymentStatus || 'pending');
+                                setEditPhoneError('');
+                                setEditFatherPhoneError('');
+
+                                if (student.phone) {
+                                  const match = COUNTRY_PHONE_CONFIGS.find(cfg => student.phone?.startsWith(cfg.code));
+                                  setEditPhonePrefix(match ? match.code : '+91');
+                                  setEditPhoneRaw(match ? student.phone.slice(match.code.length) : student.phone);
+                                } else {
+                                  setEditPhoneRaw('');
+                                  setEditPhonePrefix('+91');
+                                }
+
+                                if (student.fatherPhone) {
+                                  const match = COUNTRY_PHONE_CONFIGS.find(cfg => student.fatherPhone?.startsWith(cfg.code));
+                                  setEditFatherPhonePrefix(match ? match.code : '+91');
+                                  setEditFatherPhoneRaw(match ? student.fatherPhone.slice(match.code.length) : student.fatherPhone);
+                                } else {
+                                  setEditFatherPhoneRaw('');
+                                  setEditFatherPhonePrefix('+91');
+                                }
+                              }}
+                              className="p-1.5 hover:bg-amber-500/10 text-slate-400 hover:text-amber-500 rounded-lg transition"
+                              title="Edit Student Details"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                            {onImpersonateStudent && (
                               <button
                                 onClick={() => onImpersonateStudent(student)}
                                 className="p-1.5 hover:bg-indigo-500/10 text-slate-400 hover:text-indigo-500 rounded-lg transition cursor-pointer"
@@ -1745,10 +1761,37 @@ export default function EnrollmentManager({
                       </div>
 
                       {/* STATUS Column */}
-                      <div className="col-span-3 md:col-span-2">
+                      <div className="col-span-3 md:col-span-2 flex flex-col items-start gap-1">
                         <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400">
                           Faculty
                         </span>
+                        {['admin', 'sub-admin'].includes(currentUser.role) && onUpdateStudent ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onUpdateStudent({
+                                ...ins,
+                                canPublishCourses: ins.canPublishCourses === false ? true : false,
+                              })
+                            }
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border transition cursor-pointer ${
+                              ins.canPublishCourses !== false
+                                ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/20 hover:bg-emerald-100'
+                                : 'bg-slate-100 dark:bg-white/5 text-slate-500 dark:text-zinc-400 border-slate-200 dark:border-white/10 hover:bg-slate-200'
+                            }`}
+                            title="Click to toggle course publishing permission for this instructor"
+                          >
+                            {ins.canPublishCourses !== false ? 'Can Publish Courses' : 'Publish Locked'}
+                          </button>
+                        ) : (
+                          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                            ins.canPublishCourses !== false
+                              ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
+                              : 'bg-slate-100 dark:bg-white/5 text-slate-500 dark:text-zinc-400'
+                          }`}>
+                            {ins.canPublishCourses !== false ? 'Can Publish Courses' : 'Publish Locked'}
+                          </span>
+                        )}
                       </div>
 
                       {/* SUBJECT/Specialization Column */}
@@ -1768,7 +1811,7 @@ export default function EnrollmentManager({
                         </span>
 
                         {['admin', 'sub-admin'].includes(currentUser.role) && (
-                          <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition whitespace-nowrap">
+                          <div className="flex items-center gap-1 whitespace-nowrap">
                             <button
                               onClick={() => {
                                 setEditingStudent(ins);
@@ -1778,6 +1821,7 @@ export default function EnrollmentManager({
                                 setEditPassword(ins.password || '');
                                 setEditSpecialization(ins.specialization || '');
                                 setEditAvatarUrl(ins.avatarUrl || '');
+                                setEditInstructorCanPublish(ins.canPublishCourses !== false);
                                 
                                 if (ins.phone) {
                                   const match = COUNTRY_PHONE_CONFIGS.find(cfg => ins.phone?.startsWith(cfg.code));
@@ -1902,7 +1946,7 @@ export default function EnrollmentManager({
                         </span>
 
                         {currentUser.role === 'admin' && (
-                          <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition whitespace-nowrap">
+                          <div className="flex items-center gap-1 whitespace-nowrap">
                             <button
                               onClick={() => {
                                 setEditingStudent(sa);
@@ -2013,24 +2057,28 @@ export default function EnrollmentManager({
                     batch: editBatch,
                     course: editCourse || undefined,
                     specialization: editSpecialization.trim() || undefined,
+                    canPublishCourses: editingStudent.role === 'instructor' ? editInstructorCanPublish : editingStudent.canPublishCourses,
                   };
-                  const editAccess = getStudentPaymentAccess(baseUpdated, courses);
-                  const updatedStudent: UserAccount =
-                    editPaymentStatus === 'paid'
-                      ? (editingStudent.paymentStatus === 'paid' && !editAccess.isLocked
-                          ? {
-                              ...baseUpdated,
-                              paymentStatus: 'paid',
-                              paidAmount: editingStudent.paidAmount || editAccess.payableAmount,
-                              paymentId: editingStudent.paymentId || 'ADMIN_VERIFIED',
-                            }
-                          : buildPaidUserUpdate(
-                              baseUpdated,
-                              courses,
-                              editAccess.payableAmount,
-                              editingStudent.paymentId || `ADMIN_VERIFIED_${Math.random().toString(36).substr(2, 9).toUpperCase()}`
-                            ))
-                      : buildLockedMonthlyUserUpdate(baseUpdated);
+                  let updatedStudent: UserAccount = baseUpdated;
+                  if (editingStudent.role === 'student') {
+                    const editAccess = getStudentPaymentAccess(baseUpdated, courses);
+                    updatedStudent =
+                      editPaymentStatus === 'paid'
+                        ? (editingStudent.paymentStatus === 'paid' && !editAccess.isLocked
+                            ? {
+                                ...baseUpdated,
+                                paymentStatus: 'paid',
+                                paidAmount: editingStudent.paidAmount || editAccess.payableAmount,
+                                paymentId: editingStudent.paymentId || 'ADMIN_VERIFIED',
+                              }
+                            : buildPaidUserUpdate(
+                                baseUpdated,
+                                courses,
+                                editAccess.payableAmount,
+                                editingStudent.paymentId || `ADMIN_VERIFIED_${Math.random().toString(36).substr(2, 9).toUpperCase()}`
+                              ))
+                        : buildLockedMonthlyUserUpdate(baseUpdated);
+                  }
 
                   setPendingStudentUpdate(updatedStudent);
                 }}
@@ -2089,16 +2137,31 @@ export default function EnrollmentManager({
 
                   {/* Instructor only fields */}
                   {editingStudent.role === 'instructor' && (
-                    <div className="space-y-1">
-                      <label className="text-xs  text-slate-500 dark:text-gray-400  font-semibold">Specialization</label>
-                      <input
-                        type="text"
-                        value={editSpecialization}
-                        onChange={e => setEditSpecialization(e.target.value)}
-                        placeholder="e.g. Advanced AI Models"
-                        className="w-full px-3 py-2 bg-slate-50 dark:bg-[#070708] border border-slate-200 dark:border-white/5 rounded-xl text-slate-800 dark:text-gray-100 font-sans focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 focus:outline-none"
-                      />
-                    </div>
+                    <>
+                      <div className="space-y-1">
+                        <label className="text-xs  text-slate-500 dark:text-gray-400  font-semibold">Specialization</label>
+                        <input
+                          type="text"
+                          value={editSpecialization}
+                          onChange={e => setEditSpecialization(e.target.value)}
+                          placeholder="e.g. Advanced AI Models"
+                          className="w-full px-3 py-2 bg-slate-50 dark:bg-[#070708] border border-slate-200 dark:border-white/5 rounded-xl text-slate-800 dark:text-gray-100 font-sans focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 focus:outline-none"
+                        />
+                      </div>
+                      <div className="md:col-span-2">
+                        <label className="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.02] cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            checked={editInstructorCanPublish}
+                            onChange={e => setEditInstructorCanPublish(e.target.checked)}
+                            className="w-4 h-4 rounded text-amber-500 focus:ring-amber-500/30 cursor-pointer"
+                          />
+                          <span className="text-xs font-bold text-slate-700 dark:text-zinc-200">
+                            Allow Course & Batch Publishing (Instructor Panel)
+                          </span>
+                        </label>
+                      </div>
+                    </>
                   )}
 
                   {/* Student only fields */}
@@ -2377,7 +2440,9 @@ export default function EnrollmentManager({
                     type="button"
                     onClick={() => {
                       if (userToDelete.role === 'student') {
-                        onRemoveStudent(userToDelete.id);
+                        if (['admin', 'sub-admin'].includes(currentUser.role)) {
+                          onRemoveStudent(userToDelete.id);
+                        }
                       } else if (userToDelete.role === 'instructor') {
                         if (onRemoveInstructor) onRemoveInstructor(userToDelete.id);
                       } else if (userToDelete.role === 'sub-admin') {

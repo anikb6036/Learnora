@@ -51,6 +51,7 @@ export interface UserAccount {
     nextDueDate?: string;
   }[];
   voiceNotes?: VoiceNote[]; // Voice notes transcribed by Web Speech API
+  canPublishCourses?: boolean; // Permission for instructors to publish/push courses & exams
 }
 
 export interface RegistrationRequest {
