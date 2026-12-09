@@ -551,7 +551,7 @@ export default function ScheduleManager({
         )
       ];
 
-  // Pre-select instructor if current logged in user has the role 'instructor'
+  // Pre-select instructor and assigned course if current logged in user has the role 'instructor'
   React.useEffect(() => {
     if (currentUser && currentUser.role === 'instructor') {
       const match = instructors.find(i => i.id === currentUser.id || i.email === currentUser.email);
@@ -560,8 +560,15 @@ export default function ScheduleManager({
       } else if (currentUser.id) {
         setInstructorId(currentUser.id);
       }
+      if (!editingSchedule && (!classCourse || classCourse === 'All')) {
+        if (uniqueActiveCourseNames.length > 0) {
+          setClassCourse(uniqueActiveCourseNames[0]);
+        } else {
+          setClassCourse('');
+        }
+      }
     }
-  }, [currentUser, instructors]);
+  }, [currentUser, instructors, editingSchedule, classCourse, uniqueActiveCourseNames]);
 
   // State for internal delete confirmation
   const [courseToDelete, setCourseToDelete] = useState<Course | null>(null);
@@ -603,7 +610,11 @@ export default function ScheduleManager({
     setMaxStudents('10');
     setLocation('');
     setClassBatch('All');
-    setClassCourse('All');
+    setClassCourse(
+      currentUser?.role === 'instructor'
+        ? (uniqueActiveCourseNames[0] || '')
+        : 'All'
+    );
     setMeetingType('own_classroom');
     setMeetingLink('');
     setMeetSpaceName('');
@@ -670,6 +681,7 @@ export default function ScheduleManager({
         ? (location || (meetCode ? `Google Meet (${meetCode})` : meetingLink))
         : (location || meetingLink);
     if (!title || !instructorId || !finalLocation) return;
+    if (currentUser?.role === 'instructor' && (!classCourse || classCourse === 'All')) return;
 
     const chosenInstructor = instructors.find(i => i.id === instructorId);
     if (!chosenInstructor) return;
@@ -729,7 +741,11 @@ export default function ScheduleManager({
     setMaxStudents('10');
     setLocation('');
     setClassBatch('All');
-    setClassCourse('All');
+    setClassCourse(
+      currentUser?.role === 'instructor'
+        ? (uniqueActiveCourseNames[0] || '')
+        : 'All'
+    );
     setMeetingType('own_classroom');
     setMeetingLink('');
     setMeetSpaceName('');
@@ -1089,6 +1105,24 @@ export default function ScheduleManager({
 
       if (!matchesCourse) {
         return false;
+      }
+    } else if (currentUser.role === 'instructor') {
+      if (!cl.course || cl.course === 'All') {
+        if (cl.instructorId !== currentUser.id) return false;
+      } else {
+        const matchesAssignedCourse = visibleDashboardCourses.some(c => {
+          const clCourseClean = cl.course!.trim().replace(/\.+$/, '').toLowerCase();
+          const cName = c.name.trim().replace(/\.+$/, '').toLowerCase();
+          const cCode = c.code?.trim().toLowerCase() || '';
+          const cId = c.id?.trim().toLowerCase() || '';
+          const nameMatched = clCourseClean === cName || clCourseClean === cId || (Boolean(cCode) && clCourseClean === cCode);
+          if (!nameMatched) return false;
+          if (cl.batch && cl.batch !== 'All' && c.batchNumber) {
+            return cl.batch.trim().toLowerCase() === c.batchNumber.trim().toLowerCase();
+          }
+          return true;
+        });
+        if (!matchesAssignedCourse) return false;
       }
     }
 
@@ -3196,7 +3230,13 @@ export default function ScheduleManager({
                     }}
                     className="w-full px-3 py-2 text-xs border border-slate-200 dark:border-white/5 rounded-xl bg-white dark:bg-[#0A0A0B] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500/20"
                   >
-                    <option value="All">All Courses</option>
+                    {currentUser.role === 'instructor' ? (
+                      uniqueActiveCourseNames.length === 0 ? (
+                        <option value="">No Assigned Courses</option>
+                      ) : null
+                    ) : (
+                      <option value="All">All Courses</option>
+                    )}
                     {uniqueActiveCourseNames.map(courseName => (
                       <option key={courseName} value={courseName}>{courseName}</option>
                     ))}
@@ -3489,7 +3529,7 @@ export default function ScheduleManager({
               className="px-3 py-2.5 text-xs bg-[#f4f4f5]/60 dark:bg-zinc-900/40 border border-slate-200/40 dark:border-white/5 rounded-xl text-slate-650 dark:text-zinc-300 focus:outline-none focus:ring-2 focus:ring-amber-500/20 cursor-pointer font-medium font-sans"
             >
               <option value="all">All Active Courses</option>
-              {Array.from(new Set(courses.filter(c => c.status !== 'completed').map(c => c.name))).map(courseName => (
+              {Array.from(new Set(visibleDashboardCourses.filter(c => c.status !== 'completed').map(c => c.name))).map(courseName => (
                 <option key={courseName} value={courseName}>{courseName}</option>
               ))}
             </select>
@@ -3502,11 +3542,11 @@ export default function ScheduleManager({
             >
               <option value="all">All Batches</option>
               {courseFilter === 'all' ? (
-                Array.from(new Set(courses.map(c => c.batchNumber).filter(Boolean))).map(batchNumber => (
+                Array.from(new Set(visibleDashboardCourses.map(c => c.batchNumber).filter(Boolean))).map(batchNumber => (
                   <option key={batchNumber} value={batchNumber}>Batch {batchNumber}</option>
                 ))
               ) : (
-                Array.from(new Set(courses.filter(c => c.name === courseFilter).map(c => c.batchNumber).filter(Boolean))).map(batchNumber => (
+                Array.from(new Set(visibleDashboardCourses.filter(c => c.name === courseFilter).map(c => c.batchNumber).filter(Boolean))).map(batchNumber => (
                   <option key={batchNumber} value={batchNumber}>Batch {batchNumber}</option>
                 ))
               )}

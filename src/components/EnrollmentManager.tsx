@@ -1171,6 +1171,7 @@ export default function EnrollmentManager({
                       <label className="text-xs   text-slate-500 dark:text-slate-400 block">Enrolled Professional Course & Batch</label>
                       <select
                         value={newCourse && newBatch ? `${newCourse}::${newBatch}` : newCourse || ''}
+                        required={currentUser.role === 'instructor'}
                         onChange={e => {
                           const val = e.target.value;
                           if (val.includes('::')) {
@@ -1184,7 +1185,13 @@ export default function EnrollmentManager({
                         }}
                         className="w-full px-3 py-2 text-xs border border-slate-200 dark:border-slate-800 rounded-xl bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 font-sans"
                       >
-                        <option value="">-- No Enrolled Course/Optional --</option>
+                        <option value="">
+                          {currentUser.role === 'instructor'
+                            ? courses.filter(c => c.status === 'upcoming' || c.status === 'ongoing').length > 0
+                              ? '-- Select Assigned Course & Batch --'
+                              : '-- No Assigned Active Courses --'
+                            : '-- No Enrolled Course/Optional --'}
+                        </option>
                         {courses.filter(c => c.status === 'upcoming' || c.status === 'ongoing').map(c => (
                           <option key={c.id} value={`${c.name}::${c.batchNumber || ''}`}>{c.name} (Batch: {c.batchNumber || 'stb_001'}){c.status === 'ongoing' ? ' [Ongoing]' : ''}</option>
                         ))}
@@ -1314,9 +1321,9 @@ export default function EnrollmentManager({
                     className="appearance-none pl-3 pr-8 py-2 block border border-slate-200 dark:border-white/5 rounded-lg text-xs bg-white dark:bg-[#0f0f12] text-slate-600 dark:text-gray-300 cursor-pointer focus:outline-none focus:ring-1 focus:ring-amber-500/25 dark:focus:ring-white/20 font-medium transition shadow-2xs"
                   >
                     <option value="all">Course: All</option>
-                    {courses.map(c => (
-                      <option key={c.id} value={c.name}>
-                        {c.name}
+                    {Array.from(new Set(courses.map(c => c.name))).map(courseName => (
+                      <option key={courseName} value={courseName}>
+                        {courseName}
                       </option>
                     ))}
                   </select>

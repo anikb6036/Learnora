@@ -1,4 +1,23 @@
-import { Course, MasterCourse, UserAccount } from '../types';
+import {
+  ClassSchedule,
+  Course,
+  MasterCourse,
+  ProgressRecord,
+  StudentAssignment,
+  StudentEvolution,
+  UserAccount
+} from '../types';
+import { getStudentEnrolledCourse } from './paymentUtils';
+
+export function normalizeBatchToken(val?: string | null): string {
+  const clean = (val || '').trim().toLowerCase();
+  if (!clean) return '';
+  if (clean === 'batch a' || clean === 'batch-1' || clean === 'batch_a') return 'stb_001';
+  if (clean === 'batch b' || clean === 'batch-2' || clean === 'batch_b') return 'stb_002';
+  if (clean === 'batch c' || clean === 'batch-3' || clean === 'batch_c') return 'stb_003';
+  if (clean === 'batch d' || clean === 'batch-4' || clean === 'batch_d') return 'stb_004';
+  return clean;
+}
 
 export function isCourseAssignedToInstructor(
   course: { assignedInstructorIds?: string[]; createdByInstructorId?: string } | null | undefined,
@@ -28,4 +47,161 @@ export function filterMasterCoursesForUser(
     return masterCourses.filter(master => isCourseAssignedToInstructor(master, currentUser.id));
   }
   return masterCourses;
+}
+
+function isCourseNameMatch(courseRef: string, course: Course): boolean {
+  const refClean = courseRef.trim().replace(/\.+$/, '').toLowerCase();
+  if (!refClean) return false;
+  const cId = course.id?.trim().toLowerCase() || '';
+  const cName = course.name?.trim().replace(/\.+$/, '').toLowerCase() || '';
+  const cCode = course.code?.trim().toLowerCase() || '';
+  return refClean === cName || refClean === cId || (Boolean(cCode) && refClean === cCode);
+}
+
+function isBatchMatch(batchRef: string | undefined, course: Course): boolean {
+  const refClean = normalizeBatchToken(batchRef);
+  if (!refClean || refClean === 'all') return true;
+  const cBatch = normalizeBatchToken(course.batchNumber);
+  if (!cBatch) return true;
+  const cCode = course.code?.trim().toLowerCase() || '';
+  const cId = course.id?.trim().toLowerCase() || '';
+  return refClean === cBatch || (Boolean(cCode) && refClean === cCode) || refClean === cId;
+}
+
+export function isStudentEnrolledInCourse(student: UserAccount, course: Course): boolean {
+  if (!student || student.role !== 'student' || !student.course || !course) return false;
+  if (!isCourseNameMatch(student.course, course)) return false;
+  return isBatchMatch(student.batch, course);
+}
+
+export function isStudentEnrolledInInstructorCourses(
+  student: UserAccount,
+  allCourses: Course[],
+  instructorId?: string | null
+): boolean {
+  if (!student || student.role !== 'student' || !instructorId || !student.course) return false;
+
+  const exactMatches = allCourses.filter(c => isStudentEnrolledInCourse(student, c));
+  if (exactMatches.length > 0) {
+    return exactMatches.some(c => isCourseAssignedToInstructor(c, instructorId));
+  }
+
+  // Only fall back to loose matching if student did not specify a batch (avoid leaking across batches)
+  const studentBatchClean = normalizeBatchToken(student.batch);
+  if (!studentBatchClean || studentBatchClean === 'all') {
+    const fallbackCourse = getStudentEnrolledCourse(student, allCourses);
+    if (fallbackCourse) {
+      return isCourseAssignedToInstructor(fallbackCourse, instructorId);
+    }
+  }
+
+  return false;
+}
+
+export function filterStudentsForUser(
+  students: UserAccount[],
+  allCourses: Course[],
+  currentUser?: UserAccount | null
+): UserAccount[] {
+  if (!currentUser || currentUser.role !== 'instructor') return students;
+  return students.filter(student =>
+    isStudentEnrolledInInstructorCourses(student, allCourses, currentUser.id)
+  );
+}
+
+export function filterUsersForUser(
+  users: UserAccount[],
+  allCourses: Course[],
+  currentUser?: UserAccount | null
+): UserAccount[] {
+  if (!currentUser || currentUser.role !== 'instructor') return users;
+  return users.filter(user => {
+    if (user.role !== 'student') return true;
+    return isStudentEnrolledInInstructorCourses(user, allCourses, currentUser.id);
+  });
+}
+
+function doesRecordMatchCourseAndBatch(
+  courseRef: string | undefined,
+  batchRef: string | undefined,
+  course: Course
+): boolean {
+  if (!courseRef || courseRef === 'All') return false;
+  if (!isCourseNameMatch(courseRef, course)) return false;
+  return isBatchMatch(batchRef, course);
+}
+
+export function filterSchedulesForUser(
+  schedules: ClassSchedule[],
+  allCourses: Course[],
+  currentUser?: UserAccount | null
+): ClassSchedule[] {
+  if (!currentUser || currentUser.role !== 'instructor') return schedules;
+  return schedules.filter(cl => {
+    if (!cl.course || cl.course === 'All') {
+      return cl.instructorId === currentUser.id;
+    }
+    const exactCourseMatches = allCourses.filter(c =>
+      doesRecordMatchCourseAndBatch(cl.course, cl.batch, c)
+    );
+    if (exactCourseMatches.length > 0) {
+      return exactCourseMatches.some(c => isCourseAssignedToInstructor(c, currentUser.id));
+    }
+    const nameMatches = allCourses.filter(c => isCourseNameMatch(cl.course!, c));
+    if (nameMatches.length > 0 && (!cl.batch || cl.batch === 'All')) {
+      return nameMatches.some(c => isCourseAssignedToInstructor(c, currentUser.id));
+    }
+    return false;
+  });
+}
+
+export function filterProgressRecordsForUser(
+  progressRecords: ProgressRecord[],
+  scopedStudents: UserAccount[],
+  currentUser?: UserAccount | null
+): ProgressRecord[] {
+  if (!currentUser || currentUser.role !== 'instructor') return progressRecords;
+  const allowedStudentIds = new Set(scopedStudents.map(s => s.id));
+  return progressRecords.filter(rec => allowedStudentIds.has(rec.studentId));
+}
+
+export function filterAssignmentsForUser(
+  assignments: StudentAssignment[],
+  allCourses: Course[],
+  currentUser?: UserAccount | null
+): StudentAssignment[] {
+  if (!currentUser || currentUser.role !== 'instructor') return assignments;
+  return assignments.filter(asg => {
+    if (!asg.course || asg.course === 'All') {
+      return asg.instructorId === currentUser.id;
+    }
+    const exactCourseMatches = allCourses.filter(c =>
+      doesRecordMatchCourseAndBatch(asg.course, asg.batch, c)
+    );
+    if (exactCourseMatches.length > 0) {
+      return exactCourseMatches.some(c => isCourseAssignedToInstructor(c, currentUser.id));
+    }
+    return false;
+  });
+}
+
+export function filterEvolutionsForUser(
+  evolutions: StudentEvolution[],
+  scopedStudents: UserAccount[],
+  allCourses: Course[],
+  currentUser?: UserAccount | null
+): StudentEvolution[] {
+  if (!currentUser || currentUser.role !== 'instructor') return evolutions;
+  const allowedStudentIds = new Set(scopedStudents.map(s => s.id));
+  return evolutions.filter(ev => {
+    if (!allowedStudentIds.has(ev.studentId)) return false;
+    if (!ev.course || ev.course === 'All') return true;
+    const exactCourseMatches = allCourses.filter(c =>
+      doesRecordMatchCourseAndBatch(ev.course, ev.batch, c)
+    );
+    if (exactCourseMatches.length > 0) {
+      return exactCourseMatches.some(c => isCourseAssignedToInstructor(c, currentUser.id));
+    }
+    return false;
+  });
 }

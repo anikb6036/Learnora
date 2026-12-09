@@ -147,8 +147,12 @@ export default function QrAttendancePanel({
         }
       });
 
-    // Fallback to all student accounts if class has neither explicit enrollment nor batch/course filter
-    if (students.length === 0) {
+    // Fallback only if class targets All courses and All batches with no explicit roster
+    if (
+      students.length === 0 &&
+      (!courseTarget || courseTarget === 'all') &&
+      (!batchTarget || batchTarget === 'all')
+    ) {
       return users.filter((u) => u.role === 'student');
     }
 

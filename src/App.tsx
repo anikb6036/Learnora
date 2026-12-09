@@ -82,7 +82,16 @@ import { PWAInstallButton } from './components/PWAInstallButton';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { RazorpayPayment } from './components/RazorpayPayment';
 import { getStudentPaymentAccess, getCourseTrialInfo, getStudentEnrolledCourse as findEnrolledCourse } from './utils/paymentUtils';
-import { filterCoursesForUser } from './utils/courseAccess';
+import {
+  filterAssignmentsForUser,
+  filterCoursesForUser,
+  filterEvolutionsForUser,
+  filterMasterCoursesForUser,
+  filterProgressRecordsForUser,
+  filterSchedulesForUser,
+  filterStudentsForUser,
+  filterUsersForUser
+} from './utils/courseAccess';
 import learnoraOnboardingImg from './assets/images/learnora_onboarding_1784966250477.jpg';
 import admissionHeroImg from './assets/images/admission_hero_1781153839906.png';
 import heroCoupleImg from './assets/images/hero_couple_illustration_1781084705355.png';
@@ -433,8 +442,43 @@ function AppContent() {
     [courses, currentUser]
   );
 
+  const instructorScopedMasterCourses = useMemo(
+    () => filterMasterCoursesForUser(masterCourses, currentUser),
+    [masterCourses, currentUser]
+  );
+
+  const instructorScopedStudents = useMemo(
+    () => filterStudentsForUser(studentUsers, courses, currentUser),
+    [studentUsers, courses, currentUser]
+  );
+
+  const instructorScopedUsers = useMemo(
+    () => filterUsersForUser(users, courses, currentUser),
+    [users, courses, currentUser]
+  );
+
+  const instructorScopedSchedules = useMemo(
+    () => filterSchedulesForUser(schedules, courses, currentUser),
+    [schedules, courses, currentUser]
+  );
+
+  const instructorScopedProgressRecords = useMemo(
+    () => filterProgressRecordsForUser(progressRecords, instructorScopedStudents, currentUser),
+    [progressRecords, instructorScopedStudents, currentUser]
+  );
+
+  const instructorScopedAssignments = useMemo(
+    () => filterAssignmentsForUser(assignments, courses, currentUser),
+    [assignments, courses, currentUser]
+  );
+
   // Student evolution months and scores (four evolutions system)
   const [studentEvolutions, setStudentEvolutions, studentEvolutionsLoaded] = useFirebaseState<StudentEvolution[]>('db-student-evolutions', []);
+
+  const instructorScopedEvolutions = useMemo(
+    () => filterEvolutionsForUser(studentEvolutions, instructorScopedStudents, courses, currentUser),
+    [studentEvolutions, instructorScopedStudents, courses, currentUser]
+  );
 
   const isDataLoaded = usersLoaded && schedulesLoaded && progressLoaded && notificationsLoaded && 
                        backupsLoaded && registrationLoaded && emailsLoaded && batchesLoaded && coursesLoaded && masterCoursesLoaded && assignmentsLoaded && studentEvolutionsLoaded && evolutionBankLoaded;
@@ -3809,8 +3853,8 @@ function AppContent() {
       <Classroom
         currentUser={currentUser}
         activeClass={activeClassroomSession}
-        users={users}
-        progressRecords={progressRecords}
+        users={instructorScopedUsers}
+        progressRecords={instructorScopedProgressRecords}
         onMarkQrAttendance={handleQrAttendanceCheckIn}
         onLeave={() => setActiveClassroomSession(null)}
       />
@@ -6549,7 +6593,7 @@ function AppContent() {
                         <div className="bg-white dark:bg-[#0B0C10] border border-slate-200/80 dark:border-white/10 rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow">
                           <p className="text-sm text-slate-500 dark:text-gray-400 font-medium">Live Sessions</p>
                           <p className="text-3xl font-semibold text-slate-900 dark:text-white mt-2 mb-4">
-                            {schedules.filter(s => s.instructorId === currentUser.id && s.status === 'scheduled').length}
+                            {instructorScopedSchedules.filter(s => s.instructorId === currentUser.id && s.status === 'scheduled').length}
                           </p>
                           <button onClick={() => setActiveTab('schedule')} className="text-[13px] font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center gap-1 transition-colors animate-pulseFast cursor-pointer">
                             Manage schedule <ChevronRight className="w-3.5 h-3.5" />
@@ -6559,7 +6603,7 @@ function AppContent() {
                         <div className="bg-white dark:bg-[#0B0C10] border border-slate-200/80 dark:border-white/10 rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow">
                           <p className="text-sm text-slate-500 dark:text-gray-400 font-medium">Evaluations Logged</p>
                           <p className="text-3xl font-semibold text-slate-900 dark:text-white mt-2 mb-4">
-                            {progressRecords.filter(r => r.instructorId === currentUser.id).length}
+                            {instructorScopedProgressRecords.filter(r => r.instructorId === currentUser.id).length}
                           </p>
                           <button onClick={() => setActiveTab('progress')} className="text-[13px] font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center gap-1 transition-colors cursor-pointer">
                             Open gradebook <ChevronRight className="w-3.5 h-3.5" />
@@ -6666,7 +6710,7 @@ function AppContent() {
                                 const dayAbbr = d.toLocaleString('default', { weekday: 'short' });
                                 const dayNum = d.getDate();
 
-                                const daySchedules = schedules.filter(s => {
+                                const daySchedules = instructorScopedSchedules.filter(s => {
                                   return s.date === dateStr && s.instructorId === currentUser.id;
                                 });
 
@@ -6838,7 +6882,7 @@ function AppContent() {
 
                       {/* Completed Classes & Post-Class Notes Section for Instructor */}
                       {(() => {
-                        const instructorCompleted = schedules
+                        const instructorCompleted = instructorScopedSchedules
                           .filter(s => {
                             if (s.instructorId !== currentUser.id) return false;
                             const [ch, cm] = s.time.split(':').map(Number);
@@ -6936,13 +6980,13 @@ function AppContent() {
             {activeTab === 'enrollments' && (
               <EnrollmentManager
                 currentUser={currentUser}
-                students={studentUsers}
+                students={instructorScopedStudents}
                 instructors={instructorUsers}
                 subAdmins={adminAndSubAdminUsers}
-                schedules={schedules}
+                schedules={instructorScopedSchedules}
                 batches={batches}
-                courses={courses}
-                progressRecords={progressRecords}
+                courses={instructorScopedCourses}
+                progressRecords={instructorScopedProgressRecords}
                 onAddStudent={handleAddStudent}
                 onAddInstructor={handleAddInstructor}
                 onAddSubAdmin={handleAddSubAdmin}
@@ -6950,7 +6994,7 @@ function AppContent() {
                 onRemoveInstructor={handleRemoveInstructor}
                 onRemoveSubAdmin={handleRemoveSubAdmin}
                 onEnrollStudentInClass={handleEnrollStudentInClass}
-                registrationRequests={registrationRequests}
+                registrationRequests={currentUser.role === 'instructor' ? [] : registrationRequests}
                 onApproveRequest={handleApproveRegistration}
                 onRejectRequest={handleRejectRegistration}
                 onUpdateStudent={handleUpdateProfile}
@@ -6963,13 +7007,13 @@ function AppContent() {
             {activeTab === 'schedule' && (
               <ScheduleManager
                 currentUser={currentUser}
-                schedules={schedules}
+                schedules={instructorScopedSchedules}
                 instructors={instructorUsers}
-                students={studentUsers}
+                students={instructorScopedStudents}
                 batches={batches}
-                courses={courses}
-                masterCourses={masterCourses}
-                progressRecords={progressRecords}
+                courses={instructorScopedCourses}
+                masterCourses={instructorScopedMasterCourses}
+                progressRecords={instructorScopedProgressRecords}
                 onSaveClassAttendance={handleSaveClassAttendance}
                 onAddClass={handleAddClass}
                 onUpdateClass={handleUpdateClass}
@@ -7003,13 +7047,13 @@ function AppContent() {
             {activeTab === 'lectures' && (
               <ScheduleManager
                 currentUser={currentUser}
-                schedules={schedules}
+                schedules={instructorScopedSchedules}
                 instructors={instructorUsers}
-                students={studentUsers}
+                students={instructorScopedStudents}
                 batches={batches}
-                courses={courses}
-                masterCourses={masterCourses}
-                progressRecords={progressRecords}
+                courses={instructorScopedCourses}
+                masterCourses={instructorScopedMasterCourses}
+                progressRecords={instructorScopedProgressRecords}
                 onSaveClassAttendance={handleSaveClassAttendance}
                 onAddClass={handleAddClass}
                 onUpdateClass={handleUpdateClass}
@@ -7037,7 +7081,7 @@ function AppContent() {
 
             {activeTab === 'google-meet' && ['admin', 'sub-admin', 'instructor'].includes(currentUser.role) && (
               <GoogleMeetHub
-                schedules={schedules}
+                schedules={instructorScopedSchedules}
                 initialInspectTarget={meetInspectTarget}
                 onClearInspectTarget={() => setMeetInspectTarget(null)}
                 onAttachMeetToSchedule={(scheduleId: string, space: MeetSpace) => {
@@ -7063,7 +7107,7 @@ function AppContent() {
               <CourseDirectory
                 currentUser={currentUser}
                 courses={instructorScopedCourses}
-                users={users}
+                users={instructorScopedUsers}
                 onUpdateCourse={handleUpdateCourse}
                 onDeleteCourse={handleDeleteCourse}
                 onTriggerEdit={(course) => {
@@ -7077,13 +7121,13 @@ function AppContent() {
             {activeTab === 'progress' && (
               <ProgressTracker
                 currentUser={currentUser}
-                students={studentUsers}
-                courses={courses}
-                schedules={schedules}
-                progressRecords={progressRecords}
-                assignments={assignments}
+                students={instructorScopedStudents}
+                courses={instructorScopedCourses}
+                schedules={instructorScopedSchedules}
+                progressRecords={instructorScopedProgressRecords}
+                assignments={instructorScopedAssignments}
                 onAddProgressRecord={handleAddProgressRecord}
-                studentEvolutions={studentEvolutions}
+                studentEvolutions={instructorScopedEvolutions}
                 onUpdateStudentEvolutions={setStudentEvolutions}
                 onSendEmail={handleSendEmail}
                 onUpdateUsers={setUsers}
@@ -7093,19 +7137,19 @@ function AppContent() {
             {activeTab === 'reports' && (
               <ReportingDashboard
                 currentUser={currentUser}
-                users={users}
-                students={studentUsers}
-                schedules={schedules}
-                progressRecords={progressRecords}
+                users={instructorScopedUsers}
+                students={instructorScopedStudents}
+                schedules={instructorScopedSchedules}
+                progressRecords={instructorScopedProgressRecords}
                 batches={batches}
-                courses={courses}
+                courses={instructorScopedCourses}
               />
             )}
 
             {activeTab === 'inbox' && (
               <MailboxManager
                 currentUser={currentUser}
-                users={users}
+                users={instructorScopedUsers}
                 simulatedEmails={simulatedEmails}
                 onSendEmail={handleSendEmail}
               />
@@ -7140,13 +7184,13 @@ function AppContent() {
                 batches={batches}
                 assignmentBank={assignmentBank}
                 setAssignmentBank={setAssignmentBank}
-                assignments={assignments}
+                assignments={instructorScopedAssignments}
                 setAssignments={setAssignments}
                 evolutionBank={evolutionBank}
                 setEvolutionBank={setEvolutionBank}
-                studentEvolutions={studentEvolutions}
+                studentEvolutions={instructorScopedEvolutions}
                 setStudentEvolutions={setStudentEvolutions}
-                users={users}
+                users={instructorScopedUsers}
                 setNotifications={setNotifications}
                 onSendEmail={handleSendEmail}
               />
@@ -7155,10 +7199,10 @@ function AppContent() {
             {activeTab === 'assignment-tracker' && ['admin', 'sub-admin', 'instructor'].includes(currentUser.role) && (
               <AssignmentTracker
                 currentUser={currentUser}
-                users={users}
+                users={instructorScopedUsers}
                 courses={instructorScopedCourses}
                 batches={batches}
-                assignments={assignments}
+                assignments={instructorScopedAssignments}
                 setAssignments={setAssignments}
               />
             )}

@@ -267,7 +267,9 @@ export default function ProgressTracker({
     if (currentUser.role === 'student') {
       return rec.studentId === currentUser.id;
     }
-    // Instructors can see everything, or filter by assigned adviser (we can let them view all for broad dashboard integration!)
+    if (currentUser.role === 'instructor') {
+      return students.some(s => s.id === rec.studentId);
+    }
     return true;
   });
 
