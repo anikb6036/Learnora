@@ -170,7 +170,8 @@ import {
   Mic,
   UserCheck,
   Home,
-  LayoutGrid
+  LayoutGrid,
+  SquarePlus
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { COUNTRY_PHONE_CONFIGS } from './countryPhoneData';
@@ -7371,20 +7372,41 @@ function AppContent() {
                     <button
                       type="button"
                       onClick={() => {
-                        setActiveTab('schedule');
-                        setScheduleShowAddForm(true);
+                        setActiveTab('enrollments');
+                        setScheduleShowAddForm(false);
                         setScheduleShowCourseDashboard(false);
                         setScheduleShowBatchManager(false);
                         setIsMobileMoreOpen(false);
                       }}
                       className={`flex items-center gap-2.5 p-3 rounded-2xl border text-left text-xs font-semibold transition-colors cursor-pointer ${
-                        activeTab === 'schedule' && scheduleShowAddForm
+                        activeTab === 'enrollments'
                           ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900'
                           : 'bg-slate-50/80 dark:bg-white/[0.04] border-slate-200/70 dark:border-white/5 text-slate-700 dark:text-zinc-200'
                       }`}
                     >
-                      <Plus className="w-4 h-4 shrink-0" />
-                      <span className="truncate">New Live Class</span>
+                      <Users className="w-4 h-4 shrink-0" />
+                      <span className="truncate">
+                        {currentUser.role === 'instructor' ? 'Students' : 'Enroll & Faculty'}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('profile');
+                        setScheduleShowAddForm(false);
+                        setScheduleShowCourseDashboard(false);
+                        setScheduleShowBatchManager(false);
+                        setIsMobileMoreOpen(false);
+                      }}
+                      className={`flex items-center gap-2.5 p-3 rounded-2xl border text-left text-xs font-semibold transition-colors cursor-pointer ${
+                        activeTab === 'profile'
+                          ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900'
+                          : 'bg-slate-50/80 dark:bg-white/[0.04] border-slate-200/70 dark:border-white/5 text-slate-700 dark:text-zinc-200'
+                      }`}
+                    >
+                      <User className="w-4 h-4 shrink-0" />
+                      <span className="truncate">Profile</span>
                     </button>
 
                     {canUserPublishCourses(currentUser) && (
@@ -7444,25 +7466,6 @@ function AppContent() {
                     >
                       <BookOpen className="w-4 h-4 shrink-0" />
                       <span className="truncate">Classroom</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveTab('assignment-pipeline');
-                        setScheduleShowAddForm(false);
-                        setScheduleShowCourseDashboard(false);
-                        setScheduleShowBatchManager(false);
-                        setIsMobileMoreOpen(false);
-                      }}
-                      className={`flex items-center gap-2.5 p-3 rounded-2xl border text-left text-xs font-semibold transition-colors cursor-pointer ${
-                        activeTab === 'assignment-pipeline'
-                          ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900'
-                          : 'bg-slate-50/80 dark:bg-white/[0.04] border-slate-200/70 dark:border-white/5 text-slate-700 dark:text-zinc-200'
-                      }`}
-                    >
-                      <Layers className="w-4 h-4 shrink-0" />
-                      <span className="truncate">Evolution Pipeline</span>
                     </button>
 
                     <button
@@ -7656,16 +7659,35 @@ function AppContent() {
                     onClick: () => {
                       setIsMobileMoreOpen(false);
                       setActiveTab('dashboard');
+                      setScheduleShowAddForm(false);
+                      setScheduleShowCourseDashboard(false);
+                      setScheduleShowBatchManager(false);
                     },
                   },
                   {
-                    id: 'students',
-                    label: currentUser.role === 'instructor' ? 'Students' : 'Enroll',
-                    icon: Users,
-                    active: !isMobileMoreOpen && activeTab === 'enrollments',
+                    id: 'new-class',
+                    label: 'New Class',
+                    icon: SquarePlus,
+                    active: !isMobileMoreOpen && activeTab === 'schedule' && scheduleShowAddForm,
                     onClick: () => {
                       setIsMobileMoreOpen(false);
-                      setActiveTab('enrollments');
+                      setActiveTab('schedule');
+                      setScheduleShowAddForm(true);
+                      setScheduleShowCourseDashboard(false);
+                      setScheduleShowBatchManager(false);
+                    },
+                  },
+                  {
+                    id: 'assignment',
+                    label: 'Assignment',
+                    icon: ClipboardList,
+                    active: !isMobileMoreOpen && activeTab === 'assignment-pipeline',
+                    onClick: () => {
+                      setIsMobileMoreOpen(false);
+                      setActiveTab('assignment-pipeline');
+                      setScheduleShowAddForm(false);
+                      setScheduleShowCourseDashboard(false);
+                      setScheduleShowBatchManager(false);
                     },
                   },
                   {
@@ -7676,6 +7698,9 @@ function AppContent() {
                     onClick: () => {
                       setIsMobileMoreOpen(false);
                       setActiveTab('lectures');
+                      setScheduleShowAddForm(false);
+                      setScheduleShowCourseDashboard(false);
+                      setScheduleShowBatchManager(false);
                     },
                   },
                   {
@@ -7685,18 +7710,9 @@ function AppContent() {
                     badge: unreadMailboxCount,
                     active:
                       isMobileMoreOpen ||
-                      ['schedule', 'google-meet', 'google-classroom', 'assignment-pipeline', 'assignment-tracker', 'courses-directory', 'reports', 'inbox', 'backup'].includes(activeTab),
+                      (activeTab === 'schedule' && !scheduleShowAddForm) ||
+                      ['enrollments', 'profile', 'google-meet', 'google-classroom', 'assignment-tracker', 'courses-directory', 'reports', 'inbox', 'backup'].includes(activeTab),
                     onClick: () => setIsMobileMoreOpen(prev => !prev),
-                  },
-                  {
-                    id: 'profile',
-                    label: 'Profile',
-                    icon: User,
-                    active: !isMobileMoreOpen && activeTab === 'profile',
-                    onClick: () => {
-                      setIsMobileMoreOpen(false);
-                      setActiveTab('profile');
-                    },
                   },
                 ];
 
@@ -7708,6 +7724,7 @@ function AppContent() {
                 <div className={`grid ${navItems.length === 2 ? 'grid-cols-2' : 'grid-cols-5'} items-center`}>
                   {navItems.map((item) => {
                     const IconComp = item.icon;
+                    const shouldFillActive = item.active && (item.id === 'home' || item.id === 'more');
                     return (
                       <button
                         key={item.id}
@@ -7719,10 +7736,10 @@ function AppContent() {
                           <IconComp
                             className={`w-[21px] h-[21px] transition-colors ${
                               item.active
-                                ? 'text-[#111827] dark:text-white fill-current'
+                                ? `text-[#111827] dark:text-white ${shouldFillActive ? 'fill-current' : ''}`
                                 : 'text-slate-400 dark:text-zinc-500'
                             }`}
-                            strokeWidth={item.active ? 2.1 : 1.75}
+                            strokeWidth={item.active ? 2.15 : 1.75}
                           />
                           {typeof item.badge === 'number' && item.badge > 0 && (
                             <span className="absolute -top-1 -right-2 min-w-[14px] h-[14px] px-1 rounded-full bg-blue-500 text-white text-[9px] font-bold flex items-center justify-center border border-white dark:border-[#141416]">
