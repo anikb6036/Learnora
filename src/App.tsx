@@ -4884,10 +4884,10 @@ function AppContent() {
                             <button
                               type="button"
                               onClick={() => setIsStudentAcademicExpanded(!isStudentAcademicExpanded)}
-                              className="w-full flex items-center justify-between pt-2 pb-1.5 pl-3.5 pr-2 text-left cursor-pointer"
+                              className="w-full flex items-center justify-between pt-2 pb-1.5 pl-3.5 pr-2 text-left cursor-pointer group/hdr transition-colors duration-150"
                             >
-                              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Academic Portal</p>
-                              <ChevronDown className={`w-3.5 h-3.5 text-slate-400 ${isStudentAcademicExpanded ? 'rotate-0' : '-rotate-90'}`} />
+                              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 group-hover/hdr:text-slate-600 dark:group-hover/hdr:text-slate-300 transition-colors">Academic Portal</p>
+                              <ChevronDown className={`w-3.5 h-3.5 text-slate-400 group-hover/hdr:text-slate-600 dark:group-hover/hdr:text-slate-300 transition-transform duration-150 ${isStudentAcademicExpanded ? 'rotate-0' : '-rotate-90'}`} />
                             </button>
                           )}
                           <div className={`space-y-1 overflow-hidden ${isStudentAcademicExpanded || isActuallyCollapsed ? 'max-h-[450px] opacity-100 visible' : 'max-h-0 opacity-0 invisible pointer-events-none'}`}>
@@ -4901,7 +4901,7 @@ function AppContent() {
                               className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none ${
                                 activeTab === 'dashboard' && studentScheduleTab === 'schedule'
                                   ? 'text-slate-900 dark:text-white font-bold bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 shadow-xs'
-                                  : 'text-slate-500 dark:text-gray-400 border border-transparent'
+                                  : 'text-slate-500 dark:text-gray-400 border border-transparent hover:bg-slate-100/80 dark:hover:bg-white/[0.04] hover:text-slate-900 dark:hover:text-white hover:border-slate-200/70 dark:hover:border-white/5 transition-all duration-150'
                               }`}
                               title={isActuallyCollapsed ? "My Schedule" : undefined}
                             >
@@ -4919,7 +4919,7 @@ function AppContent() {
                               className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none ${
                                 activeTab === 'dashboard' && studentScheduleTab === 'tasks'
                                   ? 'text-slate-900 dark:text-white font-bold bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 shadow-xs'
-                                  : 'text-slate-500 dark:text-gray-400 border border-transparent'
+                                  : 'text-slate-500 dark:text-gray-400 border border-transparent hover:bg-slate-100/80 dark:hover:bg-white/[0.04] hover:text-slate-900 dark:hover:text-white hover:border-slate-200/70 dark:hover:border-white/5 transition-all duration-150'
                               }`}
                               title={isActuallyCollapsed ? "Pending Tasks" : undefined}
                             >
@@ -4937,7 +4937,7 @@ function AppContent() {
                               className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none ${
                                 activeTab === 'dashboard' && studentScheduleTab === 'completed'
                                   ? 'text-slate-900 dark:text-white font-bold bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 shadow-xs'
-                                  : 'text-slate-500 dark:text-gray-400 border border-transparent'
+                                  : 'text-slate-500 dark:text-gray-400 border border-transparent hover:bg-slate-100/80 dark:hover:bg-white/[0.04] hover:text-slate-900 dark:hover:text-white hover:border-slate-200/70 dark:hover:border-white/5 transition-all duration-150'
                               }`}
                               title={isActuallyCollapsed ? "Completed Classes" : undefined}
                             >
@@ -4955,7 +4955,7 @@ function AppContent() {
                               className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none ${
                                 activeTab === 'dashboard' && studentScheduleTab === 'assignments'
                                   ? 'text-slate-900 dark:text-white font-bold bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 shadow-xs'
-                                  : 'text-slate-500 dark:text-gray-400 border border-transparent'
+                                  : 'text-slate-500 dark:text-gray-400 border border-transparent hover:bg-slate-100/80 dark:hover:bg-white/[0.04] hover:text-slate-900 dark:hover:text-white hover:border-slate-200/70 dark:hover:border-white/5 transition-all duration-150'
                               }`}
                               title={isActuallyCollapsed ? "Assignments & Homework" : undefined}
                             >
@@ -4972,7 +4972,7 @@ function AppContent() {
                               className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none ${
                                 activeTab === 'voice-notes'
                                   ? 'text-slate-900 dark:text-white font-bold bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 shadow-xs'
-                                  : 'text-slate-500 dark:text-gray-400 border border-transparent'
+                                  : 'text-slate-500 dark:text-gray-400 border border-transparent hover:bg-slate-100/80 dark:hover:bg-white/[0.04] hover:text-slate-900 dark:hover:text-white hover:border-slate-200/70 dark:hover:border-white/5 transition-all duration-150'
                               }`}
                               title={isActuallyCollapsed ? "Voice Notes" : undefined}
                             >
@@ -4989,7 +4989,7 @@ function AppContent() {
                               className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none ${
                                 activeTab === 'google-classroom'
                                   ? 'text-slate-900 dark:text-white font-bold bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 shadow-xs'
-                                  : 'text-slate-500 dark:text-gray-400 border border-transparent'
+                                  : 'text-slate-500 dark:text-gray-400 border border-transparent hover:bg-slate-100/80 dark:hover:bg-white/[0.04] hover:text-slate-900 dark:hover:text-white hover:border-slate-200/70 dark:hover:border-white/5 transition-all duration-150'
                               }`}
                               title={isActuallyCollapsed ? "Google Classroom" : undefined}
                             >
@@ -5008,7 +5008,7 @@ function AppContent() {
                           className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none ${
                             activeTab === 'dashboard'
                               ? 'text-slate-900 dark:text-white font-bold bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 shadow-xs'
-                              : 'text-slate-500 dark:text-gray-400 border border-transparent'
+                              : 'text-slate-500 dark:text-gray-400 border border-transparent hover:bg-slate-100/80 dark:hover:bg-white/[0.04] hover:text-slate-900 dark:hover:text-white hover:border-slate-200/70 dark:hover:border-white/5 transition-all duration-150'
                           }`}
                           title={isActuallyCollapsed ? "Center Dashboard" : undefined}
                         >
@@ -5026,7 +5026,7 @@ function AppContent() {
                         className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none ${
                           activeTab === 'profile'
                             ? 'text-slate-900 dark:text-white font-bold bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 shadow-xs'
-                            : 'text-slate-500 dark:text-gray-400 border border-transparent'
+                            : 'text-slate-500 dark:text-gray-400 border border-transparent hover:bg-slate-100/80 dark:hover:bg-white/[0.04] hover:text-slate-900 dark:hover:text-white hover:border-slate-200/70 dark:hover:border-white/5 transition-all duration-150'
                         }`}
                         title={isActuallyCollapsed ? (currentUser.role === 'student' ? 'My Profile' : "Profile & Password Settings") : undefined}
                       >
@@ -5044,10 +5044,10 @@ function AppContent() {
                             <button
                               type="button"
                               onClick={() => setIsStaffAcademicExpanded(!isStaffAcademicExpanded)}
-                              className="w-full flex items-center justify-between pt-4 pb-1.5 pl-3.5 pr-2 text-left cursor-pointer"
+                              className="w-full flex items-center justify-between pt-4 pb-1.5 pl-3.5 pr-2 text-left cursor-pointer group/hdr transition-colors duration-150"
                             >
-                              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Academic shortcuts</p>
-                              <ChevronDown className={`w-3.5 h-3.5 text-slate-400 ${isStaffAcademicExpanded ? 'rotate-0' : '-rotate-90'}`} />
+                              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 group-hover/hdr:text-slate-600 dark:group-hover/hdr:text-slate-300 transition-colors">Academic shortcuts</p>
+                              <ChevronDown className={`w-3.5 h-3.5 text-slate-400 group-hover/hdr:text-slate-600 dark:group-hover/hdr:text-slate-300 transition-transform duration-150 ${isStaffAcademicExpanded ? 'rotate-0' : '-rotate-90'}`} />
                             </button>
                           )}
                           <div className={`space-y-1 overflow-hidden ${isStaffAcademicExpanded || isActuallyCollapsed ? 'max-h-[500px] opacity-100 visible' : 'max-h-0 opacity-0 invisible pointer-events-none'}`}>
@@ -5060,7 +5060,7 @@ function AppContent() {
                               className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none ${
                                 activeTab === 'enrollments'
                                   ? 'text-slate-900 dark:text-white font-bold bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 shadow-xs'
-                                  : 'text-slate-500 dark:text-gray-400 border border-transparent'
+                                  : 'text-slate-500 dark:text-gray-400 border border-transparent hover:bg-slate-100/80 dark:hover:bg-white/[0.04] hover:text-slate-900 dark:hover:text-white hover:border-slate-200/70 dark:hover:border-white/5 transition-all duration-150'
                               }`}
                               title={isActuallyCollapsed ? (currentUser.role === 'admin' ? 'Accounts & Enrollments' : currentUser.role === 'sub-admin' ? 'Enrollments & Faculty' : currentUser.role === 'instructor' ? 'Student Profiles Registry' : '') : undefined}
                             >
@@ -5095,7 +5095,7 @@ function AppContent() {
                                   className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none ${
                                     activeTab === 'schedule' && scheduleShowAddForm
                                       ? 'text-slate-900 dark:text-white font-bold bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 shadow-xs'
-                                      : 'text-slate-500 dark:text-gray-400 border border-transparent'
+                                      : 'text-slate-500 dark:text-gray-400 border border-transparent hover:bg-slate-100/80 dark:hover:bg-white/[0.04] hover:text-slate-900 dark:hover:text-white hover:border-slate-200/70 dark:hover:border-white/5 transition-all duration-150'
                                   }`}
                                   title={isActuallyCollapsed ? "Schedule New Live Class" : undefined}
                                 >
@@ -5121,7 +5121,7 @@ function AppContent() {
                                     className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none ${
                                       activeTab === 'schedule' && scheduleShowCourseDashboard
                                         ? 'text-slate-900 dark:text-white font-bold bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 shadow-xs'
-                                        : 'text-slate-500 dark:text-gray-400 border border-transparent'
+                                        : 'text-slate-500 dark:text-gray-400 border border-transparent hover:bg-slate-100/80 dark:hover:bg-white/[0.04] hover:text-slate-900 dark:hover:text-white hover:border-slate-200/70 dark:hover:border-white/5 transition-all duration-150'
                                     }`}
                                     title={isActuallyCollapsed ? "Courses Publish Dashboard" : undefined}
                                   >
@@ -5143,7 +5143,7 @@ function AppContent() {
                                   className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none ${
                                     activeTab === 'lectures'
                                       ? 'text-slate-900 dark:text-white font-bold bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 shadow-xs'
-                                      : 'text-slate-500 dark:text-gray-400 border border-transparent'
+                                      : 'text-slate-500 dark:text-gray-400 border border-transparent hover:bg-slate-100/80 dark:hover:bg-white/[0.04] hover:text-slate-900 dark:hover:text-white hover:border-slate-200/70 dark:hover:border-white/5 transition-all duration-150'
                                   }`}
                                   title={isActuallyCollapsed ? "Scheduled Lectures" : undefined}
                                 >
@@ -5164,7 +5164,7 @@ function AppContent() {
                                   className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none ${
                                     activeTab === 'google-meet'
                                       ? 'text-slate-900 dark:text-white font-bold bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 shadow-xs'
-                                      : 'text-slate-500 dark:text-gray-400 border border-transparent'
+                                      : 'text-slate-500 dark:text-gray-400 border border-transparent hover:bg-slate-100/80 dark:hover:bg-white/[0.04] hover:text-slate-900 dark:hover:text-white hover:border-slate-200/70 dark:hover:border-white/5 transition-all duration-150'
                                   }`}
                                   title={isActuallyCollapsed ? "Google Meet" : undefined}
                                 >
@@ -5185,7 +5185,7 @@ function AppContent() {
                                   className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none ${
                                     activeTab === 'google-classroom'
                                       ? 'text-slate-900 dark:text-white font-bold bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 shadow-xs'
-                                      : 'text-slate-500 dark:text-gray-400 border border-transparent'
+                                      : 'text-slate-500 dark:text-gray-400 border border-transparent hover:bg-slate-100/80 dark:hover:bg-white/[0.04] hover:text-slate-900 dark:hover:text-white hover:border-slate-200/70 dark:hover:border-white/5 transition-all duration-150'
                                   }`}
                                   title={isActuallyCollapsed ? "Google Classroom" : undefined}
                                 >
@@ -5206,7 +5206,7 @@ function AppContent() {
                                   className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none ${
                                     activeTab === 'assignment-pipeline'
                                       ? 'text-slate-900 dark:text-white font-bold bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 shadow-xs'
-                                      : 'text-slate-500 dark:text-gray-400 border border-transparent'
+                                      : 'text-slate-500 dark:text-gray-400 border border-transparent hover:bg-slate-100/80 dark:hover:bg-white/[0.04] hover:text-slate-900 dark:hover:text-white hover:border-slate-200/70 dark:hover:border-white/5 transition-all duration-150'
                                   }`}
                                   title={isActuallyCollapsed ? "Academic & Evolution Pipeline" : undefined}
                                 >
@@ -5227,7 +5227,7 @@ function AppContent() {
                                   className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none ${
                                     activeTab === 'assignment-tracker'
                                       ? 'text-slate-900 dark:text-white font-bold bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 shadow-xs'
-                                      : 'text-slate-500 dark:text-gray-400 border border-transparent'
+                                      : 'text-slate-500 dark:text-gray-400 border border-transparent hover:bg-slate-100/80 dark:hover:bg-white/[0.04] hover:text-slate-900 dark:hover:text-white hover:border-slate-200/70 dark:hover:border-white/5 transition-all duration-150'
                                   }`}
                                   title={isActuallyCollapsed ? "Assignment Status Tracker" : undefined}
                                 >
@@ -5246,10 +5246,10 @@ function AppContent() {
                           <button
                             type="button"
                             onClick={() => setIsSystemCategoriesExpanded(!isSystemCategoriesExpanded)}
-                            className="w-full flex items-center justify-between pt-4 pb-1.5 pl-3.5 pr-2 text-left cursor-pointer"
+                            className="w-full flex items-center justify-between pt-4 pb-1.5 pl-3.5 pr-2 text-left cursor-pointer group/hdr transition-colors duration-150"
                           >
-                            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">System Categories</p>
-                            <ChevronDown className={`w-3.5 h-3.5 text-slate-400 ${isSystemCategoriesExpanded ? 'rotate-0' : '-rotate-90'}`} />
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 group-hover/hdr:text-slate-600 dark:group-hover/hdr:text-slate-300 transition-colors">System Categories</p>
+                            <ChevronDown className={`w-3.5 h-3.5 text-slate-400 group-hover/hdr:text-slate-600 dark:group-hover/hdr:text-slate-300 transition-transform duration-150 ${isSystemCategoriesExpanded ? 'rotate-0' : '-rotate-90'}`} />
                           </button>
                         )}
                         <div className={`space-y-1 overflow-hidden ${isSystemCategoriesExpanded || isActuallyCollapsed ? 'max-h-[350px] opacity-100 visible' : 'max-h-0 opacity-0 invisible pointer-events-none'}`}>
@@ -5266,7 +5266,7 @@ function AppContent() {
                               className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none ${
                                 activeTab === 'courses-directory'
                                   ? 'text-slate-900 dark:text-white font-bold bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 shadow-xs'
-                                  : 'text-slate-500 dark:text-gray-400 border border-transparent'
+                                  : 'text-slate-500 dark:text-gray-400 border border-transparent hover:bg-slate-100/80 dark:hover:bg-white/[0.04] hover:text-slate-900 dark:hover:text-white hover:border-slate-200/70 dark:hover:border-white/5 transition-all duration-150'
                               }`}
                               title={isActuallyCollapsed ? "Academic Course Roadmap" : undefined}
                             >
@@ -5284,7 +5284,7 @@ function AppContent() {
                             className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none ${
                               activeTab === 'reports'
                                 ? 'text-slate-900 dark:text-white font-bold bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 shadow-xs'
-                                : 'text-slate-500 dark:text-gray-400 border border-transparent'
+                                : 'text-slate-500 dark:text-gray-400 border border-transparent hover:bg-slate-100/80 dark:hover:bg-white/[0.04] hover:text-slate-900 dark:hover:text-white hover:border-slate-200/70 dark:hover:border-white/5 transition-all duration-150'
                             }`}
                             title={isActuallyCollapsed ? "Reports & Analytics" : undefined}
                           >
@@ -5301,7 +5301,7 @@ function AppContent() {
                             className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none ${
                               activeTab === 'inbox'
                                 ? 'text-slate-900 dark:text-white font-bold bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 shadow-xs'
-                                : 'text-slate-500 dark:text-gray-400 border border-transparent'
+                                : 'text-slate-500 dark:text-gray-400 border border-transparent hover:bg-slate-100/80 dark:hover:bg-white/[0.04] hover:text-slate-900 dark:hover:text-white hover:border-slate-200/70 dark:hover:border-white/5 transition-all duration-150'
                             }`}
                             title={isActuallyCollapsed ? "Secure Mailbox" : undefined}
                           >
@@ -5324,7 +5324,7 @@ function AppContent() {
                               className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none ${
                                 activeTab === 'backup'
                                   ? 'text-slate-900 dark:text-white font-bold bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 shadow-xs'
-                                  : 'text-slate-500 dark:text-gray-400 border border-transparent'
+                                  : 'text-slate-500 dark:text-gray-400 border border-transparent hover:bg-slate-100/80 dark:hover:bg-white/[0.04] hover:text-slate-900 dark:hover:text-white hover:border-slate-200/70 dark:hover:border-white/5 transition-all duration-150'
                               }`}
                               title={isActuallyCollapsed ? "Secure Backups" : undefined}
                             >
@@ -5344,7 +5344,7 @@ function AppContent() {
                   <button
                     type="button"
                     onClick={() => handleLogout()}
-                    className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-3' : 'gap-3.5 px-3.5 py-3'} rounded-xl border border-slate-100 dark:border-white/5 font-bold text-xs text-slate-550 dark:text-gray-400 cursor-pointer`}
+                    className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-3' : 'gap-3.5 px-3.5 py-3'} rounded-xl border border-slate-100 dark:border-white/5 font-bold text-xs text-slate-550 dark:text-gray-400 hover:bg-rose-50/70 dark:hover:bg-rose-500/10 hover:text-rose-600 dark:hover:text-rose-400 hover:border-rose-200/60 dark:hover:border-rose-500/20 transition-all duration-150 cursor-pointer`}
                     title={isActuallyCollapsed ? "Change Simulator Role" : undefined}
                   >
                     <LogOut className="w-4 h-4 text-slate-400 flex-shrink-0" />
@@ -5384,7 +5384,6 @@ function AppContent() {
                           <span className="text-slate-300 dark:text-neutral-700">/</span>
                           <span className="text-sm font-semibold text-slate-950 dark:text-white font-sans flex items-center gap-1.5">
                             admin-centre
-                            <span className="text-sm bg-slate-100 dark:bg-white/10 px-2 py-0.5 rounded text-slate-500 dark:text-slate-400 font-mono uppercase font-bold tracking-wider">hobby</span>
                           </span>
                         </div>
 
@@ -5478,9 +5477,6 @@ function AppContent() {
                             <span className="text-slate-300 dark:text-neutral-700">/</span>
                             <span className="text-sm font-semibold text-slate-950 dark:text-white font-sans flex items-center gap-1.5 font-mono">
                               {currentUser.role === 'student' ? 'student-centre' : 'faculty-centre'}
-                              <span className="text-[10px] bg-slate-100 dark:bg-white/10 px-1.5 py-0.5 rounded text-slate-500 dark:text-slate-400 font-mono uppercase font-bold tracking-wider">
-                                {currentUser.role === 'student' ? 'hobby' : 'pro'}
-                              </span>
                             </span>
                           </div>
 

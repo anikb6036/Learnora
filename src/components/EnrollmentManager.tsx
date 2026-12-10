@@ -5,7 +5,7 @@
 
 import React, { useState } from 'react';
 import { UserAccount, UserRole, ClassSchedule, RegistrationRequest, StudentBatch, Course, ProgressRecord } from '../types';
-import { UserPlus, Search, User, Filter, Trash2, Mail, Phone, Calendar, ArrowRight, ArrowLeftRight, BookOpen, Check, X, ShieldAlert, MapPin, GraduationCap, Camera, Upload, Pencil, Clock, Video, CheckCircle2, Eye, AlertTriangle, Users, UserCheck, UserX } from 'lucide-react';
+import { UserPlus, Search, User, Filter, Trash2, Mail, Phone, Calendar, ArrowRight, ArrowLeftRight, BookOpen, Check, X, ShieldAlert, MapPin, GraduationCap, Camera, Upload, Pencil, Clock, Video, CheckCircle2, AlertTriangle, Users, UserCheck, UserX } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { COUNTRY_PHONE_CONFIGS } from '../countryPhoneData';
 import { compressImage } from '../imageUtils';
@@ -1380,7 +1380,9 @@ export default function EnrollmentManager({
               <div className="col-span-2 md:col-span-2">Status</div>
               <div className="col-span-2 md:col-span-2">Attendance</div>
               <div className="col-span-4 md:col-span-2">Advisor</div>
-              <div className="hidden md:block md:col-span-2 text-right">Registered</div>
+              <div className="hidden md:block md:col-span-2 text-right">
+                {['admin', 'sub-admin'].includes(currentUser.role) ? 'Registered & Actions' : 'Registered'}
+              </div>
             </div>
 
             <div className="divide-y divide-slate-100 dark:divide-white/5">
@@ -1620,14 +1622,15 @@ export default function EnrollmentManager({
                       </div>
 
                       {/* Registered Date & Actions column */}
-                      <div className="hidden md:flex md:col-span-2 items-center justify-end text-right gap-3">
-                        <span className="text-[12px] text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                      <div className="hidden md:flex md:col-span-2 flex-col items-end justify-center text-right gap-1.5">
+                        <span className="text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap">
                           {joinedRelative}
                         </span>
 
                         {['admin', 'sub-admin'].includes(currentUser.role) && (
-                          <div className="flex items-center gap-1 whitespace-nowrap">
+                          <div className="flex items-center justify-end gap-1 whitespace-nowrap">
                             <button
+                              type="button"
                               onClick={() => {
                                 setEditingStudent(student);
                                 setEditName(student.name || '');
@@ -1665,26 +1668,28 @@ export default function EnrollmentManager({
                                   setEditFatherPhonePrefix('+91');
                                 }
                               }}
-                              className="p-1.5 hover:bg-amber-500/10 text-slate-400 hover:text-amber-500 rounded-lg transition"
+                              className="px-1.5 py-0.5 rounded-md text-[11px] font-semibold bg-transparent text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 transition cursor-pointer"
                               title="Edit Student Details"
                             >
-                              <Pencil className="w-3.5 h-3.5" />
+                              Edit
                             </button>
                             {onImpersonateStudent && (
                               <button
+                                type="button"
                                 onClick={() => onImpersonateStudent(student)}
-                                className="p-1.5 hover:bg-indigo-500/10 text-slate-400 hover:text-indigo-500 rounded-lg transition cursor-pointer"
+                                className="px-1.5 py-0.5 rounded-md text-[11px] font-semibold bg-transparent text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/10 transition cursor-pointer"
                                 title="Emergency View Student Account"
                               >
-                                <Eye className="w-3.5 h-3.5" />
+                                View
                               </button>
                             )}
                             <button
+                              type="button"
                               onClick={() => setUserToDelete({ id: student.id, name: student.name, role: 'student' })}
-                              className="p-1.5 hover:bg-rose-500/10 text-slate-400 hover:text-rose-500 rounded-lg transition cursor-pointer"
+                              className="px-1.5 py-0.5 rounded-md text-[11px] font-semibold bg-transparent text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer"
                               title="Remove Student Record"
                             >
-                              <Trash2 className="w-3.5 h-3.5" />
+                              Delete
                             </button>
                           </div>
                         )}
@@ -1848,18 +1853,18 @@ export default function EnrollmentManager({
                                   setEditPhonePrefix('+91');
                                 }
                               }}
-                              className="p-1.5 hover:bg-amber-500/10 text-slate-400 hover:text-amber-500 rounded-lg transition cursor-pointer"
+                              className="px-2 py-1 rounded-lg text-[10px] font-bold bg-transparent text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 transition cursor-pointer"
                               title="Edit Instructor Details"
                             >
-                              <Pencil className="w-3.5 h-3.5" />
+                              Edit
                             </button>
                             <button
                               type="button"
                               onClick={() => setUserToDelete({ id: ins.id, name: ins.name, role: 'instructor' })}
-                              className="p-1.5 hover:bg-rose-500/10 text-slate-400 hover:text-rose-500 rounded-lg transition cursor-pointer"
+                              className="px-2 py-1 rounded-lg text-[10px] font-bold bg-transparent text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer"
                               title="Remove Faculty Record"
                             >
-                              <Trash2 className="w-3.5 h-3.5" />
+                              Delete
                             </button>
                           </div>
                         )}
@@ -2010,19 +2015,19 @@ export default function EnrollmentManager({
                                   setEditPhonePrefix('+91');
                                 }
                               }}
-                              className="p-1.5 hover:bg-amber-500/10 text-slate-400 hover:text-amber-500 rounded-lg transition cursor-pointer"
+                              className="px-2 py-1 rounded-lg text-[10px] font-bold bg-transparent text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 transition cursor-pointer"
                               title={sa.role === 'admin' ? 'Edit Admin Details' : 'Edit Sub-Admin Details'}
                             >
-                              <Pencil className="w-3.5 h-3.5" />
+                              Edit
                             </button>
                             {!isProtectedAdmin && (
                               <button
                                 type="button"
                                 onClick={() => setUserToDelete({ id: sa.id, name: sa.name, role: 'sub-admin' })}
-                                className="p-1.5 hover:bg-rose-500/10 text-slate-400 hover:text-rose-500 rounded-lg transition cursor-pointer"
+                                className="px-2 py-1 rounded-lg text-[10px] font-bold bg-transparent text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer"
                                 title={sa.role === 'admin' ? 'Remove Admin' : 'Remove Sub-Admin'}
                               >
-                                <Trash2 className="w-3.5 h-3.5" />
+                                Delete
                               </button>
                             )}
                           </div>
