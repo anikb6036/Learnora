@@ -38,7 +38,8 @@ import {
   Square,
   Search,
   FileText,
-  Edit
+  Edit,
+  LogOut
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
@@ -49,6 +50,7 @@ interface ProfileSettingsProps {
   onTriggerToast: (notif: AppNotification) => void;
   users?: UserAccount[];
   onSendEmail?: (to: string, subject: string, body: string, fromOverride?: string) => void;
+  onSignOut?: () => void;
 }
 
 export default function ProfileSettings({ 
@@ -57,7 +59,8 @@ export default function ProfileSettings({
   onUpdateProfile, 
   onTriggerToast,
   users,
-  onSendEmail
+  onSendEmail,
+  onSignOut
 }: ProfileSettingsProps) {
   // Active pill tab switcher
   const [activeTab, setActiveTab] = useState<'profile' | 'security'>('profile');
@@ -744,6 +747,23 @@ export default function ProfileSettings({
             )}
 
           </div>
+
+          {onSignOut && (
+            <div className="p-5 rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#070708] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Session & Role Access</h3>
+                <p className="text-xs text-slate-400 mt-0.5">Sign out of your current workspace session or switch account role.</p>
+              </div>
+              <button
+                type="button"
+                onClick={onSignOut}
+                className="w-full sm:w-auto flex items-center justify-center gap-2 py-2.5 px-5 rounded-2xl border border-rose-200/80 dark:border-rose-500/25 bg-transparent hover:bg-rose-50/50 dark:hover:bg-rose-500/10 text-rose-600 dark:text-rose-400 text-xs font-bold transition-colors cursor-pointer"
+              >
+                <LogOut className="w-4 h-4" />
+                <span>Sign Out</span>
+              </button>
+            </div>
+          )}
         </div>
       )}
 

@@ -1464,6 +1464,11 @@ export default function HomePage({ isDark, onEnterPortal, courses = [], onNaviga
                     if (onNavigate) { onNavigate("/course/" + courseId); }
                     window.scrollTo(0, 0);
                   }}
+                  onSeeAllCourses={() => {
+                    if (onNavigate) { onNavigate('/all-courses'); }
+                    else { window.history.pushState({}, '', '/all-courses'); }
+                    window.scrollTo(0, 0);
+                  }}
                   renderCategoryIcon={(courseName) => {
                     const category = getCourseCategory(courseName);
                     return (

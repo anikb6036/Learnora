@@ -73,6 +73,7 @@ import PrivacyPolicy from './components/PrivacyPolicy';
 import TermsOfService from './components/TermsOfService';
 import CookiePolicy from './components/CookiePolicy';
 import CourseDetailsPage from './components/CourseDetailsPage';
+import { AllCoursesPage } from './components/AllCoursesPage';
 import Logo from './components/Logo';
 import AdmissionsExamModal from './components/AdmissionsExamModal';
 import { DEFAULT_ADMISSION_EXAM_CONFIG } from './components/AdmissionExamBuilderModal';
@@ -138,7 +139,6 @@ import {
   X,
   AlertCircle,
   ChevronLeft,
-  Menu,
   Search,
   ChevronDown,
   Download,
@@ -168,7 +168,9 @@ import {
   Chrome,
   ArrowRight,
   Mic,
-  UserCheck
+  UserCheck,
+  Home,
+  LayoutGrid
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { COUNTRY_PHONE_CONFIGS } from './countryPhoneData';
@@ -625,10 +627,11 @@ function AppContent() {
     };
   }, [currentUser]);
 
-  // Sidebar mobile drawer state (always expanded on md+ screens without hover animations)
+  // Sidebar desktop collapse & mobile bottom sheet state
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(
     typeof window !== 'undefined' ? window.innerWidth < 768 : true
   );
+  const [isMobileMoreOpen, setIsMobileMoreOpen] = useState<boolean>(false);
 
   // Collapsible sidebar sub-menu states
   const [isStudentAcademicExpanded, setIsStudentAcademicExpanded] = useState<boolean>(true);
@@ -641,6 +644,7 @@ function AppContent() {
         setIsSidebarCollapsed(true);
       } else {
         setIsSidebarCollapsed(false);
+        setIsMobileMoreOpen(false);
       }
     };
     window.addEventListener('resize', handleResize);
@@ -1128,6 +1132,8 @@ function AppContent() {
     activeTab
   });
 
+  const lastNonCoursePathRef = useRef<string>('/');
+
   useEffect(() => {
     const isLoggedIn = Boolean(currentUser);
     const pathChanged = prevRoutePathRef.current !== currentPath;
@@ -1143,10 +1149,15 @@ function AppContent() {
     prevRouteStateRef.current = { isLoggedIn, showPortal, onboardingTab, activeTab };
 
     const path = currentPath;
+    if (!path.startsWith('/course/') && path !== '/privacy' && path !== '/terms' && path !== '/cookies') {
+      lastNonCoursePathRef.current = path;
+    }
+
     const isPublicOverlayPath =
       path === '/privacy' ||
       path === '/terms' ||
       path === '/cookies' ||
+      path === '/all-courses' ||
       (!isLoggedIn && path.startsWith('/course/'));
 
     if (isPublicOverlayPath) {
@@ -3826,6 +3837,31 @@ function AppContent() {
     return <CookiePolicy onBack={() => { window.history.pushState({}, '', currentUser ? '/dashboard' : '/'); }} />;
   }
 
+  if (currentPath === '/all-courses') {
+    return (
+      <AllCoursesPage
+        courses={courses}
+        isDark={isDark}
+        onBack={() => {
+          window.history.pushState({}, '', currentUser ? '/dashboard' : '/');
+          window.scrollTo(0, 0);
+        }}
+        onSelectCourse={(courseId) => {
+          window.history.pushState({}, '', '/course/' + courseId);
+          window.scrollTo(0, 0);
+        }}
+        onEnroll={(course) => {
+          const formatted = matchAndFormatCourse(`${course.name}::${course.batchNumber || ''}`);
+          window.history.pushState({}, '', '/admissions');
+          setShowPortal(true);
+          setOnboardingTab('fastReg');
+          setAdmissionMethod('selection');
+          setFastCourse(formatted);
+        }}
+      />
+    );
+  }
+
   if (currentPath.startsWith('/course/')) {
     const courseId = currentPath.replace('/course/', '').trim();
     return (
@@ -3834,7 +3870,13 @@ function AppContent() {
         courses={courses}
         isDark={isDark}
         onBack={() => {
-          window.history.pushState({}, '', currentUser ? '/dashboard' : '/');
+          const backTarget =
+            lastNonCoursePathRef.current === '/all-courses'
+              ? '/all-courses'
+              : currentUser
+              ? '/dashboard'
+              : '/';
+          window.history.pushState({}, '', backTarget);
         }}
         onEnroll={(course) => {
           const formatted = matchAndFormatCourse(`${course.name}::${course.batchNumber || ''}`);
@@ -4713,42 +4755,38 @@ function AppContent() {
         <div className="h-screen flex flex-col md:flex-row relative z-0 overflow-hidden font-sans bg-white dark:bg-[#070708]">
 
           
-          {/* Mobile Top Bar */}
-          <div className="md:hidden w-full h-16 px-5 border-b border-slate-200 dark:border-white/5 bg-[#fafafa] dark:bg-[#080809] flex items-center justify-between z-20 shrink-0">
-            <div className="scale-[0.55] origin-left">
+          {/* Mobile Top Bar (Logo + Install + Role Pill, no hamburger menu) */}
+          <div className="md:hidden w-full h-14 px-4 border-b border-slate-200/80 dark:border-white/5 bg-[#fafafa]/95 dark:bg-[#080809]/95 backdrop-blur-md flex items-center justify-between z-20 shrink-0">
+            <div className="scale-[0.52] origin-left">
               <Logo size="sm" withStrapline={false} />
             </div>
             <div className="flex items-center gap-2">
               <PWAInstallButton compact={true} />
               <button
                 type="button"
-                onClick={() => setIsSidebarCollapsed(false)}
-                className="p-3 -mr-3 min-w-[44px] min-h-[44px] flex items-center justify-center text-slate-550 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white rounded-lg hover:bg-slate-100 dark:hover:bg-white/5 transition"
-                aria-label="Open Navigation Menu"
-                aria-expanded={!isSidebarCollapsed}
+                onClick={() => {
+                  setActiveTab('profile');
+                  setIsMobileMoreOpen(false);
+                }}
+                className="flex items-center gap-1.5 pl-1 pr-2 py-1 rounded-full bg-white dark:bg-[#161618] border border-slate-200/80 dark:border-white/10 shadow-2xs cursor-pointer"
+                title="Open Profile"
               >
-                <Menu className="w-6 h-6" />
+                <img
+                  src={currentUser.avatarUrl || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100'}
+                  alt={currentUser.name}
+                  referrerPolicy="no-referrer"
+                  className="w-6 h-6 rounded-full object-cover"
+                />
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-300">
+                  {currentUser.role}
+                </span>
               </button>
             </div>
           </div>
 
-          {/* Backdrop on Mobile */}
-          {!isSidebarCollapsed && (
-            <div 
-              className="md:hidden fixed inset-0 bg-black/40 backdrop-blur-xs z-40 transition-opacity duration-300"
-              onClick={() => setIsSidebarCollapsed(true)}
-            />
-          )}
-
-          {/* Responsive Navigation Rail / Drawer */}
+          {/* Desktop / Tablet Navigation Rail */}
           <aside 
-            className={`
-              fixed inset-y-0 left-0 z-50 w-72 md:relative md:inset-auto md:z-auto md:flex-shrink-0
-              md:w-64 px-5
-              ${isSidebarCollapsed ? '-translate-x-full md:translate-x-0' : 'translate-x-0'}
-              py-5 bg-[#fafafa] dark:bg-[#080809] border-r border-slate-200 dark:border-white/5 
-              flex flex-col justify-between select-none overflow-y-auto h-full md:h-auto
-            `}
+            className="hidden md:flex md:relative md:flex-shrink-0 md:w-64 px-5 py-5 bg-[#fafafa] dark:bg-[#080809] border-r border-slate-200 dark:border-white/5 flex-col justify-between select-none overflow-y-auto h-auto"
           >
             <div className="space-y-6">
               {/* Header Branding */}
@@ -4767,16 +4805,6 @@ function AppContent() {
                     </div>
                   )}
                 </div>
-                
-                {/* Mobile Menu Close Toggle inside Drawer */}
-                <button
-                  type="button"
-                  onClick={() => setIsSidebarCollapsed(true)}
-                  className="md:hidden p-3 -mr-2 min-w-[44px] min-h-[44px] flex items-center justify-center text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white rounded-lg hover:bg-slate-100 dark:hover:bg-white/5 transition"
-                  aria-label="Close Navigation Menu"
-                >
-                  <X className="w-5 h-5" />
-                </button>
               </div>
 
               {/* Navigation Items Container */}
@@ -5356,7 +5384,7 @@ function AppContent() {
           </aside>
 
           {/* Main Context Stage */}
-          <main className="flex-1 relative z-10 p-5 md:p-8 overflow-y-auto max-w-7xl mx-auto w-full">
+          <main className="flex-1 relative z-10 p-5 pb-28 md:p-8 md:pb-8 overflow-y-auto max-w-7xl mx-auto w-full">
             {currentUser && currentUser.role === 'student' && getStudentPaymentAccess(currentUser, courses).isLocked ? (
               <RazorpayPayment
                 currentUser={currentUser}
@@ -7219,11 +7247,505 @@ function AppContent() {
                 onTriggerToast={triggerToast}
                 users={users}
                 onSendEmail={handleSendEmail}
+                onSignOut={() => handleLogout()}
               />
             )}
               </>
             )}
           </main>
+
+          {/* Mobile "More" Slide-Up Action Sheet */}
+          {isMobileMoreOpen && currentUser && (
+            <>
+              <div
+                className="fixed inset-0 z-40 bg-black/35 backdrop-blur-xs md:hidden"
+                onClick={() => setIsMobileMoreOpen(false)}
+              />
+              <div className="fixed inset-x-3 bottom-[84px] z-50 md:hidden bg-white dark:bg-[#141416] rounded-3xl border border-slate-200/80 dark:border-white/10 shadow-2xl p-4 max-h-[68vh] overflow-y-auto">
+                <div className="flex items-center justify-between mb-3 px-1">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
+                    Quick Workspace Menu
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setIsMobileMoreOpen(false)}
+                    className="p-1.5 rounded-full text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer"
+                    aria-label="Close Menu"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                {currentUser.role === 'student' ? (
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('dashboard');
+                        setStudentScheduleTab('completed');
+                        setIsMobileMoreOpen(false);
+                      }}
+                      className={`flex items-center gap-2.5 p-3 rounded-2xl border text-left text-xs font-semibold transition-colors cursor-pointer ${
+                        activeTab === 'dashboard' && studentScheduleTab === 'completed'
+                          ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900'
+                          : 'bg-slate-50/80 dark:bg-white/[0.04] border-slate-200/70 dark:border-white/5 text-slate-700 dark:text-zinc-200'
+                      }`}
+                    >
+                      <CheckCircle className="w-4 h-4 shrink-0" />
+                      <span className="truncate">Completed Classes</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('voice-notes');
+                        setIsMobileMoreOpen(false);
+                      }}
+                      className={`flex items-center gap-2.5 p-3 rounded-2xl border text-left text-xs font-semibold transition-colors cursor-pointer ${
+                        activeTab === 'voice-notes'
+                          ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900'
+                          : 'bg-slate-50/80 dark:bg-white/[0.04] border-slate-200/70 dark:border-white/5 text-slate-700 dark:text-zinc-200'
+                      }`}
+                    >
+                      <Mic className="w-4 h-4 shrink-0" />
+                      <span className="truncate">Voice Notes</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('google-classroom');
+                        setIsMobileMoreOpen(false);
+                      }}
+                      className={`flex items-center gap-2.5 p-3 rounded-2xl border text-left text-xs font-semibold transition-colors cursor-pointer ${
+                        activeTab === 'google-classroom'
+                          ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900'
+                          : 'bg-slate-50/80 dark:bg-white/[0.04] border-slate-200/70 dark:border-white/5 text-slate-700 dark:text-zinc-200'
+                      }`}
+                    >
+                      <BookOpen className="w-4 h-4 shrink-0" />
+                      <span className="truncate">Google Classroom</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('reports');
+                        setIsMobileMoreOpen(false);
+                      }}
+                      className={`flex items-center gap-2.5 p-3 rounded-2xl border text-left text-xs font-semibold transition-colors cursor-pointer ${
+                        activeTab === 'reports'
+                          ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900'
+                          : 'bg-slate-50/80 dark:bg-white/[0.04] border-slate-200/70 dark:border-white/5 text-slate-700 dark:text-zinc-200'
+                      }`}
+                    >
+                      <BarChart3 className="w-4 h-4 shrink-0" />
+                      <span className="truncate">Reports</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('inbox');
+                        setIsMobileMoreOpen(false);
+                      }}
+                      className={`col-span-2 flex items-center justify-between p-3 rounded-2xl border text-left text-xs font-semibold transition-colors cursor-pointer ${
+                        activeTab === 'inbox'
+                          ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900'
+                          : 'bg-slate-50/80 dark:bg-white/[0.04] border-slate-200/70 dark:border-white/5 text-slate-700 dark:text-zinc-200'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <Mail className="w-4 h-4 shrink-0" />
+                        <span>Secure Mailbox</span>
+                      </span>
+                      {simulatedEmails.filter(m => m.to.toLowerCase() === currentUser.email.toLowerCase()).length > 0 && (
+                        <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-blue-500 text-white text-[11px] font-bold flex items-center justify-center">
+                          {simulatedEmails.filter(m => m.to.toLowerCase() === currentUser.email.toLowerCase()).length}
+                        </span>
+                      )}
+                    </button>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('schedule');
+                        setScheduleShowAddForm(true);
+                        setScheduleShowCourseDashboard(false);
+                        setScheduleShowBatchManager(false);
+                        setIsMobileMoreOpen(false);
+                      }}
+                      className={`flex items-center gap-2.5 p-3 rounded-2xl border text-left text-xs font-semibold transition-colors cursor-pointer ${
+                        activeTab === 'schedule' && scheduleShowAddForm
+                          ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900'
+                          : 'bg-slate-50/80 dark:bg-white/[0.04] border-slate-200/70 dark:border-white/5 text-slate-700 dark:text-zinc-200'
+                      }`}
+                    >
+                      <Plus className="w-4 h-4 shrink-0" />
+                      <span className="truncate">New Live Class</span>
+                    </button>
+
+                    {canUserPublishCourses(currentUser) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveTab('schedule');
+                          setScheduleShowCourseDashboard(true);
+                          setScheduleShowAddForm(false);
+                          setScheduleShowBatchManager(false);
+                          setIsMobileMoreOpen(false);
+                        }}
+                        className={`flex items-center gap-2.5 p-3 rounded-2xl border text-left text-xs font-semibold transition-colors cursor-pointer ${
+                          activeTab === 'schedule' && scheduleShowCourseDashboard
+                            ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900'
+                            : 'bg-slate-50/80 dark:bg-white/[0.04] border-slate-200/70 dark:border-white/5 text-slate-700 dark:text-zinc-200'
+                        }`}
+                      >
+                        <GraduationCap className="w-4 h-4 shrink-0" />
+                        <span className="truncate">Publish Courses</span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('google-meet');
+                        setScheduleShowAddForm(false);
+                        setScheduleShowCourseDashboard(false);
+                        setScheduleShowBatchManager(false);
+                        setIsMobileMoreOpen(false);
+                      }}
+                      className={`flex items-center gap-2.5 p-3 rounded-2xl border text-left text-xs font-semibold transition-colors cursor-pointer ${
+                        activeTab === 'google-meet'
+                          ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900'
+                          : 'bg-slate-50/80 dark:bg-white/[0.04] border-slate-200/70 dark:border-white/5 text-slate-700 dark:text-zinc-200'
+                      }`}
+                    >
+                      <Video className="w-4 h-4 shrink-0" />
+                      <span className="truncate">Google Meet</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('google-classroom');
+                        setScheduleShowAddForm(false);
+                        setScheduleShowCourseDashboard(false);
+                        setScheduleShowBatchManager(false);
+                        setIsMobileMoreOpen(false);
+                      }}
+                      className={`flex items-center gap-2.5 p-3 rounded-2xl border text-left text-xs font-semibold transition-colors cursor-pointer ${
+                        activeTab === 'google-classroom'
+                          ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900'
+                          : 'bg-slate-50/80 dark:bg-white/[0.04] border-slate-200/70 dark:border-white/5 text-slate-700 dark:text-zinc-200'
+                      }`}
+                    >
+                      <BookOpen className="w-4 h-4 shrink-0" />
+                      <span className="truncate">Classroom</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('assignment-pipeline');
+                        setScheduleShowAddForm(false);
+                        setScheduleShowCourseDashboard(false);
+                        setScheduleShowBatchManager(false);
+                        setIsMobileMoreOpen(false);
+                      }}
+                      className={`flex items-center gap-2.5 p-3 rounded-2xl border text-left text-xs font-semibold transition-colors cursor-pointer ${
+                        activeTab === 'assignment-pipeline'
+                          ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900'
+                          : 'bg-slate-50/80 dark:bg-white/[0.04] border-slate-200/70 dark:border-white/5 text-slate-700 dark:text-zinc-200'
+                      }`}
+                    >
+                      <Layers className="w-4 h-4 shrink-0" />
+                      <span className="truncate">Evolution Pipeline</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('assignment-tracker');
+                        setScheduleShowAddForm(false);
+                        setScheduleShowCourseDashboard(false);
+                        setScheduleShowBatchManager(false);
+                        setIsMobileMoreOpen(false);
+                      }}
+                      className={`flex items-center gap-2.5 p-3 rounded-2xl border text-left text-xs font-semibold transition-colors cursor-pointer ${
+                        activeTab === 'assignment-tracker'
+                          ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900'
+                          : 'bg-slate-50/80 dark:bg-white/[0.04] border-slate-200/70 dark:border-white/5 text-slate-700 dark:text-zinc-200'
+                      }`}
+                    >
+                      <CheckCircle className="w-4 h-4 shrink-0" />
+                      <span className="truncate">Assignment Tracker</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('courses-directory');
+                        setScheduleShowAddForm(false);
+                        setScheduleShowCourseDashboard(false);
+                        setScheduleShowBatchManager(false);
+                        setIsMobileMoreOpen(false);
+                      }}
+                      className={`flex items-center gap-2.5 p-3 rounded-2xl border text-left text-xs font-semibold transition-colors cursor-pointer ${
+                        activeTab === 'courses-directory'
+                          ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900'
+                          : 'bg-slate-50/80 dark:bg-white/[0.04] border-slate-200/70 dark:border-white/5 text-slate-700 dark:text-zinc-200'
+                      }`}
+                    >
+                      <BookOpen className="w-4 h-4 shrink-0" />
+                      <span className="truncate">Course Roadmap</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('reports');
+                        setIsMobileMoreOpen(false);
+                      }}
+                      className={`flex items-center gap-2.5 p-3 rounded-2xl border text-left text-xs font-semibold transition-colors cursor-pointer ${
+                        activeTab === 'reports'
+                          ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900'
+                          : 'bg-slate-50/80 dark:bg-white/[0.04] border-slate-200/70 dark:border-white/5 text-slate-700 dark:text-zinc-200'
+                      }`}
+                    >
+                      <BarChart3 className="w-4 h-4 shrink-0" />
+                      <span className="truncate">Reports</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('inbox');
+                        setIsMobileMoreOpen(false);
+                      }}
+                      className={`flex items-center justify-between p-3 rounded-2xl border text-left text-xs font-semibold transition-colors cursor-pointer ${
+                        activeTab === 'inbox'
+                          ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900'
+                          : 'bg-slate-50/80 dark:bg-white/[0.04] border-slate-200/70 dark:border-white/5 text-slate-700 dark:text-zinc-200'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5 truncate">
+                        <Mail className="w-4 h-4 shrink-0" />
+                        <span className="truncate">Mailbox</span>
+                      </span>
+                      {simulatedEmails.filter(m => m.to.toLowerCase() === currentUser.email.toLowerCase()).length > 0 && (
+                        <span className="min-w-[18px] h-4.5 px-1 rounded-full bg-blue-500 text-white text-[10px] font-bold flex items-center justify-center">
+                          {simulatedEmails.filter(m => m.to.toLowerCase() === currentUser.email.toLowerCase()).length}
+                        </span>
+                      )}
+                    </button>
+
+                    {currentUser.role === 'admin' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveTab('backup');
+                          setIsMobileMoreOpen(false);
+                        }}
+                        className={`flex items-center gap-2.5 p-3 rounded-2xl border text-left text-xs font-semibold transition-colors cursor-pointer ${
+                          activeTab === 'backup'
+                            ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900'
+                            : 'bg-slate-50/80 dark:bg-white/[0.04] border-slate-200/70 dark:border-white/5 text-slate-700 dark:text-zinc-200'
+                        }`}
+                      >
+                        <CloudLightning className="w-4 h-4 shrink-0" />
+                        <span className="truncate">Backups</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+
+          {/* Mobile Floating Bottom Navigation Bar */}
+          {currentUser && (() => {
+            const unreadMailboxCount = simulatedEmails.filter(
+              m => m.to.toLowerCase() === currentUser.email.toLowerCase()
+            ).length;
+            const isStudent = currentUser.role === 'student';
+            const studentLocked = isStudent && getStudentPaymentAccess(currentUser, courses).isLocked;
+
+            const navItems = studentLocked
+              ? [
+                  {
+                    id: 'home',
+                    label: 'Home',
+                    icon: Home,
+                    active: true,
+                    onClick: () => setIsMobileMoreOpen(false),
+                  },
+                  {
+                    id: 'logout',
+                    label: 'Switch Role',
+                    icon: LogOut,
+                    active: false,
+                    onClick: () => handleLogout(),
+                  },
+                ]
+              : isStudent
+              ? [
+                  {
+                    id: 'home',
+                    label: 'Home',
+                    icon: Home,
+                    active: !isMobileMoreOpen && activeTab === 'dashboard' && studentScheduleTab === 'schedule',
+                    onClick: () => {
+                      setIsMobileMoreOpen(false);
+                      setActiveTab('dashboard');
+                      setStudentScheduleTab('schedule');
+                    },
+                  },
+                  {
+                    id: 'tasks',
+                    label: 'Tasks',
+                    icon: Clock,
+                    active: !isMobileMoreOpen && activeTab === 'dashboard' && studentScheduleTab === 'tasks',
+                    onClick: () => {
+                      setIsMobileMoreOpen(false);
+                      setActiveTab('dashboard');
+                      setStudentScheduleTab('tasks');
+                    },
+                  },
+                  {
+                    id: 'work',
+                    label: 'Work',
+                    icon: ClipboardList,
+                    active: !isMobileMoreOpen && activeTab === 'dashboard' && studentScheduleTab === 'assignments',
+                    onClick: () => {
+                      setIsMobileMoreOpen(false);
+                      setActiveTab('dashboard');
+                      setStudentScheduleTab('assignments');
+                    },
+                  },
+                  {
+                    id: 'more',
+                    label: 'Menu',
+                    icon: LayoutGrid,
+                    badge: unreadMailboxCount,
+                    active:
+                      isMobileMoreOpen ||
+                      (activeTab === 'dashboard' && studentScheduleTab === 'completed') ||
+                      ['voice-notes', 'google-classroom', 'reports', 'inbox'].includes(activeTab),
+                    onClick: () => setIsMobileMoreOpen(prev => !prev),
+                  },
+                  {
+                    id: 'profile',
+                    label: 'Profile',
+                    icon: User,
+                    active: !isMobileMoreOpen && activeTab === 'profile',
+                    onClick: () => {
+                      setIsMobileMoreOpen(false);
+                      setActiveTab('profile');
+                    },
+                  },
+                ]
+              : [
+                  {
+                    id: 'home',
+                    label: 'Home',
+                    icon: Home,
+                    active: !isMobileMoreOpen && activeTab === 'dashboard',
+                    onClick: () => {
+                      setIsMobileMoreOpen(false);
+                      setActiveTab('dashboard');
+                    },
+                  },
+                  {
+                    id: 'students',
+                    label: currentUser.role === 'instructor' ? 'Students' : 'Enroll',
+                    icon: Users,
+                    active: !isMobileMoreOpen && activeTab === 'enrollments',
+                    onClick: () => {
+                      setIsMobileMoreOpen(false);
+                      setActiveTab('enrollments');
+                    },
+                  },
+                  {
+                    id: 'lectures',
+                    label: 'Lectures',
+                    icon: Calendar,
+                    active: !isMobileMoreOpen && activeTab === 'lectures',
+                    onClick: () => {
+                      setIsMobileMoreOpen(false);
+                      setActiveTab('lectures');
+                    },
+                  },
+                  {
+                    id: 'more',
+                    label: 'Menu',
+                    icon: LayoutGrid,
+                    badge: unreadMailboxCount,
+                    active:
+                      isMobileMoreOpen ||
+                      ['schedule', 'google-meet', 'google-classroom', 'assignment-pipeline', 'assignment-tracker', 'courses-directory', 'reports', 'inbox', 'backup'].includes(activeTab),
+                    onClick: () => setIsMobileMoreOpen(prev => !prev),
+                  },
+                  {
+                    id: 'profile',
+                    label: 'Profile',
+                    icon: User,
+                    active: !isMobileMoreOpen && activeTab === 'profile',
+                    onClick: () => {
+                      setIsMobileMoreOpen(false);
+                      setActiveTab('profile');
+                    },
+                  },
+                ];
+
+            return (
+              <nav
+                aria-label="Mobile Navigation"
+                className="fixed bottom-3 left-3 right-3 z-40 md:hidden bg-white/95 dark:bg-[#141416]/95 backdrop-blur-md rounded-[26px] border border-slate-200/80 dark:border-white/10 shadow-[0_10px_32px_rgba(15,23,42,0.08)] px-2 py-2"
+              >
+                <div className={`grid ${navItems.length === 2 ? 'grid-cols-2' : 'grid-cols-5'} items-center`}>
+                  {navItems.map((item) => {
+                    const IconComp = item.icon;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={item.onClick}
+                        className="relative flex flex-col items-center justify-center gap-1 py-1 rounded-2xl transition-all duration-150 active:scale-95 cursor-pointer select-none"
+                      >
+                        <div className="relative flex items-center justify-center">
+                          <IconComp
+                            className={`w-[21px] h-[21px] transition-colors ${
+                              item.active
+                                ? 'text-[#111827] dark:text-white fill-current'
+                                : 'text-slate-400 dark:text-zinc-500'
+                            }`}
+                            strokeWidth={item.active ? 2.1 : 1.75}
+                          />
+                          {typeof item.badge === 'number' && item.badge > 0 && (
+                            <span className="absolute -top-1 -right-2 min-w-[14px] h-[14px] px-1 rounded-full bg-blue-500 text-white text-[9px] font-bold flex items-center justify-center border border-white dark:border-[#141416]">
+                              {item.badge}
+                            </span>
+                          )}
+                        </div>
+                        <span
+                          className={`text-[10.5px] leading-none tracking-tight transition-colors ${
+                            item.active
+                              ? 'text-[#111827] dark:text-white font-semibold'
+                              : 'text-slate-400 dark:text-zinc-500 font-medium'
+                          }`}
+                        >
+                          {item.label}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </nav>
+            );
+          })()}
         </div>
       )}
 

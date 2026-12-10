@@ -14,18 +14,23 @@ import { Course } from '../types';
 interface CourseDomeShowcaseProps {
   courses: Course[];
   onSelectCourse: (courseId: string) => void;
+  onSeeAllCourses?: () => void;
   renderCategoryIcon: (courseName: string) => React.ReactNode;
 }
 
 const FALLBACK_COURSE_IMG =
   'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?q=80&w=800&auto=format&fit=crop';
 
+const getDefaultViewMode = (): 'dome' | 'grid' =>
+  typeof window !== 'undefined' && window.innerWidth < 768 ? 'dome' : 'grid';
+
 export const CourseDomeShowcase: React.FC<CourseDomeShowcaseProps> = ({
   courses,
   onSelectCourse,
+  onSeeAllCourses,
   renderCategoryIcon,
 }) => {
-  const [viewMode, setViewMode] = useState<'dome' | 'grid'>('dome');
+  const [viewMode, setViewMode] = useState<'dome' | 'grid'>(getDefaultViewMode);
   const [activeIndex, setActiveIndex] = useState(0);
   const [renderOffset, setRenderOffset] = useState(0);
   const [isAutoOrbit, setIsAutoOrbit] = useState(true);
@@ -36,12 +41,28 @@ export const CourseDomeShowcase: React.FC<CourseDomeShowcaseProps> = ({
   const stageRef = useRef<HTMLDivElement>(null);
   const targetOffsetRef = useRef(0);
   const currentOffsetRef = useRef(0);
+  const isPointerDownRef = useRef(false);
   const dragStartXRef = useRef(0);
   const dragStartOffsetRef = useRef(0);
   const didDragRef = useRef(false);
+  const userOverrodeModeRef = useRef(false);
   const rafRef = useRef<number | null>(null);
 
   const count = courses.length;
+
+  // Keep default view mode synced with phone (<768px -> dome) vs tablet/desktop (>=768px -> grid)
+  useEffect(() => {
+    const mediaQuery = window.matchMedia('(max-width: 767px)');
+    const syncBreakpointMode = (matchesPhone: boolean) => {
+      if (!userOverrodeModeRef.current) {
+        setViewMode(matchesPhone ? 'dome' : 'grid');
+      }
+    };
+    syncBreakpointMode(mediaQuery.matches);
+    const handleChange = (e: MediaQueryListEvent) => syncBreakpointMode(e.matches);
+    mediaQuery.addEventListener('change', handleChange);
+    return () => mediaQuery.removeEventListener('change', handleChange);
+  }, []);
 
   // Keep active index valid when course count changes
   useEffect(() => {
@@ -127,18 +148,24 @@ export const CourseDomeShowcase: React.FC<CourseDomeShowcaseProps> = ({
     if (count <= 1 || viewMode !== 'dome') return;
     // Do not hijack button clicks inside cards/controls
     if ((e.target as HTMLElement).closest('button')) return;
-    setIsDragging(true);
+    isPointerDownRef.current = true;
     didDragRef.current = false;
     dragStartXRef.current = e.clientX;
     dragStartOffsetRef.current = targetOffsetRef.current;
-    e.currentTarget.setPointerCapture(e.pointerId);
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!isDragging || viewMode !== 'dome') return;
+    if (!isPointerDownRef.current || viewMode !== 'dome') return;
     const dx = e.clientX - dragStartXRef.current;
-    if (Math.abs(dx) > 6) {
+    if (!didDragRef.current) {
+      if (Math.abs(dx) <= 8) return;
       didDragRef.current = true;
+      setIsDragging(true);
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // ignore if capture is unavailable
+      }
     }
     const sensitivity = Math.max(180, stageWidth * 0.42);
     const nextOffset = dragStartOffsetRef.current - dx / sensitivity;
@@ -148,18 +175,27 @@ export const CourseDomeShowcase: React.FC<CourseDomeShowcaseProps> = ({
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!isDragging) return;
+    if (!isPointerDownRef.current) return;
+    isPointerDownRef.current = false;
+    const wasDragging = didDragRef.current;
     setIsDragging(false);
     try {
-      e.currentTarget.releasePointerCapture(e.pointerId);
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
     } catch {
       // ignore if pointer already released
     }
-    // Snap smoothly to nearest card
-    const snapped = Math.round(targetOffsetRef.current);
-    targetOffsetRef.current = snapped;
-    const wrapped = ((snapped % count) + count) % count;
-    setActiveIndex(wrapped);
+    if (wasDragging) {
+      // Snap smoothly to nearest card
+      const snapped = Math.round(targetOffsetRef.current);
+      targetOffsetRef.current = snapped;
+      const wrapped = ((snapped % count) + count) % count;
+      setActiveIndex(wrapped);
+      window.setTimeout(() => {
+        didDragRef.current = false;
+      }, 0);
+    }
   };
 
   const getWrappedDelta = (idx: number, offset: number) => {
@@ -245,7 +281,10 @@ export const CourseDomeShowcase: React.FC<CourseDomeShowcaseProps> = ({
             {count > 0 && (
               <button
                 type="button"
-                onClick={() => setViewMode((m) => (m === 'dome' ? 'grid' : 'dome'))}
+                onClick={() => {
+                  userOverrodeModeRef.current = true;
+                  setViewMode((m) => (m === 'dome' ? 'grid' : 'dome'));
+                }}
                 className="px-2.5 py-1.5 rounded-lg bg-white/90 dark:bg-zinc-800 border border-slate-200/80 dark:border-zinc-700 text-[11px] font-bold text-slate-700 dark:text-zinc-200 hover:border-indigo-300 hover:text-indigo-600 transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs"
               >
                 {viewMode === 'dome' ? (
@@ -427,7 +466,7 @@ export const CourseDomeShowcase: React.FC<CourseDomeShowcaseProps> = ({
                   ? 1 - absDelta * 0.14
                   : Math.max(0, 1 - (absDelta - 1.25) * 0.85);
               const zIndex = Math.round(100 - absDelta * 20);
-              const isFront = absDelta < 0.35;
+              const isFront = idx === activeIndex || absDelta < 0.45;
               const heroImg = course.imageUrl || FALLBACK_COURSE_IMG;
 
               return (
@@ -451,9 +490,9 @@ export const CourseDomeShowcase: React.FC<CourseDomeShowcaseProps> = ({
                     zIndex,
                     willChange: 'transform, opacity',
                   }}
-                  className={`absolute w-[258px] sm:w-[278px] bg-white dark:bg-zinc-900 rounded-2xl overflow-hidden flex flex-col transition-shadow duration-300 cursor-pointer ${
+                  className={`absolute w-[258px] sm:w-[278px] bg-white dark:bg-zinc-900 rounded-2xl overflow-hidden flex flex-col transition-all duration-300 cursor-pointer ${
                     isFront
-                      ? 'border border-indigo-200/90 dark:border-indigo-500/40 shadow-[0_22px_45px_-15px_rgba(79,70,229,0.22)] ring-1 ring-indigo-500/10'
+                      ? 'border border-indigo-200/90 dark:border-indigo-500/40 shadow-[0_22px_45px_-15px_rgba(79,70,229,0.22)] ring-1 ring-indigo-500/10 hover:border-indigo-400 hover:shadow-[0_26px_52px_-12px_rgba(79,70,229,0.28)]'
                       : 'border border-slate-200/80 dark:border-zinc-800 shadow-lg hover:border-indigo-200'
                   }`}
                 >
@@ -564,18 +603,20 @@ export const CourseDomeShowcase: React.FC<CourseDomeShowcaseProps> = ({
             </div>
           )}
 
-          {activeCourse && (
-            <button
-              type="button"
-              onClick={() => onSelectCourse(activeCourse.id)}
-              className="w-full py-3.5 bg-white hover:bg-indigo-50/70 dark:bg-zinc-900 dark:hover:bg-zinc-800 text-[#1D1D1F] dark:text-white border border-slate-200/80 dark:border-zinc-700 hover:border-indigo-300 rounded-xl font-bold flex items-center justify-center gap-2 transition-all shadow-xs active:scale-[0.98] text-xs cursor-pointer"
-            >
-              <span>
-                Explore {activeCourse.name} Syllabus
-              </span>
-              <ArrowRight className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => {
+              if (onSeeAllCourses) {
+                onSeeAllCourses();
+              } else if (activeCourse) {
+                onSelectCourse(activeCourse.id);
+              }
+            }}
+            className="w-full py-3.5 bg-white hover:bg-indigo-50/70 dark:bg-zinc-900 dark:hover:bg-zinc-800 text-[#1D1D1F] dark:text-white border border-slate-200/80 dark:border-zinc-700 hover:border-indigo-300 rounded-xl font-bold flex items-center justify-center gap-2 transition-all shadow-xs active:scale-[0.98] text-xs cursor-pointer"
+          >
+            <span>See All Courses</span>
+            <ArrowRight className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+          </button>
         </div>
       )}
     </div>
