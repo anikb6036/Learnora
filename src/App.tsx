@@ -173,7 +173,8 @@ import {
   LayoutGrid,
   SquarePlus
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, MotionConfig } from 'motion/react';
+import { MODAL_BACKDROP_MOTION, MODAL_SPRING_MOTION, SHEET_SPRING_MOTION } from './utils/modalMotion';
 import { COUNTRY_PHONE_CONFIGS } from './countryPhoneData';
 import { GEO_COUNTRIES, getSmartPostOffices } from './geoAddressData';
 import { auth, safeSignInWithPopup } from './firebase';
@@ -363,6 +364,10 @@ function AppContent() {
 
   useEffect(() => {
     saveState('active-user', currentUser);
+    document.body.classList.toggle('dashboard-authenticated', Boolean(currentUser));
+    return () => {
+      document.body.classList.remove('dashboard-authenticated');
+    };
   }, [currentUser]);
 
   useEffect(() => {
@@ -3948,15 +3953,12 @@ function AppContent() {
       <AnimatePresence>
         {showMailbox && activeMailboxEmail && (
           <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
+            key="mailbox-modal"
+            {...MODAL_BACKDROP_MOTION}
             className="fixed inset-0 bg-black/70 backdrop-blur-xs z-50 flex items-center justify-center p-4"
           >
             <motion.div
-              initial={{ scale: 0.96, y: 20 }}
-              animate={{ scale: 1, y: 0 }}
-              exit={{ scale: 0.96, y: 20 }}
+              {...MODAL_SPRING_MOTION}
               className="bg-white dark:bg-[#161618] border border-slate-200 dark:border-white/10 rounded-3xl max-w-2xl w-full max-h-[85vh] overflow-hidden flex flex-col shadow-2xl"
             >
               {/* Header */}
@@ -7256,13 +7258,18 @@ function AppContent() {
           </main>
 
           {/* Mobile "More" Slide-Up Action Sheet */}
-          {isMobileMoreOpen && currentUser && (
-            <>
-              <div
-                className="fixed inset-0 z-40 bg-black/35 backdrop-blur-xs md:hidden"
-                onClick={() => setIsMobileMoreOpen(false)}
-              />
-              <div className="fixed inset-x-3 bottom-[84px] z-50 md:hidden bg-white dark:bg-[#141416] rounded-3xl border border-slate-200/80 dark:border-white/10 shadow-2xl p-4 max-h-[68vh] overflow-y-auto">
+          <AnimatePresence>
+            {isMobileMoreOpen && currentUser && (
+              <motion.div key="mobile-more-sheet-root" className="fixed inset-0 z-40 md:hidden">
+                <motion.div
+                  {...MODAL_BACKDROP_MOTION}
+                  className="fixed inset-0 bg-black/35 backdrop-blur-xs"
+                  onClick={() => setIsMobileMoreOpen(false)}
+                />
+                <motion.div
+                  {...SHEET_SPRING_MOTION}
+                  className="fixed inset-x-3 bottom-[84px] z-50 bg-white dark:bg-[#141416] rounded-3xl border border-slate-200/80 dark:border-white/10 shadow-2xl p-4 max-h-[68vh] overflow-y-auto"
+                >
                 <div className="flex items-center justify-between mb-3 px-1">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
                     Quick Workspace Menu
@@ -7564,9 +7571,10 @@ function AppContent() {
                     )}
                   </div>
                 )}
-              </div>
-            </>
-          )}
+                </motion.div>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           {/* Mobile Floating Bottom Navigation Bar */}
           {currentUser && (() => {
@@ -7766,9 +7774,17 @@ function AppContent() {
         </div>
       )}
 
-      {forgotEmailModalOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-0 bg-slate-900/40 backdrop-blur-sm animate-fadeIn">
-          <div className="w-full max-w-[420px] bg-white dark:bg-[#1a1a1e] rounded-3xl border border-slate-200 dark:border-white/5 shadow-xl overflow-hidden">
+      <AnimatePresence>
+        {forgotEmailModalOpen && (
+          <motion.div
+            key="forgot-email-modal"
+            {...MODAL_BACKDROP_MOTION}
+            className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-0 bg-slate-900/40 backdrop-blur-sm"
+          >
+            <motion.div
+              {...MODAL_SPRING_MOTION}
+              className="w-full max-w-[420px] bg-white dark:bg-[#1a1a1e] rounded-3xl border border-slate-200 dark:border-white/5 shadow-xl overflow-hidden"
+            >
             <div className="p-6 sm:p-8 space-y-6">
               <div className="flex items-start justify-between">
                 <div className="w-14 h-14 bg-[#fff0f2] dark:bg-rose-500/10 rounded-2xl flex items-center justify-center border border-rose-100 dark:border-rose-500/20">
@@ -7882,98 +7898,105 @@ function AppContent() {
                 </form>
               )}
             </div>
-          </div>
-        </div>
-      )}
+          </motion.div>
+        </motion.div>
+        )}
+      </AnimatePresence>
 
+      <AnimatePresence>
+        {showExamModal && examRequest && (() => {
+          const examMeta = getCourseExamMeta(examRequest.course, examRequest.batch);
+          return (
+            <AdmissionsExamModal
+              isOpen={showExamModal}
+              onClose={() => {
+                setShowExamModal(false);
+                setExamRequest(null);
+              }}
+              request={examRequest}
+              examConfig={examMeta.examConfig}
+              courseName={examRequest.course}
+              onExamPassBg={(score) => {
+                handleExamFinished(examRequest.id, score);
+              }}
+              onExamPass={(score) => {
+                handleExamFinished(examRequest.id, score);
+                setShowExamModal(false);
+                setExamRequest(null);
+              }}
+            />
+          );
+        })()}
+      </AnimatePresence>
 
-      {showExamModal && examRequest && (() => {
-        const examMeta = getCourseExamMeta(examRequest.course, examRequest.batch);
-        return (
-          <AdmissionsExamModal
-            isOpen={showExamModal}
+      <AnimatePresence>
+        {isStudentModalOpen && (
+          <StudentHomeworkModal
+            isOpen={isStudentModalOpen}
             onClose={() => {
-              setShowExamModal(false);
-              setExamRequest(null);
+              setIsStudentModalOpen(false);
+              setActiveStudentModalAssignment(undefined);
+              setActiveStudentModalEvolution(undefined);
             }}
-            request={examRequest}
-            examConfig={examMeta.examConfig}
-            courseName={examRequest.course}
-            onExamPassBg={(score) => {
-              handleExamFinished(examRequest.id, score);
-            }}
-            onExamPass={(score) => {
-              handleExamFinished(examRequest.id, score);
-              setShowExamModal(false);
-              setExamRequest(null);
+            assignment={activeStudentModalAssignment}
+            evolution={activeStudentModalEvolution}
+            existingSubmission={
+              activeStudentModalAssignment && currentUser
+                ? findStudentSubmission(activeStudentModalAssignment.submissions || [], currentUser)
+                : undefined
+            }
+            onSubmit={(id, text, fileUrn, proctorLogs, videoUrl, filePayload) => {
+               if (activeStudentModalAssignment) {
+                 handleStudentSubmitAssignment(id, text, fileUrn, proctorLogs, videoUrl, filePayload);
+               } else if (activeStudentModalEvolution) {
+                 setStudentEvolutions(prev => prev.map(ev => {
+                   if (ev.id === id) {
+                     return {
+                       ...ev,
+                       isCompleted: true,
+                       week1Submission: text,
+                       week1SubmissionDate: new Date().toLocaleDateString(),
+                       proctoringLogs: proctorLogs,
+                       recordedVideoUrl: videoUrl,
+                     };
+                   }
+                   return ev;
+                 }));
+                 
+                 const toastNotif: AppNotification = {
+                   id: generateUniqueId('notif-toast'),
+                   title: 'Evolution Exam Submitted',
+                   message: `Your monthly evaluation exam has been securely submitted with live proctoring telemetry.`,
+                   timestamp: new Date().toISOString(),
+                   read: false,
+                   type: 'general',
+                   channel: 'system'
+                 };
+                 triggerToast(toastNotif);
+               }
+               setIsStudentModalOpen(false);
+               setActiveStudentModalAssignment(undefined);
+               setActiveStudentModalEvolution(undefined);
             }}
           />
-        );
-      })()}
-      {isStudentModalOpen && (
-        <StudentHomeworkModal
-          isOpen={isStudentModalOpen}
-          onClose={() => {
-            setIsStudentModalOpen(false);
-            setActiveStudentModalAssignment(undefined);
-            setActiveStudentModalEvolution(undefined);
-          }}
-          assignment={activeStudentModalAssignment}
-          evolution={activeStudentModalEvolution}
-          existingSubmission={
-            activeStudentModalAssignment && currentUser
-              ? findStudentSubmission(activeStudentModalAssignment.submissions || [], currentUser)
-              : undefined
-          }
-          onSubmit={(id, text, fileUrn, proctorLogs, videoUrl, filePayload) => {
-             if (activeStudentModalAssignment) {
-               handleStudentSubmitAssignment(id, text, fileUrn, proctorLogs, videoUrl, filePayload);
-             } else if (activeStudentModalEvolution) {
-               setStudentEvolutions(prev => prev.map(ev => {
-                 if (ev.id === id) {
-                   return {
-                     ...ev,
-                     isCompleted: true,
-                     week1Submission: text,
-                     week1SubmissionDate: new Date().toLocaleDateString(),
-                     proctoringLogs: proctorLogs,
-                     recordedVideoUrl: videoUrl,
-                   };
-                 }
-                 return ev;
-               }));
-               
-               const toastNotif: AppNotification = {
-                 id: generateUniqueId('notif-toast'),
-                 title: 'Evolution Exam Submitted',
-                 message: `Your monthly evaluation exam has been securely submitted with live proctoring telemetry.`,
-                 timestamp: new Date().toISOString(),
-                 read: false,
-                 type: 'general',
-                 channel: 'system'
-               };
-               triggerToast(toastNotif);
-             }
-             setIsStudentModalOpen(false);
-             setActiveStudentModalAssignment(undefined);
-             setActiveStudentModalEvolution(undefined);
-          }}
-        />
-      )}
+        )}
+      </AnimatePresence>
 
-      {activeClassNotesSession && currentUser && (
-        <ClassNotesModal
-          schedule={
-            schedules.find(s => s.id === activeClassNotesSession.schedule.id) ||
-            activeClassNotesSession.schedule
-          }
-          currentUser={currentUser}
-          mode={activeClassNotesSession.mode}
-          onClose={() => setActiveClassNotesSession(null)}
-          onSaveNotes={handleSaveClassNotes}
-          onOpenClassroom={(targetClass) => setActiveClassroomSession(targetClass)}
-        />
-      )}
+      <AnimatePresence>
+        {activeClassNotesSession && currentUser && (
+          <ClassNotesModal
+            schedule={
+              schedules.find(s => s.id === activeClassNotesSession.schedule.id) ||
+              activeClassNotesSession.schedule
+            }
+            currentUser={currentUser}
+            mode={activeClassNotesSession.mode}
+            onClose={() => setActiveClassNotesSession(null)}
+            onSaveNotes={handleSaveClassNotes}
+            onOpenClassroom={(targetClass) => setActiveClassroomSession(targetClass)}
+          />
+        )}
+      </AnimatePresence>
 
       <OfflineIndicator />
 
@@ -7983,8 +8006,10 @@ function AppContent() {
 
 export default function App() {
   return (
-    <ThemeProvider>
-      <AppContent />
-    </ThemeProvider>
+    <MotionConfig reducedMotion="user">
+      <ThemeProvider>
+        <AppContent />
+      </ThemeProvider>
+    </MotionConfig>
   );
 }

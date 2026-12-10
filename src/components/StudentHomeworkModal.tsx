@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { StudentAssignment, StudentEvolution, StudentSubmission } from '../types';
 import { motion } from 'motion/react';
 import { X, CheckCircle, FileText, Code, Send, Layout, PenTool, LayoutTemplate, Activity, RotateCcw, Play, Terminal, Upload, Link as LinkIcon, Trash2 } from 'lucide-react';
+import { MODAL_BACKDROP_MOTION, MODAL_SPRING_MOTION } from '../utils/modalMotion';
 
 
 const highlightCode = (code: string, lang: string): string => {
@@ -1087,11 +1088,12 @@ print("TEST_RESULTS_JSON_END")
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-white dark:bg-[#0c0d12]">
-      <motion.div 
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
+    <motion.div
+      {...MODAL_BACKDROP_MOTION}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-white dark:bg-[#0c0d12]"
+    >
+      <motion.div
+        {...MODAL_SPRING_MOTION}
         className="w-full h-full flex flex-col relative"
       >
         {alertFlash && (
@@ -1590,6 +1592,6 @@ print("TEST_RESULTS_JSON_END")
 
         </div>
       </motion.div>
-    </div>
+    </motion.div>
   );
 }

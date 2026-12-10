@@ -29,6 +29,7 @@ import {
   Award,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { MODAL_BACKDROP_MOTION, MODAL_SPRING_MOTION } from '../utils/modalMotion';
 import { UserAccount } from '../types';
 import GoogleSignInButton from './GoogleSignInButton';
 import {
@@ -1524,11 +1525,13 @@ export default function GoogleClassroomHub({ currentUser }: GoogleClassroomHubPr
       {/* Mandatory Confirmation Modal */}
       <AnimatePresence>
         {pendingConfirm && (
-          <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <motion.div
+            key="google-classroom-confirm-modal"
+            {...MODAL_BACKDROP_MOTION}
+            className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+          >
             <motion.div
-              initial={{ scale: 0.95, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.95, opacity: 0 }}
+              {...MODAL_SPRING_MOTION}
               className="w-full max-w-md bg-white dark:bg-[#0A0A0B] border border-slate-200 dark:border-white/10 rounded-3xl p-6 shadow-2xl space-y-4"
             >
               <div className="flex items-start gap-3">
@@ -1578,7 +1581,7 @@ export default function GoogleClassroomHub({ currentUser }: GoogleClassroomHubPr
                 </button>
               </div>
             </motion.div>
-          </div>
+          </motion.div>
         )}
       </AnimatePresence>
     </div>

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { motion } from 'motion/react';
+import { motion, AnimatePresence } from 'motion/react';
+import { MODAL_BACKDROP_MOTION, MODAL_SPRING_MOTION } from '../utils/modalMotion';
 import {
   X,
   Plus,
@@ -142,8 +143,6 @@ export default function AdmissionExamBuilderModal({
     }
   }, [isOpen, initialConfig, courseName]);
 
-  if (!isOpen) return null;
-
   const handleLoadDefaultTemplate = () => {
     setExamTitle(DEFAULT_ADMISSION_EXAM_CONFIG.examTitle || 'English Placement Assessment');
     setPassingScore(String(DEFAULT_ADMISSION_EXAM_CONFIG.passingScore ?? 25));
@@ -238,13 +237,17 @@ export default function AdmissionExamBuilderModal({
   };
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-xs">
-      <motion.div
-        initial={{ opacity: 0, scale: 0.96, y: 10 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.96, y: 10 }}
-        className="w-full max-w-4xl bg-white dark:bg-[#09090B] border border-slate-200 dark:border-white/10 rounded-xl shadow-2xl flex flex-col max-h-[90vh] overflow-hidden font-sans"
-      >
+    <AnimatePresence>
+      {isOpen && (
+        <motion.div
+          key="admission-exam-builder-modal"
+          {...MODAL_BACKDROP_MOTION}
+          className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-xs"
+        >
+          <motion.div
+            {...MODAL_SPRING_MOTION}
+            className="w-full max-w-4xl bg-white dark:bg-[#09090B] border border-slate-200 dark:border-white/10 rounded-xl shadow-2xl flex flex-col max-h-[90vh] overflow-hidden font-sans"
+          >
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-zinc-950 shrink-0">
           <div className="flex items-center gap-3">
@@ -516,7 +519,9 @@ export default function AdmissionExamBuilderModal({
             </button>
           </div>
         </div>
-      </motion.div>
-    </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

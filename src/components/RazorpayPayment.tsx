@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import { MODAL_BACKDROP_MOTION, MODAL_SPRING_MOTION } from '../utils/modalMotion';
 import { 
   CreditCard, 
   CheckCircle2, 
@@ -589,11 +590,13 @@ export const RazorpayPayment: React.FC<RazorpayPaymentProps> = ({
       {/* High-Fidelity Razorpay Checkout Screen Overlay */}
       <AnimatePresence>
         {showCheckout && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <motion.div
+            key="razorpay-checkout-modal"
+            {...MODAL_BACKDROP_MOTION}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+          >
             <motion.div
-              initial={{ scale: 0.94, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.94, opacity: 0 }}
+              {...MODAL_SPRING_MOTION}
               className="bg-[#1e1e2d] text-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden font-sans border border-white/5"
             >
               {/* Razorpay Top Bar branding */}
@@ -913,7 +916,7 @@ export const RazorpayPayment: React.FC<RazorpayPaymentProps> = ({
                 </div>
               )}
             </motion.div>
-          </div>
+          </motion.div>
         )}
       </AnimatePresence>
     </div>

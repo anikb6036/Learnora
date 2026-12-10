@@ -7,6 +7,7 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { AdmissionExamConfig, AdmissionExamQuestion, RegistrationRequest } from '../types';
 import { motion, AnimatePresence } from 'motion/react';
 import { BookOpen, Mic, Volume2, Award, Activity, FileCheck, AlertCircle, Check, X, ShieldAlert } from 'lucide-react';
+import { MODAL_BACKDROP_MOTION, MODAL_SPRING_MOTION } from '../utils/modalMotion';
 import Logo from './Logo';
 import { DEFAULT_ADMISSION_EXAM_CONFIG } from './AdmissionExamBuilderModal';
 
@@ -470,13 +471,14 @@ export default function AdmissionsExamModal({
   };
 
   return (
-    <div className="fixed inset-0 z-55 bg-white dark:bg-zinc-950 overflow-y-auto overflow-x-hidden flex flex-col items-center select-none">
+    <motion.div
+      {...MODAL_BACKDROP_MOTION}
+      className="fixed inset-0 z-55 bg-white dark:bg-zinc-950 overflow-y-auto overflow-x-hidden flex flex-col items-center select-none"
+    >
       <div className="absolute inset-0 bg-grid-pattern opacity-[0.03] pointer-events-none" />
 
       <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
+        {...MODAL_SPRING_MOTION}
         className="relative w-full h-full min-h-screen flex flex-col bg-white dark:bg-zinc-950 font-sans"
       >
         {/* Academic Header */}
@@ -1010,6 +1012,6 @@ export default function AdmissionsExamModal({
           </div>
         </div>
       </motion.div>
-    </div>
+    </motion.div>
   );
 }

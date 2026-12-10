@@ -27,6 +27,7 @@ import {
   FileCode 
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { MODAL_BACKDROP_MOTION, MODAL_SPRING_MOTION } from '../utils/modalMotion';
 import { supabase, setSupabaseState, getSupabaseStatus, getSupabaseLastError, checkSupabaseReachable, SupabaseConnectionStatus } from '../supabase';
 
 interface CloudBackupProps {
@@ -1741,11 +1742,13 @@ alter publication supabase_realtime add table app_state;`}
       {/* REWRITTEN ROW RAW JSON EDIT OVERLAY MODAL */}
       <AnimatePresence>
         {editingRow && (
-          <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fadeIn">
-            <motion.div 
-              initial={{ scale: 0.95, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.95, opacity: 0 }}
+          <motion.div
+            key="cloud-backup-edit-modal"
+            {...MODAL_BACKDROP_MOTION}
+            className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+          >
+            <motion.div
+              {...MODAL_SPRING_MOTION}
               className="w-full max-w-2xl bg-white dark:bg-[#070708] border border-slate-200/80 dark:border-white/10 rounded-3xl p-6 shadow-2xl space-y-4"
             >
               <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/5 pb-3">
@@ -1796,7 +1799,7 @@ alter publication supabase_realtime add table app_state;`}
                 </div>
               </div>
             </motion.div>
-          </div>
+          </motion.div>
         )}
       </AnimatePresence>
 

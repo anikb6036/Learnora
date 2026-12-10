@@ -7,6 +7,7 @@ import React, { useState } from 'react';
 import { UserAccount, UserRole, ClassSchedule, RegistrationRequest, StudentBatch, Course, ProgressRecord } from '../types';
 import { UserPlus, Search, User, Filter, Trash2, Mail, Phone, Calendar, ArrowRight, ArrowLeftRight, BookOpen, Check, X, ShieldAlert, MapPin, GraduationCap, Camera, Upload, Pencil, Clock, Video, CheckCircle2, AlertTriangle, Users, UserCheck, UserX } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { MODAL_BACKDROP_MOTION, MODAL_SPRING_MOTION } from '../utils/modalMotion';
 import { COUNTRY_PHONE_CONFIGS } from '../countryPhoneData';
 import { compressImage } from '../imageUtils';
 import { getStudentPaymentAccess, buildPaidUserUpdate, buildLockedMonthlyUserUpdate } from '../utils/paymentUtils';
@@ -2043,13 +2044,17 @@ export default function EnrollmentManager({
           </div>
         )}
         {/* Modal - Edit Student Details */}
-        {editingStudent && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fadeIn select-none">
+        <AnimatePresence>
+          {editingStudent && (
             <motion.div
-              initial={{ scale: 0.95, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              className="w-full max-w-2xl bg-white dark:bg-[#161618] border border-slate-150/80 dark:border-white/5 rounded-3xl p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto"
+              key="enrollment-edit-student-modal"
+              {...MODAL_BACKDROP_MOTION}
+              className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs select-none"
             >
+              <motion.div
+                {...MODAL_SPRING_MOTION}
+                className="w-full max-w-2xl bg-white dark:bg-[#161618] border border-slate-150/80 dark:border-white/5 rounded-3xl p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto"
+              >
               <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/5 pb-3">
                 <h3 className="text-base font-serif italic font-bold text-slate-900 dark:text-white flex items-center gap-2">
                   <Pencil className="w-4 h-4 text-amber-500" /> Edit {editingStudent.role === 'instructor' ? 'Instructor' : editingStudent.role === 'admin' ? 'Admin' : editingStudent.role === 'sub-admin' ? 'Sub-Admin' : 'Student'} Details ({editingStudent.name})
@@ -2486,18 +2491,21 @@ export default function EnrollmentManager({
                   </button>
                 </div>
               </form>
+              </motion.div>
             </motion.div>
-          </div>
-        )}
+          )}
+        </AnimatePresence>
 
         {/* Delete User Confirmation Modal */}
         <AnimatePresence>
           {userToDelete && (
-            <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
+            <motion.div
+              key="enrollment-delete-user-modal"
+              {...MODAL_BACKDROP_MOTION}
+              className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm"
+            >
               <motion.div
-                initial={{ opacity: 0, scale: 0.95 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.95 }}
+                {...MODAL_SPRING_MOTION}
                 className="w-full max-w-md bg-white dark:bg-[#161618] rounded-2xl border border-slate-100 dark:border-white/5 p-6 shadow-2xl relative"
               >
                 <div className="flex items-center gap-3 text-rose-500 mb-4">
@@ -2546,18 +2554,20 @@ export default function EnrollmentManager({
                   </button>
                 </div>
               </motion.div>
-            </div>
+            </motion.div>
           )}
         </AnimatePresence>
 
         {/* Edit Student Confirmation Modal */}
         <AnimatePresence>
           {pendingStudentUpdate && (
-            <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
+            <motion.div
+              key="enrollment-confirm-update-modal"
+              {...MODAL_BACKDROP_MOTION}
+              className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm"
+            >
               <motion.div
-                initial={{ opacity: 0, scale: 0.95 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.95 }}
+                {...MODAL_SPRING_MOTION}
                 className="w-full max-w-md bg-white dark:bg-[#161618] rounded-2xl border border-slate-100 dark:border-white/5 p-6 shadow-2xl relative"
               >
                 <div className="flex items-center gap-3 text-amber-500 mb-4">
@@ -2601,16 +2611,18 @@ export default function EnrollmentManager({
                   </button>
                 </div>
               </motion.div>
-            </div>
+            </motion.div>
           )}
 
           {/* Super Admin Role Switch Confirmation Modal (Instructor <-> Admin / Sub-Admin) */}
           {roleChangeTarget && currentUser.role === 'admin' && (
-            <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
+            <motion.div
+              key="enrollment-role-change-modal"
+              {...MODAL_BACKDROP_MOTION}
+              className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm"
+            >
               <motion.div
-                initial={{ opacity: 0, scale: 0.95 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.95 }}
+                {...MODAL_SPRING_MOTION}
                 className="w-full max-w-md bg-white dark:bg-[#161618] rounded-2xl border border-slate-100 dark:border-white/5 p-6 shadow-2xl relative space-y-4"
               >
                 <div className="flex items-center gap-3 text-indigo-600 dark:text-indigo-400">
@@ -2705,7 +2717,7 @@ export default function EnrollmentManager({
                   </button>
                 </div>
               </motion.div>
-            </div>
+            </motion.div>
           )}
 
           {/* Quick Payment Settlement Modal */}
@@ -2715,11 +2727,13 @@ export default function EnrollmentManager({
             const isCurrentlyUnlockedPaid = settleAccess.isPaidForCurrentCycle;
 
             return (
-            <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
+            <motion.div
+              key="enrollment-payment-settle-modal"
+              {...MODAL_BACKDROP_MOTION}
+              className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm"
+            >
               <motion.div
-                initial={{ opacity: 0, scale: 0.95 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.95 }}
+                {...MODAL_SPRING_MOTION}
                 className="w-full max-w-md bg-white dark:bg-[#161618] rounded-2xl border border-slate-100 dark:border-white/5 p-6 shadow-2xl relative"
               >
                 {isCurrentlyUnlockedPaid ? (
@@ -2831,25 +2845,28 @@ export default function EnrollmentManager({
                   </>
                 )}
               </motion.div>
-            </div>
+            </motion.div>
             );
           })()}
 
           {/* Interview Scheduler Modal */}
           {schedulingRequest && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <motion.div
+              key="enrollment-interview-scheduler-modal"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.18 }}
+              className="fixed inset-0 z-50 flex items-center justify-center p-4"
+            >
               <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
+                {...MODAL_BACKDROP_MOTION}
                 className="absolute inset-0 bg-slate-900/60 backdrop-blur-xs cursor-default"
                 onClick={() => setSchedulingRequest(null)}
               />
 
               <motion.div
-                initial={{ opacity: 0, scale: 0.95, y: 15 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.95, y: 15 }}
+                {...MODAL_SPRING_MOTION}
                 className="relative w-full max-w-md p-6 bg-white dark:bg-[#0C0D0E] border border-slate-200/80 dark:border-white/10 rounded-3xl shadow-xl overflow-hidden z-10"
               >
                 <div className="flex items-center gap-3 mb-4">
@@ -2970,7 +2987,7 @@ export default function EnrollmentManager({
                   </button>
                 </div>
               </motion.div>
-            </div>
+            </motion.div>
           )}
         </AnimatePresence>
       </div>

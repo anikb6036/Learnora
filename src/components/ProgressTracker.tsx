@@ -7,6 +7,7 @@ import React, { useState } from 'react';
 import { UserAccount, ClassSchedule, ProgressRecord, StudentAssignment, StudentEvolution, Course } from '../types';
 import { Award, BookOpen, Clock, Calendar, Plus, CornerDownRight, CheckCircle, Search, Sparkles, Filter, Download, Printer, X, FileCode, Check, Send, ChevronRight, AlertCircle, TrendingUp, Sparkle, Terminal, Code, Copy, History, Play, Flame, RotateCcw, BookOpenText, ChevronLeft, HelpCircle, Maximize2, Settings, ShieldCheck, Layers, Trophy } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { MODAL_BACKDROP_MOTION, MODAL_SPRING_MOTION } from '../utils/modalMotion';
 
 const cleanMilestoneTitle = (title: string): string => {
   return (title || '').replace(/^(Month|Week|Day|Study)\s*\d+\s*[:\-]\s*/i, '').trim();
@@ -2180,9 +2181,8 @@ export default function ProgressTracker({
 
             return (
               <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
+                key="progress-arena-modal"
+                {...MODAL_BACKDROP_MOTION}
                 className="fixed inset-0 z-50 bg-[#0c0c0e] text-stone-200 flex flex-col font-mono w-full h-full select-none"
               >
                 {/* Leetcode Header Bar */}
@@ -2678,15 +2678,12 @@ export default function ProgressTracker({
         <AnimatePresence>
           {showCertificateModal && (
             <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
+              key="progress-certificate-modal"
+              {...MODAL_BACKDROP_MOTION}
               className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm overflow-y-auto"
             >
               <motion.div
-                initial={{ scale: 0.95, y: 20 }}
-                animate={{ scale: 1, y: 0 }}
-                exit={{ scale: 0.95, y: 20 }}
+                {...MODAL_SPRING_MOTION}
                 className="bg-white dark:bg-[#070708] rounded-3xl border border-slate-200/80 dark:border-white/10 shadow-2xl w-full max-w-4xl p-6 md:p-8 flex flex-col space-y-6 relative max-h-[92vh] overflow-y-auto"
               >
                 {/* Close Button */}

@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
 import { UserAccount, Course, StudentBatch, StudentAssignment, StudentSubmission } from '../types';
 import { ClipboardList, CheckCircle2, AlertCircle, Clock, Mail, MessageSquare, Award, AlertTriangle, ExternalLink, Download, Copy, FileText, ChevronDown, ChevronUp, Eye, X, Image as ImageIcon } from 'lucide-react';
+import { MODAL_BACKDROP_MOTION, MODAL_SPRING_MOTION } from '../utils/modalMotion';
 
 interface PreviewAttachment {
   title: string;
@@ -1651,19 +1653,25 @@ export default function AssignmentTracker({
       )}
 
       {/* In-Dashboard Image & PDF Preview Modal */}
-      {previewFile && (
-        <div
-          className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-label={`Preview of ${previewFile.title}`}
-          onClick={(e) => {
-            if (e.target === e.currentTarget) {
-              setPreviewFile(null);
-            }
-          }}
-        >
-          <div className="w-full max-w-4xl bg-white dark:bg-[#0D0D10] rounded-xl border border-slate-200 dark:border-white/15 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      <AnimatePresence>
+        {previewFile && (
+          <motion.div
+            key="assignment-preview-modal"
+            {...MODAL_BACKDROP_MOTION}
+            className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Preview of ${previewFile.title}`}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) {
+                setPreviewFile(null);
+              }
+            }}
+          >
+            <motion.div
+              {...MODAL_SPRING_MOTION}
+              className="w-full max-w-4xl bg-white dark:bg-[#0D0D10] rounded-xl border border-slate-200 dark:border-white/15 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+            >
             <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.03]">
               <div className="flex items-center gap-3 min-w-0">
                 <div className="w-9 h-9 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
@@ -1785,9 +1793,10 @@ export default function AssignmentTracker({
                 </div>
               )}
             </div>
-          </div>
-        </div>
-      )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

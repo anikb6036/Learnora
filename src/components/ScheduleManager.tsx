@@ -7,6 +7,7 @@ import React, { useState } from 'react';
 import { UserAccount, ClassSchedule, StudentBatch, Course, MasterCourse, ProgressRecord, PaymentMode, AdmissionExamConfig } from '../types';
 import { Calendar, Clock, MapPin, Users, Plus, CheckCircle, Ban, Filter, Search, User, Trash2, GraduationCap, Sparkles, Pencil, Download, BookOpen, GitBranch, GitCommit, X, Image as ImageIcon, Upload, Video, ExternalLink, Settings, CreditCard, Repeat, FileText, Award, ShieldCheck, Check, UserCheck, ChevronDown } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { MODAL_BACKDROP_MOTION, MODAL_SPRING_MOTION } from '../utils/modalMotion';
 import GoogleSignInButton from './GoogleSignInButton';
 import ClassNotesModal from './ClassNotesModal';
 import AdmissionExamBuilderModal from './AdmissionExamBuilderModal';
@@ -1149,11 +1150,13 @@ export default function ScheduleManager({
       {/* Edit Course/Batch Modal */}
       <AnimatePresence>
         {editingCourse && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+          <motion.div
+            key="schedule-edit-course-modal"
+            {...MODAL_BACKDROP_MOTION}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs"
+          >
             <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 10 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 10 }}
+              {...MODAL_SPRING_MOTION}
               className="w-full max-w-xl bg-white dark:bg-[#09090B] border border-zinc-200 dark:border-white/10 rounded-lg shadow-xl overflow-hidden max-h-[90vh] overflow-y-auto font-sans"
             >
               <div className="sticky top-0 z-10 flex items-center justify-between px-6 py-4 border-b border-zinc-150 dark:border-white/10 bg-slate-50 dark:bg-zinc-950">
@@ -1606,7 +1609,7 @@ export default function ScheduleManager({
                 </div>
               </form>
             </motion.div>
-          </div>
+          </motion.div>
         )}
       </AnimatePresence>
 
@@ -3919,130 +3922,161 @@ export default function ScheduleManager({
         )}
       </div>
 
-      {courseToDelete && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fadeIn">
-          <div className="w-full max-w-sm bg-white dark:bg-[#070708] border border-slate-200/80 dark:border-white/10 rounded-3xl p-6 shadow-2xl space-y-4">
-            <h3 className="text-base font-sans font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <Trash2 className="w-4 h-4 text-red-500" /> Decommission Course?
-            </h3>
-            <p className="text-xs text-slate-600 dark:text-gray-400 leading-relaxed">
-              Are you sure you want to decommission and delete <span className="font-bold text-slate-900 dark:text-white">{courseToDelete.name}</span>? This will remove it from admission listings.
-            </p>
-            <div className="flex justify-end gap-3 pt-3 border-t border-slate-100 dark:border-white/5">
-              <button
-                onClick={() => setCourseToDelete(null)}
-                className="px-4 py-2 text-xs font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-body/50 rounded-xl transition cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={() => {
-                  if (onDeleteCourse) onDeleteCourse(courseToDelete.id);
-                  setCourseToDelete(null);
-                }}
-                className="px-4 py-2 text-xs font-bold text-white bg-rose-500 hover:bg-rose-600 rounded-xl transition cursor-pointer"
-              >
-                Confirm Delete
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <AnimatePresence>
+        {courseToDelete && (
+          <motion.div
+            key="schedule-delete-course-modal"
+            {...MODAL_BACKDROP_MOTION}
+            className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+          >
+            <motion.div
+              {...MODAL_SPRING_MOTION}
+              className="w-full max-w-sm bg-white dark:bg-[#070708] border border-slate-200/80 dark:border-white/10 rounded-3xl p-6 shadow-2xl space-y-4"
+            >
+              <h3 className="text-base font-sans font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <Trash2 className="w-4 h-4 text-red-500" /> Decommission Course?
+              </h3>
+              <p className="text-xs text-slate-600 dark:text-gray-400 leading-relaxed">
+                Are you sure you want to decommission and delete <span className="font-bold text-slate-900 dark:text-white">{courseToDelete.name}</span>? This will remove it from admission listings.
+              </p>
+              <div className="flex justify-end gap-3 pt-3 border-t border-slate-100 dark:border-white/5">
+                <button
+                  onClick={() => setCourseToDelete(null)}
+                  className="px-4 py-2 text-xs font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-body/50 rounded-xl transition cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={() => {
+                    if (onDeleteCourse) onDeleteCourse(courseToDelete.id);
+                    setCourseToDelete(null);
+                  }}
+                  className="px-4 py-2 text-xs font-bold text-white bg-rose-500 hover:bg-rose-600 rounded-xl transition cursor-pointer"
+                >
+                  Confirm Delete
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
 
-      {batchToDelete && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fadeIn">
-          <div className="w-full max-w-sm bg-white dark:bg-[#070708] border border-slate-200/80 dark:border-white/10 rounded-3xl p-6 shadow-2xl space-y-4">
-            <h3 className="text-base font-sans font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <Trash2 className="w-4 h-4 text-red-500" /> Delete Batch?
-            </h3>
-            <p className="text-xs text-slate-600 dark:text-gray-400 leading-relaxed">
-              Are you sure you want to unregister and decommission <span className="font-bold text-slate-900 dark:text-white">{batchToDelete.name}</span>?
-            </p>
-             <div className="flex justify-end gap-3 pt-3 border-t border-slate-100 dark:border-white/5">
-              <button
-                onClick={() => setBatchToDelete(null)}
-                className="px-4 py-2 text-xs font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-body/50 rounded-xl transition cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={() => {
-                  if (onDeleteBatch) onDeleteBatch(batchToDelete.id);
-                  setBatchToDelete(null);
-                }}
-                className="px-4 py-2 text-xs font-bold text-white bg-rose-500 hover:bg-rose-600 rounded-xl transition cursor-pointer"
-              >
-                Confirm Delete
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+        {batchToDelete && (
+          <motion.div
+            key="schedule-delete-batch-modal"
+            {...MODAL_BACKDROP_MOTION}
+            className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+          >
+            <motion.div
+              {...MODAL_SPRING_MOTION}
+              className="w-full max-w-sm bg-white dark:bg-[#070708] border border-slate-200/80 dark:border-white/10 rounded-3xl p-6 shadow-2xl space-y-4"
+            >
+              <h3 className="text-base font-sans font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <Trash2 className="w-4 h-4 text-red-500" /> Delete Batch?
+              </h3>
+              <p className="text-xs text-slate-600 dark:text-gray-400 leading-relaxed">
+                Are you sure you want to unregister and decommission <span className="font-bold text-slate-900 dark:text-white">{batchToDelete.name}</span>?
+              </p>
+               <div className="flex justify-end gap-3 pt-3 border-t border-slate-100 dark:border-white/5">
+                <button
+                  onClick={() => setBatchToDelete(null)}
+                  className="px-4 py-2 text-xs font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-body/50 rounded-xl transition cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={() => {
+                    if (onDeleteBatch) onDeleteBatch(batchToDelete.id);
+                    setBatchToDelete(null);
+                  }}
+                  className="px-4 py-2 text-xs font-bold text-white bg-rose-500 hover:bg-rose-600 rounded-xl transition cursor-pointer"
+                >
+                  Confirm Delete
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
 
-      {masterToDelete && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fadeIn">
-          <div className="w-full max-w-sm bg-white dark:bg-[#070708] border border-slate-200/80 dark:border-white/10 rounded-3xl p-6 shadow-2xl space-y-4">
-            <h3 className="text-base font-sans font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <Trash2 className="w-4 h-4 text-red-500" /> Delete Curriculum Template?
-            </h3>
-            <p className="text-xs text-slate-600 dark:text-gray-400 leading-relaxed">
-              Are you sure you want to delete the base course curriculum template for <span className="font-bold text-slate-900 dark:text-white">{masterToDelete.name}</span>? This will remove it from the Curriculum Bank.
-            </p>
-             <div className="flex justify-end gap-3 pt-3 border-t border-slate-100 dark:border-white/5 font-sans">
-              <button
-                type="button"
-                onClick={() => setMasterToDelete(null)}
-                className="px-4 py-2 text-xs font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-body/50 rounded-xl transition cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  if (onDeleteMasterCourse) onDeleteMasterCourse(masterToDelete.id);
-                  setMasterToDelete(null);
-                }}
-                className="px-4 py-2 text-xs font-bold text-white bg-rose-500 hover:bg-rose-600 rounded-xl transition cursor-pointer"
-              >
-                Confirm Delete
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+        {masterToDelete && (
+          <motion.div
+            key="schedule-delete-master-modal"
+            {...MODAL_BACKDROP_MOTION}
+            className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+          >
+            <motion.div
+              {...MODAL_SPRING_MOTION}
+              className="w-full max-w-sm bg-white dark:bg-[#070708] border border-slate-200/80 dark:border-white/10 rounded-3xl p-6 shadow-2xl space-y-4"
+            >
+              <h3 className="text-base font-sans font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <Trash2 className="w-4 h-4 text-red-500" /> Delete Curriculum Template?
+              </h3>
+              <p className="text-xs text-slate-600 dark:text-gray-400 leading-relaxed">
+                Are you sure you want to delete the base course curriculum template for <span className="font-bold text-slate-900 dark:text-white">{masterToDelete.name}</span>? This will remove it from the Curriculum Bank.
+              </p>
+               <div className="flex justify-end gap-3 pt-3 border-t border-slate-100 dark:border-white/5 font-sans">
+                <button
+                  type="button"
+                  onClick={() => setMasterToDelete(null)}
+                  className="px-4 py-2 text-xs font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-body/50 rounded-xl transition cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (onDeleteMasterCourse) onDeleteMasterCourse(masterToDelete.id);
+                    setMasterToDelete(null);
+                  }}
+                  className="px-4 py-2 text-xs font-bold text-white bg-rose-500 hover:bg-rose-600 rounded-xl transition cursor-pointer"
+                >
+                  Confirm Delete
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Attendance Management Modal */}
-      {selectedAttendanceClassId && (() => {
-        const cl = schedules.find(s => s.id === selectedAttendanceClassId);
-        if (!cl) return null;
+      <AnimatePresence>
+        {selectedAttendanceClassId && (() => {
+          const cl = schedules.find(s => s.id === selectedAttendanceClassId);
+          if (!cl) return null;
 
-        const attendanceStudentsList = students.filter(u => {
-          const isExplicitlyEnrolled = cl.enrolledStudentIds?.includes(u.id);
-          const isMyCourse = cl.course && u.course && cl.course.toLowerCase() === u.course.toLowerCase();
-          const isAllCourse = !cl.course || cl.course === 'All';
-          const matchesCourse = isMyCourse || isAllCourse || isExplicitlyEnrolled;
+          const attendanceStudentsList = students.filter(u => {
+            const isExplicitlyEnrolled = cl.enrolledStudentIds?.includes(u.id);
+            const isMyCourse = cl.course && u.course && cl.course.toLowerCase() === u.course.toLowerCase();
+            const isAllCourse = !cl.course || cl.course === 'All';
+            const matchesCourse = isMyCourse || isAllCourse || isExplicitlyEnrolled;
 
-          const isMyBatch = cl.batch && u.batch && cl.batch.toLowerCase() === u.batch.toLowerCase();
-          const isAllBatch = !cl.batch || cl.batch === 'All';
-          const matchesBatch = isMyBatch || isAllBatch || isExplicitlyEnrolled;
+            const isMyBatch = cl.batch && u.batch && cl.batch.toLowerCase() === u.batch.toLowerCase();
+            const isAllBatch = !cl.batch || cl.batch === 'All';
+            const matchesBatch = isMyBatch || isAllBatch || isExplicitlyEnrolled;
 
-          return matchesCourse && matchesBatch;
-        });
+            return matchesCourse && matchesBatch;
+          });
 
-        const filteredAttendanceStudents = attendanceStudentsList.filter(s => 
-          s.name.toLowerCase().includes(attendanceSearchQuery.toLowerCase()) || 
-          (s.email || '').toLowerCase().includes(attendanceSearchQuery.toLowerCase()) ||
-          (s.batch || '').toLowerCase().includes(attendanceSearchQuery.toLowerCase())
-        );
+          const filteredAttendanceStudents = attendanceStudentsList.filter(s => 
+            s.name.toLowerCase().includes(attendanceSearchQuery.toLowerCase()) || 
+            (s.email || '').toLowerCase().includes(attendanceSearchQuery.toLowerCase()) ||
+            (s.batch || '').toLowerCase().includes(attendanceSearchQuery.toLowerCase())
+          );
 
-        // Calculate stats
-        const totalPresent = Object.values(localAttendance).filter(v => v === 'present').length;
-        const totalAbsent = Object.values(localAttendance).filter(v => v === 'absent').length;
-        const totalExcused = Object.values(localAttendance).filter(v => v === 'excused').length;
+          // Calculate stats
+          const totalPresent = Object.values(localAttendance).filter(v => v === 'present').length;
+          const totalAbsent = Object.values(localAttendance).filter(v => v === 'absent').length;
+          const totalExcused = Object.values(localAttendance).filter(v => v === 'excused').length;
 
-        return (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs env-modal-container animate-fadeIn overflow-y-auto">
-            <div className="w-full max-w-2xl bg-white dark:bg-[#070708] border border-slate-200/80 dark:border-white/10 rounded-3xl shadow-2xl overflow-hidden flex flex-col my-8 max-h-[85vh]">
+          return (
+            <motion.div
+              key={cl.id}
+              {...MODAL_BACKDROP_MOTION}
+              className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs env-modal-container overflow-y-auto"
+            >
+              <motion.div
+                {...MODAL_SPRING_MOTION}
+                className="w-full max-w-2xl bg-white dark:bg-[#070708] border border-slate-200/80 dark:border-white/10 rounded-3xl shadow-2xl overflow-hidden flex flex-col my-8 max-h-[85vh]"
+              >
               {/* Modal Header */}
               <div className="p-6 border-b border-slate-100 dark:border-white/5 bg-slate-50/50 dark:bg-zinc-950/20">
                 <div className="flex items-start justify-between gap-4">
@@ -4209,37 +4243,40 @@ export default function ScheduleManager({
                   Save Attendance Sheet
                 </button>
               </div>
-            </div>
-          </div>
+            </motion.div>
+          </motion.div>
         );
       })()}
+      </AnimatePresence>
 
-      {notesModalClass && (() => {
-        const liveNotesClass = schedules.find(s => s.id === notesModalClass.id) || notesModalClass;
-        return (
-          <ClassNotesModal
-            schedule={liveNotesClass}
-            currentUser={currentUser}
-            mode={
-              ['admin', 'sub-admin'].includes(currentUser.role) ||
-              (currentUser.role === 'instructor' && currentUser.id === liveNotesClass.instructorId)
-                ? 'edit'
-                : 'view'
-            }
-            onClose={() => setNotesModalClass(null)}
-            onSaveNotes={(updatedClass) => {
-              if (onSaveClassNotes) {
-                onSaveClassNotes(updatedClass);
-              } else if (onUpdateClass) {
-                onUpdateClass(updatedClass);
+      <AnimatePresence>
+        {notesModalClass && (() => {
+          const liveNotesClass = schedules.find(s => s.id === notesModalClass.id) || notesModalClass;
+          return (
+            <ClassNotesModal
+              schedule={liveNotesClass}
+              currentUser={currentUser}
+              mode={
+                ['admin', 'sub-admin'].includes(currentUser.role) ||
+                (currentUser.role === 'instructor' && currentUser.id === liveNotesClass.instructorId)
+                  ? 'edit'
+                  : 'view'
               }
-            }}
-            onOpenClassroom={(targetClass) => {
-              if (onJoinClassroom) onJoinClassroom(targetClass);
-            }}
-          />
-        );
-      })()}
+              onClose={() => setNotesModalClass(null)}
+              onSaveNotes={(updatedClass) => {
+                if (onSaveClassNotes) {
+                  onSaveClassNotes(updatedClass);
+                } else if (onUpdateClass) {
+                  onUpdateClass(updatedClass);
+                }
+              }}
+              onOpenClassroom={(targetClass) => {
+                if (onJoinClassroom) onJoinClassroom(targetClass);
+              }}
+            />
+          );
+        })()}
+      </AnimatePresence>
 
       <AdmissionExamBuilderModal
         isOpen={examBuilderTarget !== null}

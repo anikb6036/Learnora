@@ -42,6 +42,7 @@ import {
   LogOut
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { MODAL_BACKDROP_MOTION, MODAL_SPRING_MOTION } from '../utils/modalMotion';
 
 interface ProfileSettingsProps {
   currentUser: UserAccount;
@@ -971,13 +972,17 @@ export default function ProfileSettings({
       )}
 
       {/* Forgot Password Modal */}
-      {showForgotModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <motion.div 
-            initial={{ scale: 0.96, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            className="w-full max-w-sm bg-white dark:bg-[#070708] border border-slate-200/80 dark:border-white/10 rounded-2xl p-6 shadow-2xl space-y-4"
+      <AnimatePresence>
+        {showForgotModal && (
+          <motion.div
+            key="profile-forgot-modal"
+            {...MODAL_BACKDROP_MOTION}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
           >
+            <motion.div
+              {...MODAL_SPRING_MOTION}
+              className="w-full max-w-sm bg-white dark:bg-[#070708] border border-slate-200/80 dark:border-white/10 rounded-2xl p-6 shadow-2xl space-y-4"
+            >
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/5 pb-3">
               <h3 className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
                 <Lock className="w-4 h-4 text-blue-500" /> Retrieve Account Password
@@ -1082,18 +1087,21 @@ export default function ProfileSettings({
                 </button>
               </form>
             )}
+            </motion.div>
           </motion.div>
-        </div>
-      )}
+        )}
+      </AnimatePresence>
 
       {/* Confirmation Profile Dialog */}
       <AnimatePresence>
         {pendingProfileUpdate && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <motion.div
+            key="profile-sync-confirm-modal"
+            {...MODAL_BACKDROP_MOTION}
+            className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+          >
             <motion.div
-              initial={{ opacity: 0, scale: 0.96 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.96 }}
+              {...MODAL_SPRING_MOTION}
               className="w-full max-w-sm bg-white dark:bg-[#070708] rounded-2xl border border-slate-200/80 dark:border-white/10 p-5 shadow-2x font-sans"
             >
               <div className="flex items-center gap-2 mb-3">
@@ -1140,18 +1148,20 @@ export default function ProfileSettings({
                 </button>
               </div>
             </motion.div>
-          </div>
+          </motion.div>
         )}
       </AnimatePresence>
 
       {/* Confirmation Password Dialog */}
       <AnimatePresence>
         {pendingPasswordUpdate && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <motion.div
+            key="password-sync-confirm-modal"
+            {...MODAL_BACKDROP_MOTION}
+            className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+          >
             <motion.div
-              initial={{ opacity: 0, scale: 0.96 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.96 }}
+              {...MODAL_SPRING_MOTION}
               className="w-full max-w-sm bg-white dark:bg-[#070708] rounded-2xl border border-slate-200/80 dark:border-white/10 p-5 shadow-2x font-sans"
             >
               <div className="flex items-center gap-2 mb-3">
@@ -1202,7 +1212,7 @@ export default function ProfileSettings({
                 </button>
               </div>
             </motion.div>
-          </div>
+          </motion.div>
         )}
       </AnimatePresence>
 

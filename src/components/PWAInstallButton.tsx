@@ -5,7 +5,9 @@
 
 import React, { useState } from 'react';
 import { Download, Monitor, Share, Smartphone, X } from 'lucide-react';
+import { motion, AnimatePresence } from 'motion/react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
+import { MODAL_BACKDROP_MOTION, MODAL_SPRING_MOTION } from '../utils/modalMotion';
 
 interface PWAInstallButtonProps {
   compact?: boolean;
@@ -50,15 +52,19 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ compact = fa
         {!compact && <span>Install App</span>}
       </button>
 
-      {showInstallGuide && (
-        <div
-          className="fixed inset-0 z-[130] flex items-center justify-center bg-black/55 backdrop-blur-xs p-4"
-          onClick={() => setShowInstallGuide(false)}
-        >
-          <div
-            className="w-full max-w-sm rounded-2xl bg-white dark:bg-[#0B0C10] border border-slate-200 dark:border-white/10 p-6 shadow-2xl space-y-4 text-left"
-            onClick={(e) => e.stopPropagation()}
+      <AnimatePresence>
+        {showInstallGuide && (
+          <motion.div
+            key="pwa-install-guide-modal"
+            {...MODAL_BACKDROP_MOTION}
+            className="fixed inset-0 z-[130] flex items-center justify-center bg-black/55 backdrop-blur-xs p-4"
+            onClick={() => setShowInstallGuide(false)}
           >
+            <motion.div
+              {...MODAL_SPRING_MOTION}
+              className="w-full max-w-sm rounded-2xl bg-white dark:bg-[#0B0C10] border border-slate-200 dark:border-white/10 p-6 shadow-2xl space-y-4 text-left"
+              onClick={(e) => e.stopPropagation()}
+            >
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-500/15 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0">
@@ -119,9 +125,10 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ compact = fa
             >
               Got It
             </button>
-          </div>
-        </div>
-      )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </>
   );
 };

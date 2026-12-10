@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import { MODAL_BACKDROP_MOTION, MODAL_SPRING_MOTION } from '../utils/modalMotion';
 import { 
   ClipboardList, 
   Search, 
@@ -2384,15 +2385,19 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
       {/* ====================================================
           EDIT DEPLOYED ASSIGNMENT MODAL
           ==================================================== */}
-      {editingActiveAssignment && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4"
-          onClick={() => setEditingActiveAssignment(null)}
-        >
-          <div
-            className="w-full max-w-3xl max-h-[90vh] overflow-y-auto bg-white dark:bg-zinc-950 border border-slate-200 dark:border-white/10 rounded-2xl shadow-2xl p-6 space-y-5"
-            onClick={e => e.stopPropagation()}
+      <AnimatePresence>
+        {editingActiveAssignment && (
+          <motion.div
+            key="edit-deployed-assignment-modal"
+            {...MODAL_BACKDROP_MOTION}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4"
+            onClick={() => setEditingActiveAssignment(null)}
           >
+            <motion.div
+              {...MODAL_SPRING_MOTION}
+              className="w-full max-w-3xl max-h-[90vh] overflow-y-auto bg-white dark:bg-zinc-950 border border-slate-200 dark:border-white/10 rounded-2xl shadow-2xl p-6 space-y-5"
+              onClick={e => e.stopPropagation()}
+            >
             <div className="flex items-start justify-between gap-4 border-b border-slate-100 dark:border-white/5 pb-4">
               <div>
                 <div className="flex items-center gap-2">
@@ -2750,9 +2755,10 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

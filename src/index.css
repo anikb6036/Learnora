@@ -149,3 +149,31 @@
   --tw-ring-color: rgba(255, 222, 33, 0.4) !important;
 }
 
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-fadeIn {
+  animation: fadeIn 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fadeIn {
+    animation: none;
+  }
+}
+
+/* Keep the Google reCAPTCHA v3 badge out of the authenticated dashboard so it never obscures the mobile Menu tab */
+body.dashboard-authenticated .grecaptcha-badge {
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transform: translateX(120%) !important;
+}

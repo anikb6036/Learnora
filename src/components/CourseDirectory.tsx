@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import { MODAL_BACKDROP_MOTION, MODAL_SPRING_MOTION } from '../utils/modalMotion';
 import { 
   GitBranch, 
   Calendar, 
@@ -1379,13 +1380,17 @@ export const CourseDirectory: React.FC<CourseDirectoryProps> = ({
       )}
 
       {/* Delete Confirmation Modal */}
-      {courseToDelete && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+      <AnimatePresence>
+        {courseToDelete && (
           <motion.div
-            initial={{ scale: 0.95, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            className="bg-white dark:bg-[#09090B] border border-zinc-150 dark:border-white/10 rounded-2xl max-w-sm w-full p-6 shadow-xl font-sans"
+            key="course-directory-delete-modal"
+            {...MODAL_BACKDROP_MOTION}
+            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
           >
+            <motion.div
+              {...MODAL_SPRING_MOTION}
+              className="bg-white dark:bg-[#09090B] border border-zinc-150 dark:border-white/10 rounded-2xl max-w-sm w-full p-6 shadow-xl font-sans"
+            >
             <div className="flex items-start gap-3">
               <div className="p-2.5 bg-red-500/15 rounded-xl text-red-500">
                 <AlertCircle className="w-5 h-5" />
@@ -1419,9 +1424,10 @@ export const CourseDirectory: React.FC<CourseDirectoryProps> = ({
                 Decommission
               </button>
             </div>
+            </motion.div>
           </motion.div>
-        </div>
-      )}
+        )}
+      </AnimatePresence>
       {/* Admission Exam Builder Modal for Direct Editing in Course Directory */}
       <AdmissionExamBuilderModal
         isOpen={!!examModalCourse}

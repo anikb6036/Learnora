@@ -23,6 +23,8 @@ import {
   Plus,
   AlertCircle
 } from 'lucide-react';
+import { motion } from 'motion/react';
+import { MODAL_BACKDROP_MOTION, MODAL_SPRING_MOTION } from '../utils/modalMotion';
 
 interface ClassNotesModalProps {
   schedule: ClassSchedule;
@@ -309,11 +311,13 @@ export default function ClassNotesModal({
   );
 
   return (
-    <div
-      className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fadeIn"
+    <motion.div
+      {...MODAL_BACKDROP_MOTION}
+      className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
       onClick={onClose}
     >
-      <div
+      <motion.div
+        {...MODAL_SPRING_MOTION}
         className="w-full max-w-2xl bg-white dark:bg-[#0B0C10] border border-slate-200 dark:border-white/10 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
         onClick={(e) => e.stopPropagation()}
       >
@@ -666,7 +670,7 @@ export default function ClassNotesModal({
             </button>
           )}
         </div>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 }
