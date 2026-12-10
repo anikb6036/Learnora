@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import Logo from './Logo';
 import HeroAnimation from './HeroAnimation';
 import { PWAInstallButton } from './PWAInstallButton';
+import { CourseDomeShowcase } from './CourseDomeShowcase';
 import { 
   ArrowRight,
   ArrowLeft, 
@@ -1452,166 +1453,92 @@ export default function HomePage({ isDark, onEnterPortal, courses = [], onNaviga
             </div>
           </div>
 
-          {/* Interactive Cohorts Grid & Timeline */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          {/* Interactive Cohorts Dome & Admission Timeline (Level-Matched) */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
               
-              {/* Left Column: Courses Grid (7 cols) */}
-              <div className="lg:col-span-7 flex flex-col gap-6">
-                {courses.filter(c => c.status === 'upcoming').length === 0 ? (
-                  <div className="p-12 text-center rounded-3xl bg-slate-50 border border-slate-200/60 shadow-xs">
-                    <BookOpen className="w-8 h-8 text-slate-400 mx-auto mb-3" />
-                    <p className="text-sm font-semibold text-slate-600">
-                      No upcoming cohorts currently open for enrollment. Check back soon.
-                    </p>
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                    {courses.filter(c => c.status === 'upcoming').map((course) => {
-                      const category = getCourseCategory(course.name);
-                      // Use a fallback Unsplash image if no imageUrl exists
-                      const heroImg = course.imageUrl || 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?q=80&w=800&auto=format&fit=crop';
-                      
-                      return (
-                        <div 
-                          key={course.id}
-                          onClick={() => {
-                            if (onNavigate) { onNavigate("/course/" + course.id); }
-                            window.scrollTo(0, 0);
-                          }}
-                          className="group bg-white dark:bg-zinc-900 border border-slate-200/60 dark:border-zinc-800 hover:border-amber-200/80 dark:hover:border-amber-900/50 rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 cursor-pointer flex flex-col h-full active:scale-[0.98]"
-                        >
-                          {/* Card Header (Image + Badges) */}
-                          <div className="relative h-36 bg-slate-100 dark:bg-zinc-800 overflow-hidden shrink-0">
-                            <div className="absolute inset-0 bg-gradient-to-t from-slate-900/80 via-slate-900/20 to-transparent z-10" />
-                            <img src={heroImg} alt={course.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out" />
-                            
-                            <div className="absolute top-3 left-3 z-10">
-                              <span className="bg-white/95 dark:bg-zinc-900/95 text-slate-800 dark:text-zinc-200 text-[9px] font-bold px-2.5 py-1 rounded-full shadow-sm flex items-center gap-1.5 uppercase tracking-wider backdrop-blur-xs">
-                                <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />
-                                BATCH {course.batchNumber || 'STB_001'}
-                              </span>
-                            </div>
-
-                            {/* Category Icon Badge */}
-                            <div className="absolute top-2.5 right-2.5 shrink-0 bg-white/90 dark:bg-zinc-900/90 rounded-xl border border-slate-100 dark:border-zinc-800 shadow-sm backdrop-blur-xs z-10 scale-[0.68] origin-top-right">
-                              {category === 'Product Management with AI' && <PMIcon />}
-                              {category === 'Analytics and AI' && <AnalyticsIcon />}
-                              {category === 'Data Science and AI-ML' && <DataScienceIcon />}
-                              {category === 'Software Development Engineering' && <SDEIcon />}
-                              {category === 'Marketing and Analytics' && <MarketingIcon />}
-                              {category === 'Finance and Technology' && <FinanceIcon />}
-                            </div>
-                          </div>
-
-                          {/* Card Content & Details */}
-                          <div className="p-4 flex-1 flex flex-col justify-between">
-                            <div>
-                              <h3 className="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white leading-snug tracking-tight group-hover:text-amber-500 dark:group-hover:text-amber-400 transition-colors line-clamp-1">
-                                {course.name}
-                              </h3>
-
-                              <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-1 line-clamp-2 leading-relaxed">
-                                {course.description || "Deep dive career pathway designed with comprehensive roadmap and 1-on-1 cohort sessions."}
-                              </p>
-
-                              {/* Duration & Fee breakdown */}
-                              <div className="mt-3 flex items-center justify-between border-t border-slate-100 dark:border-zinc-800/80 pt-2.5">
-                                <div className="flex flex-col">
-                                  <span className="text-[8.5px] text-slate-400 dark:text-zinc-500 font-bold uppercase tracking-wider">
-                                    {course.paymentMode === 'monthly' ? 'Monthly Payout' : 'One-Shot Fee'}
-                                  </span>
-                                  <span className="text-sm font-black text-slate-900 dark:text-white tracking-tight mt-0.5">
-                                    <span className="mr-1 inline-block font-sans font-black">₹</span>{(course.fee || 14999).toLocaleString('en-IN')}
-                                    {course.paymentMode === 'monthly' && (
-                                      <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 ml-0.5">/mo</span>
-                                    )}
-                                  </span>
-                                </div>
-                                <div className="bg-slate-100 dark:bg-zinc-800 px-2 py-0.5 rounded-lg border border-slate-200 dark:border-zinc-700 text-center">
-                                  <span className="text-[8.5px] uppercase font-bold text-slate-600 dark:text-zinc-400 tracking-wider block">Duration</span>
-                                  <span className="text-[11px] font-black text-slate-800 dark:text-zinc-200 mt-0.5 block">
-                                    {course.durationUnit === 'weeks' || (!course.durationUnit && course.durationWeeks && !course.durationMonths)
-                                      ? `${course.durationMonths || course.durationWeeks || 12} Weeks`
-                                      : `${course.durationMonths || 6} Months`}
-                                  </span>
-                                </div>
-                              </div>
-                            </div>
-
-                            {/* Footer Navigation */}
-                            <div className="border-t border-slate-100 dark:border-zinc-800/80 pt-2.5 mt-3 flex items-center justify-between text-[11px] text-slate-500 dark:text-zinc-400 font-medium">
-                              <span className="flex items-center gap-1 text-[9px] font-bold text-slate-400 dark:text-zinc-500 font-mono">
-                                ID: {course.code || course.batchNumber || 'COHORT'}
-                              </span>
-                              <span className="text-[10.5px] font-bold transition-colors flex items-center gap-1 text-slate-400 dark:text-zinc-500 group-hover:text-slate-700 dark:group-hover:text-zinc-300">
-                                Interactive Syllabus <ChevronRight className="w-3 h-3" />
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
+              {/* Left Column: 3D Course Dome Showcase (7 cols) */}
+              <div className="lg:col-span-7 flex flex-col">
+                <CourseDomeShowcase
+                  courses={courses.filter(c => c.status === 'upcoming')}
+                  onSelectCourse={(courseId) => {
+                    if (onNavigate) { onNavigate("/course/" + courseId); }
+                    window.scrollTo(0, 0);
+                  }}
+                  renderCategoryIcon={(courseName) => {
+                    const category = getCourseCategory(courseName);
+                    return (
+                      <>
+                        {category === 'Product Management with AI' && <PMIcon />}
+                        {category === 'Analytics and AI' && <AnalyticsIcon />}
+                        {category === 'Data Science and AI-ML' && <DataScienceIcon />}
+                        {category === 'Software Development Engineering' && <SDEIcon />}
+                        {category === 'Marketing and Analytics' && <MarketingIcon />}
+                        {category === 'Finance and Technology' && <FinanceIcon />}
+                      </>
+                    );
+                  }}
+                />
               </div>
 
               {/* Right Column: Detailed Timeline Tracker (5 cols) */}
-              <div className="lg:col-span-5">
-                <div className="bg-slate-50/70 border border-slate-200/60 p-6 rounded-3xl shadow-lg relative">
-                  <div className="flex items-center justify-between gap-2 mb-4">
-                    <div className="flex items-center gap-2">
-                      <h3 className="text-md font-bold text-[#1D1D1F] tracking-tight">
-                        Admission & Onboarding Roadmap
-                      </h3>
-                    </div>
-                    <span className="text-[9.5px] bg-transparent border border-amber-500/40 text-amber-600 dark:text-amber-400 font-bold px-2.5 py-0.5 rounded-md uppercase tracking-wider">
-                      Default Path
-                    </span>
-                  </div>
-
-                  <p className="text-xs text-slate-500 mb-6 leading-relaxed">
-                    Follow these essential stages to secure your academic seat, obtain automated scholarship approval, and onboard into your cohort.
-                  </p>
-
-                  {/* Admission Timeline Roadmap */}
-                  <div className="relative space-y-5 before:absolute before:inset-0 before:ml-4 before:-translate-x-px before:h-full before:w-0.5 before:bg-slate-200">
-                    {[
-                      {
-                        step: 1,
-                        title: "Online Registration",
-                        desc: "Fill in your demographic & academic metrics in our streamlined application system to register."
-                      },
-                      {
-                        step: 2,
-                        title: "Scholarship Computation",
-                        desc: "Calculate automated fee reductions up to 100% using our real-time merit & socioeconomic criteria algorithm."
-                      },
-                      {
-                        step: 3,
-                        title: "Academic Micro-Aptitude",
-                        desc: "Complete a structured, proctor-ready web test evaluating logical, data, or analytical fundamentals."
-                      },
-                      {
-                        step: 4,
-                        title: "Advisor Alignment Sync",
-                        desc: "Conduct a brief profile assessment and interview with Learnora faculty to match your academic aims."
-                      },
-                      {
-                        step: 5,
-                        title: "Secure Workspace Credentials",
-                        desc: "Obtain your digitized student portal profile, meet your cohort, and access your custom active progress roadmap."
-                      }
-                    ].map((step, idx) => (
-                      <div key={idx} className="relative flex items-start gap-4">
-                        <div className="flex items-center justify-center w-8 h-8 rounded-full bg-indigo-500 text-white font-black text-xs z-10 shrink-0 shadow-md">
-                          {step.step}
-                        </div>
-                        <div className="text-left bg-white p-3.5 rounded-xl border border-slate-200/60 w-full shadow-xs">
-                          <h4 className="font-bold text-xs text-[#1D1D1F]">Step {step.step}: {step.title}</h4>
-                          <p className="text-[10.5px] text-slate-500 mt-1 leading-relaxed">{step.desc}</p>
-                        </div>
+              <div className="lg:col-span-5 flex flex-col">
+                <div className="bg-slate-50/70 border border-slate-200/60 p-6 rounded-3xl shadow-lg relative h-full flex flex-col justify-between">
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-4">
+                      <div className="flex items-center gap-2">
+                        <h3 className="text-md font-bold text-[#1D1D1F] tracking-tight">
+                          Admission & Onboarding Roadmap
+                        </h3>
                       </div>
-                    ))}
+                      <span className="text-[9.5px] bg-transparent border border-amber-500/40 text-amber-600 dark:text-amber-400 font-bold px-2.5 py-0.5 rounded-md uppercase tracking-wider">
+                        Default Path
+                      </span>
+                    </div>
+
+                    <p className="text-xs text-slate-500 mb-6 leading-relaxed">
+                      Follow these essential stages to secure your academic seat, obtain automated scholarship approval, and onboard into your cohort.
+                    </p>
+
+                    {/* Admission Timeline Roadmap */}
+                    <div className="relative space-y-5 before:absolute before:inset-0 before:ml-4 before:-translate-x-px before:h-full before:w-0.5 before:bg-slate-200">
+                      {[
+                        {
+                          step: 1,
+                          title: "Online Registration",
+                          desc: "Fill in your demographic & academic metrics in our streamlined application system to register."
+                        },
+                        {
+                          step: 2,
+                          title: "Scholarship Computation",
+                          desc: "Calculate automated fee reductions up to 100% using our real-time merit & socioeconomic criteria algorithm."
+                        },
+                        {
+                          step: 3,
+                          title: "Academic Micro-Aptitude",
+                          desc: "Complete a structured, proctor-ready web test evaluating logical, data, or analytical fundamentals."
+                        },
+                        {
+                          step: 4,
+                          title: "Advisor Alignment Sync",
+                          desc: "Conduct a brief profile assessment and interview with Learnora faculty to match your academic aims."
+                        },
+                        {
+                          step: 5,
+                          title: "Secure Workspace Credentials",
+                          desc: "Obtain your digitized student portal profile, meet your cohort, and access your custom active progress roadmap."
+                        }
+                      ].map((step, idx) => (
+                        <div key={idx} className="relative flex items-start gap-4">
+                          <div className="flex items-center justify-center w-8 h-8 rounded-full bg-indigo-500 text-white font-black text-xs z-10 shrink-0 shadow-md">
+                            {step.step}
+                          </div>
+                          <div className="text-left bg-white p-3.5 rounded-xl border border-slate-200/60 w-full shadow-xs">
+                            <h4 className="font-bold text-xs text-[#1D1D1F]">Step {step.step}: {step.title}</h4>
+                            <p className="text-[10.5px] text-slate-500 mt-1 leading-relaxed">{step.desc}</p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   </div>
 
                   {/* Action CTA for Admission */}
