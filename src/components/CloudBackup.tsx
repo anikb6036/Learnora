@@ -27,7 +27,7 @@ import {
   FileCode 
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { MODAL_BACKDROP_MOTION, MODAL_SPRING_MOTION } from '../utils/modalMotion';
+import { MODAL_BACKDROP_MOTION, MODAL_SPRING_MOTION, TOAST_BANNER_MOTION } from '../utils/modalMotion';
 import { supabase, setSupabaseState, getSupabaseStatus, getSupabaseLastError, checkSupabaseReachable, SupabaseConnectionStatus } from '../supabase';
 
 interface CloudBackupProps {
@@ -460,12 +460,28 @@ export default function CloudBackup({
     }
   };
 
+  const feedbackTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (feedbackTimerRef.current !== null) {
+        window.clearTimeout(feedbackTimerRef.current);
+      }
+    };
+  }, []);
+
   // Helper feedback toasts
   const showToastFeedback = (msg: string, type: 'success' | 'error') => {
+    if (feedbackTimerRef.current !== null) {
+      window.clearTimeout(feedbackTimerRef.current);
+    }
     if (type === 'success') {
       setExplorerSuccess(msg);
       setExplorerError(null);
-      setTimeout(() => setExplorerSuccess(null), 5000);
+      feedbackTimerRef.current = window.setTimeout(() => {
+        setExplorerSuccess(null);
+        feedbackTimerRef.current = null;
+      }, 5000);
     } else {
       setExplorerError(msg);
       setExplorerSuccess(null);
@@ -872,18 +888,28 @@ export default function CloudBackup({
         </div>
 
         {/* Global feedbacks */}
-        {explorerSuccess && (
-          <div className="mt-4 p-4 bg-emerald-500/10 border border-emerald-500/15 text-emerald-800 dark:text-emerald-400 rounded-2xl flex items-start gap-3 text-xs leading-relaxed animate-fadeIn">
-            <CheckCircle className="w-4 h-4 text-emerald-500 flex-shrink-0 mt-0.5" />
-            <span>{explorerSuccess}</span>
-          </div>
-        )}
-        {explorerError && (
-          <div className="mt-4 p-4 bg-rose-500/10 border border-rose-500/15 text-rose-800 dark:text-rose-400 rounded-2xl flex items-start gap-3 text-xs leading-relaxed animate-fadeIn">
-            <AlertCircle className="w-4 h-4 text-rose-500 flex-shrink-0 mt-0.5" />
-            <span>{explorerError}</span>
-          </div>
-        )}
+        <AnimatePresence mode="wait">
+          {explorerSuccess && (
+            <motion.div
+              key={`success-${explorerSuccess}`}
+              {...TOAST_BANNER_MOTION}
+              className="mt-4 p-4 bg-emerald-500/10 border border-emerald-500/15 text-emerald-800 dark:text-emerald-400 rounded-2xl flex items-start gap-3 text-xs leading-relaxed"
+            >
+              <CheckCircle className="w-4 h-4 text-emerald-500 flex-shrink-0 mt-0.5" />
+              <span>{explorerSuccess}</span>
+            </motion.div>
+          )}
+          {explorerError && (
+            <motion.div
+              key={`error-${explorerError}`}
+              {...TOAST_BANNER_MOTION}
+              className="mt-4 p-4 bg-rose-500/10 border border-rose-500/15 text-rose-800 dark:text-rose-400 rounded-2xl flex items-start gap-3 text-xs leading-relaxed"
+            >
+              <AlertCircle className="w-4 h-4 text-rose-500 flex-shrink-0 mt-0.5" />
+              <span>{explorerError}</span>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
 
       {/* Content panes based on Sub Tab state */}

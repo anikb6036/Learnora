@@ -145,58 +145,72 @@ export default function NotificationCenter({
           </div>
 
           <div className="space-y-2 max-h-[290px] overflow-y-auto pr-1">
-            {filteredNotifications.length === 0 ? (
-              <div className="text-center py-10">
-                <p className="text-xs text-slate-400 dark:text-gray-500 font-mono">No notifications in current channel</p>
-              </div>
-            ) : (
-              filteredNotifications.map(item => (
-                <div
-                  key={item.id}
-                  className={`p-3.5 rounded-xl border flex gap-3 transition ${
-                    item.read
-                      ? 'bg-white/60 dark:bg-[#161618]/60 border-slate-100 dark:border-white/5 opacity-70'
-                      : 'bg-white dark:bg-[#161618] border-amber-100 dark:border-amber-500/30'
-                  }`}
+            <AnimatePresence initial={false} mode="popLayout">
+              {filteredNotifications.length === 0 ? (
+                <motion.div
+                  key="empty-notifications"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.16 }}
+                  className="text-center py-10"
                 >
-                  <div className="mt-0.5">
-                    {item.channel === 'push' ? (
-                      <Smartphone className={`w-4 h-4 ${item.read ? 'text-slate-400' : 'text-amber-500'}`} />
-                    ) : item.channel === 'email' ? (
-                      <Mail className={`w-4 h-4 ${item.read ? 'text-slate-400' : 'text-amber-400'}`} />
-                    ) : (
-                      <Bell className={`w-4 h-4 ${item.read ? 'text-slate-400' : 'text-amber-500'}`} />
-                    )}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex justify-between items-start gap-2">
-                      <p className={`text-xs font-bold ${item.read ? 'text-slate-700 dark:text-gray-400' : 'text-slate-900 dark:text-gray-200'}`}>
-                        {item.title}
-                      </p>
-                      <span className="text-[10px] font-mono text-slate-400 dark:text-gray-500">
-                        {new Date(item.timestamp).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
-                      </span>
-                    </div>
-                    <p className="text-xs text-slate-550 dark:text-gray-400 mt-1 leading-relaxed">
-                      {item.message}
-                    </p>
-                    <div className="flex justify-between items-center mt-2.5 pt-2 border-t border-slate-50 dark:border-white/5">
-                      <span className="text-[9px] font-mono bg-slate-100 dark:bg-[#0F0F11] text-slate-550 dark:text-gray-400 border dark:border-white/5 px-1.5 py-0.5 rounded-md">
-                        {item.type.toUpperCase()} • {item.channel.toUpperCase()}
-                      </span>
-                      {!item.read && (
-                        <button
-                          onClick={() => onMarkAsRead(item.id)}
-                          className="text-[10px] text-[#FF3B5C] hover:text-[#E11D48] font-semibold hover:underline flex items-center gap-0.5"
-                        >
-                          <Check className="w-3 h-3" /> Mark read
-                        </button>
+                  <p className="text-xs text-slate-400 dark:text-gray-500 font-mono">No notifications in current channel</p>
+                </motion.div>
+              ) : (
+                filteredNotifications.map(item => (
+                  <motion.div
+                    key={item.id}
+                    layout
+                    initial={{ opacity: 0, y: -10, scale: 0.98 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.15 } }}
+                    transition={{ type: 'spring', stiffness: 420, damping: 32, mass: 0.85 }}
+                    className={`p-3.5 rounded-xl border flex gap-3 transition-colors ${
+                      item.read
+                        ? 'bg-white/60 dark:bg-[#161618]/60 border-slate-100 dark:border-white/5 opacity-70'
+                        : 'bg-white dark:bg-[#161618] border-amber-100 dark:border-amber-500/30'
+                    }`}
+                  >
+                    <div className="mt-0.5">
+                      {item.channel === 'push' ? (
+                        <Smartphone className={`w-4 h-4 ${item.read ? 'text-slate-400' : 'text-amber-500'}`} />
+                      ) : item.channel === 'email' ? (
+                        <Mail className={`w-4 h-4 ${item.read ? 'text-slate-400' : 'text-amber-400'}`} />
+                      ) : (
+                        <Bell className={`w-4 h-4 ${item.read ? 'text-slate-400' : 'text-amber-500'}`} />
                       )}
                     </div>
-                  </div>
-                </div>
-              ))
-            )}
+                    <div className="flex-1 min-w-0">
+                      <div className="flex justify-between items-start gap-2">
+                        <p className={`text-xs font-bold ${item.read ? 'text-slate-700 dark:text-gray-400' : 'text-slate-900 dark:text-gray-200'}`}>
+                          {item.title}
+                        </p>
+                        <span className="text-[10px] font-mono text-slate-400 dark:text-gray-500">
+                          {new Date(item.timestamp).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-550 dark:text-gray-400 mt-1 leading-relaxed">
+                        {item.message}
+                      </p>
+                      <div className="flex justify-between items-center mt-2.5 pt-2 border-t border-slate-50 dark:border-white/5">
+                        <span className="text-[9px] font-mono bg-slate-100 dark:bg-[#0F0F11] text-slate-550 dark:text-gray-400 border dark:border-white/5 px-1.5 py-0.5 rounded-md">
+                          {item.type.toUpperCase()} • {item.channel.toUpperCase()}
+                        </span>
+                        {!item.read && (
+                          <button
+                            onClick={() => onMarkAsRead(item.id)}
+                            className="text-[10px] text-[#FF3B5C] hover:text-[#E11D48] font-semibold hover:underline flex items-center gap-0.5 cursor-pointer"
+                          >
+                            <Check className="w-3 h-3" /> Mark read
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </motion.div>
+                ))
+              )}
+            </AnimatePresence>
           </div>
         </div>
 

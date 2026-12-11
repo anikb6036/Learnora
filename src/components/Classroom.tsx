@@ -6,6 +6,7 @@ import {
   Minimize2, Maximize2, MoreVertical, Ban, Volume2, VolumeX, Hand, HelpCircle, X, QrCode
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { MODAL_BACKDROP_MOTION } from '../utils/modalMotion';
 import { UserAccount, ClassSchedule, ProgressRecord } from '../types';
 import { useFirebaseState } from '../utils';
 import { db } from '../firebase';
@@ -931,7 +932,10 @@ export default function Classroom({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#0C0C0E] text-white flex flex-col font-sans select-none">
+    <motion.div
+      {...MODAL_BACKDROP_MOTION}
+      className="fixed inset-0 z-[110] bg-[#0C0C0E] text-white flex flex-col font-sans select-none"
+    >
       
       {/* 1. Header Bar */}
       <div className="h-14 bg-[#141417] border-b border-zinc-800 px-5 flex items-center justify-between">
@@ -1622,6 +1626,6 @@ export default function Classroom({
 
       </div>
 
-    </div>
+    </motion.div>
   );
 }

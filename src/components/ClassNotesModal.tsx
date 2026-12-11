@@ -325,7 +325,7 @@ export default function ClassNotesModal({
         <div className="px-6 py-5 border-b border-slate-100 dark:border-white/10 flex items-start justify-between gap-4 bg-slate-50/70 dark:bg-white/[0.02]">
           <div className="min-w-0 space-y-1.5">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/20">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-transparent text-black border border-slate-300 dark:bg-transparent dark:text-white dark:border-white/20">
                 <BookOpen className="w-3 h-3" />
                 {canEdit ? 'Post-Class Notes Editor' : 'Class Workspace & Notes'}
               </span>

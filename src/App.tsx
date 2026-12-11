@@ -174,7 +174,7 @@ import {
   SquarePlus
 } from 'lucide-react';
 import { motion, AnimatePresence, MotionConfig } from 'motion/react';
-import { MODAL_BACKDROP_MOTION, MODAL_SPRING_MOTION, SHEET_SPRING_MOTION } from './utils/modalMotion';
+import { MODAL_BACKDROP_MOTION, MODAL_SPRING_MOTION, SHEET_SPRING_MOTION, TOAST_SPRING_MOTION } from './utils/modalMotion';
 import { COUNTRY_PHONE_CONFIGS } from './countryPhoneData';
 import { GEO_COUNTRIES, getSmartPostOffices } from './geoAddressData';
 import { auth, safeSignInWithPopup } from './firebase';
@@ -1422,6 +1422,15 @@ function AppContent() {
 
   // Push notifications toast overlay state
   const [toastAlert, setToastAlert] = useState<AppNotification | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
 
   const canUserPublishCourses = (user?: UserAccount | null): boolean =>
     !!user && (['admin', 'sub-admin'].includes(user.role) || (user.role === 'instructor' && user.canPublishCourses !== false));
@@ -1589,9 +1598,13 @@ function AppContent() {
 
   // Push Notice trigger helper
   const triggerToast = (n: AppNotification) => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
     setToastAlert(n);
-    setTimeout(() => {
+    toastTimerRef.current = window.setTimeout(() => {
       setToastAlert(null);
+      toastTimerRef.current = null;
     }, 4500);
   };
 
@@ -3896,19 +3909,6 @@ function AppContent() {
     );
   }
 
-  if (activeClassroomSession && currentUser) {
-    return (
-      <Classroom
-        currentUser={currentUser}
-        activeClass={activeClassroomSession}
-        users={instructorScopedUsers}
-        progressRecords={instructorScopedProgressRecords}
-        onMarkQrAttendance={handleQrAttendanceCheckIn}
-        onLeave={() => setActiveClassroomSession(null)}
-      />
-    );
-  }
-
   return (
     <div className="min-h-screen bg-gradient-to-tr from-[#FFF3F5] via-[#FFF8F9] to-[#FFFBFB] text-slate-800 dark:from-[#110D12] dark:via-[#160E14] dark:to-[#0A0A0B] dark:text-gray-200 transition-colors duration-300 font-sans">
       
@@ -3932,19 +3932,32 @@ function AppContent() {
       )}
 
       {/* Real-time Toast Popups */}
-      <AnimatePresence>
+      <AnimatePresence mode="popLayout">
         {toastAlert && (
           <motion.div
-            initial={{ opacity: 0, y: -40, scale: 0.95 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -20, scale: 0.95 }}
-            className="fixed top-5 left-1/2 -translate-x-1/2 z-50 max-w-sm w-full bg-[#161618] border border-amber-500/30 text-white p-4 rounded-2xl shadow-xl flex gap-3.5"
+            key={toastAlert.id}
+            {...TOAST_SPRING_MOTION}
+            className="fixed top-5 left-1/2 -translate-x-1/2 z-[150] w-[calc(100%-2rem)] max-w-sm bg-[#161618]/95 backdrop-blur-md border border-amber-500/30 text-white p-4 rounded-2xl shadow-2xl flex items-start gap-3.5"
           >
             <Smartphone className="w-5 h-5 text-amber-500 mt-0.5 animate-bounce flex-shrink-0" />
-            <div className="flex-1">
-              <p className="text-xs font-bold font-sans tracking-wide text-amber-500 uppercase">PUSH ALERT: {toastAlert.title}</p>
+            <div className="flex-1 min-w-0">
+              <p className="text-xs font-bold font-sans tracking-wide text-amber-500 uppercase truncate">PUSH ALERT: {toastAlert.title}</p>
               <p className="text-sm text-gray-300 leading-relaxed mt-0.5">{toastAlert.message}</p>
             </div>
+            <button
+              type="button"
+              onClick={() => {
+                if (toastTimerRef.current !== null) {
+                  window.clearTimeout(toastTimerRef.current);
+                  toastTimerRef.current = null;
+                }
+                setToastAlert(null);
+              }}
+              className="p-1 rounded-lg text-gray-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+              aria-label="Dismiss notification"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </motion.div>
         )}
       </AnimatePresence>
@@ -5496,7 +5509,7 @@ function AppContent() {
                   </div>
                 ) : (
                   <div>
-                    <div className="space-y-6 pb-2 mb-8">
+                    <div className={currentUser.role === 'student' ? 'pb-2 mb-2' : 'space-y-6 pb-2 mb-8'}>
                       {/* Vercel Header Breadcrumb */}
                       <div className="border-b border-slate-200 dark:border-white/10 pb-4">
                         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -5521,17 +5534,17 @@ function AppContent() {
                         </div>
                       </div>
 
-                      {/* Greeting Header */}
-                      <div className="py-2">
-                        <h1 className="text-[28px] font-bold text-slate-950 dark:text-white mb-1 tracking-tight">
-                          {currentUser.role === 'student' ? 'Student Workspace' : 'Faculty Overview'}
-                        </h1>
-                        <p className="text-sm text-slate-500 dark:text-gray-400">
-                          Welcome, {currentUser.name}. {currentUser.role === 'student' 
-                            ? "Manage your schedules, completed classes, and pending tasks." 
-                            : 'Track student records, updates, and upcoming lessons.'}
-                        </p>
-                      </div>
+                      {/* Greeting Header (Faculty Only) */}
+                      {currentUser.role !== 'student' && (
+                        <div className="py-2">
+                          <h1 className="text-[28px] font-bold text-slate-950 dark:text-white mb-1 tracking-tight">
+                            Faculty Overview
+                          </h1>
+                          <p className="text-sm text-slate-500 dark:text-gray-400">
+                            Welcome, {currentUser.name}. Track student records, updates, and upcoming lessons.
+                          </p>
+                        </div>
+                      )}
                     </div>
 
                     {currentUser.role === 'student' && (
@@ -5563,10 +5576,43 @@ function AppContent() {
 
                           const paymentAccess = getStudentPaymentAccess(currentUser, courses);
                           const trial = paymentAccess.trial;
+                          const rawStartDate = enrolledCourseConfig.publishDate || enrolledCourseConfig.createdDate;
+                          const todayStr = getCurrentDateString();
+                          let isBeforeStartDate = false;
+                          let formattedStartDate = '';
+
+                          if (rawStartDate) {
+                            const isoDateMatch = rawStartDate.match(/^(\d{4}-\d{2}-\d{2})/);
+                            if (isoDateMatch) {
+                              const startDateStr = isoDateMatch[1];
+                              isBeforeStartDate = todayStr < startDateStr;
+                              formattedStartDate = new Date(`${startDateStr}T00:00:00`).toLocaleDateString(undefined, {
+                                month: 'short',
+                                day: 'numeric',
+                                year: 'numeric',
+                              });
+                            } else {
+                              const parsed = new Date(rawStartDate);
+                              if (!Number.isNaN(parsed.getTime())) {
+                                const startDateStr = `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, '0')}-${String(parsed.getDate()).padStart(2, '0')}`;
+                                isBeforeStartDate = todayStr < startDateStr;
+                                formattedStartDate = parsed.toLocaleDateString(undefined, {
+                                  month: 'short',
+                                  day: 'numeric',
+                                  year: 'numeric',
+                                });
+                              }
+                            }
+                          }
+
+                          const showUpcomingBanner = enrolledCourseConfig.status === 'upcoming' && isBeforeStartDate;
+                          const showTrialBanner = !paymentAccess.isPaidForCurrentCycle && trial.isTrialActive;
+
+                          if (!showUpcomingBanner && !showTrialBanner) return null;
 
                           return (
                             <div className="space-y-4 animate-fadeIn">
-                              {enrolledCourseConfig.status === 'upcoming' && (
+                              {showUpcomingBanner && (
                                 <div className="p-4 rounded-xl bg-white dark:bg-slate-900/40 border border-slate-200 dark:border-white/10 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm">
                                   <div className="flex items-center gap-3">
                                     <div className="p-2 bg-white dark:bg-slate-900/60 border border-slate-200 text-slate-700 dark:text-gray-200 rounded-lg shrink-0 shadow-xs">
@@ -5575,14 +5621,14 @@ function AppContent() {
                                     <div>
                                       <h3 className="font-bold text-slate-900 dark:text-white text-sm">You are enrolled in an Upcoming Program!</h3>
                                       <p className="text-xs text-slate-600 dark:text-gray-300 mt-0.5">
-                                        <strong className="font-semibold text-slate-800 dark:text-gray-200">{enrolledCourseConfig.name}</strong> will Start on <span className="font-bold underline decoration-slate-400/30 underline-offset-2">{new Date(enrolledCourseConfig.publishDate || enrolledCourseConfig.createdDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</span>.
+                                        <strong className="font-semibold text-slate-800 dark:text-gray-200">{enrolledCourseConfig.name}</strong> will Start on <span className="font-bold underline decoration-slate-400/30 underline-offset-2">{formattedStartDate}</span>.
                                       </p>
                                     </div>
                                   </div>
                                 </div>
                               )}
 
-                              {!paymentAccess.isPaidForCurrentCycle && trial.isTrialActive && (
+                              {showTrialBanner && (
                                 <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 flex flex-col md:flex-row md:items-center justify-between gap-4">
                                   <div className="flex items-center gap-3">
                                     <div>
@@ -5607,87 +5653,12 @@ function AppContent() {
                                   </button>
                                 </div>
                               )}
-
-                              {paymentAccess.paymentMode === 'monthly' && paymentAccess.isPaidForCurrentCycle && (
-                                <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex flex-col md:flex-row md:items-center justify-between gap-3">
-                                  <div>
-                                    <h3 className="font-bold text-emerald-800 dark:text-emerald-400 text-sm">
-                                      Monthly Subscription Active — Month {paymentAccess.currentBillingCycle} Unlocked
-                                    </h3>
-                                    <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
-                                      Next monthly payout due on{' '}
-                                      <strong className="font-semibold text-slate-900 dark:text-white">
-                                        {paymentAccess.nextPaymentDueDate
-                                          ? new Date(`${paymentAccess.nextPaymentDueDate}T00:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
-                                          : 'Next Month'}
-                                      </strong>
-                                      {typeof paymentAccess.daysUntilDue === 'number' && (
-                                        <span className="ml-1 font-bold text-emerald-700 dark:text-emerald-400">
-                                          ({paymentAccess.daysUntilDue} {paymentAccess.daysUntilDue === 1 ? 'day' : 'days'} remaining)
-                                        </span>
-                                      )}
-                                      {' '}• Panel locks automatically on due date until renewed.
-                                    </p>
-                                  </div>
-                                  <span className="text-xs font-bold px-3 py-1 rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 self-start md:self-auto whitespace-nowrap">
-                                    ₹{paymentAccess.payableAmount.toLocaleString('en-IN')} / month
-                                  </span>
-                                </div>
-                              )}
                             </div>
                           );
                         })()}
                     {/* Enrolled Classes List for Student */}
                     <div className="space-y-4 pt-4 font-sans">
                       <div className="border border-slate-200 dark:border-white/10 rounded-2xl bg-white dark:bg-[#070708] p-4 md:p-6 shadow-sm">
-                        {/* Student Schedule Sub-Navigation Tabs */}
-                        <div className="flex items-center gap-1.5 border-b border-slate-200 dark:border-white/10 pb-4 mb-6 overflow-x-auto no-scrollbar">
-                          <button
-                            type="button"
-                            onClick={() => setStudentScheduleTab('schedule')}
-                            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap cursor-pointer ${
-                              studentScheduleTab === 'schedule'
-                                ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-sm'
-                                : 'text-slate-600 dark:text-gray-400 hover:bg-slate-100 dark:hover:bg-white/5'
-                            }`}
-                          >
-                            <Calendar className="w-3.5 h-3.5" /> My Schedule
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setStudentScheduleTab('tasks')}
-                            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap cursor-pointer ${
-                              studentScheduleTab === 'tasks'
-                                ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-sm'
-                                : 'text-slate-600 dark:text-gray-400 hover:bg-slate-100 dark:hover:bg-white/5'
-                            }`}
-                          >
-                            <Clock className="w-3.5 h-3.5" /> Pending Tasks
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setStudentScheduleTab('completed')}
-                            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap cursor-pointer ${
-                              studentScheduleTab === 'completed'
-                                ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-sm'
-                                : 'text-slate-600 dark:text-gray-400 hover:bg-slate-100 dark:hover:bg-white/5'
-                            }`}
-                          >
-                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> Completed Classes
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setStudentScheduleTab('assignments')}
-                            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap cursor-pointer ${
-                              studentScheduleTab === 'assignments'
-                                ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-sm'
-                                : 'text-slate-600 dark:text-gray-400 hover:bg-slate-100 dark:hover:bg-white/5'
-                            }`}
-                          >
-                            <ClipboardList className="w-3.5 h-3.5" /> Assignments & Homework
-                          </button>
-                        </div>
-
                         {studentScheduleTab === 'schedule' ? (
                           <div className="space-y-6">
                             {/* Premium Header */}
@@ -7290,6 +7261,40 @@ function AppContent() {
                       type="button"
                       onClick={() => {
                         setActiveTab('dashboard');
+                        setStudentScheduleTab('schedule');
+                        setIsMobileMoreOpen(false);
+                      }}
+                      className={`flex items-center gap-2.5 p-3 rounded-2xl border text-left text-xs font-semibold transition-colors cursor-pointer ${
+                        activeTab === 'dashboard' && studentScheduleTab === 'schedule'
+                          ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900'
+                          : 'bg-slate-50/80 dark:bg-white/[0.04] border-slate-200/70 dark:border-white/5 text-slate-700 dark:text-zinc-200'
+                      }`}
+                    >
+                      <Calendar className="w-4 h-4 shrink-0" />
+                      <span className="truncate">My Schedule</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('dashboard');
+                        setStudentScheduleTab('tasks');
+                        setIsMobileMoreOpen(false);
+                      }}
+                      className={`flex items-center gap-2.5 p-3 rounded-2xl border text-left text-xs font-semibold transition-colors cursor-pointer ${
+                        activeTab === 'dashboard' && studentScheduleTab === 'tasks'
+                          ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900'
+                          : 'bg-slate-50/80 dark:bg-white/[0.04] border-slate-200/70 dark:border-white/5 text-slate-700 dark:text-zinc-200'
+                      }`}
+                    >
+                      <Clock className="w-4 h-4 shrink-0" />
+                      <span className="truncate">Pending Tasks</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('dashboard');
                         setStudentScheduleTab('completed');
                         setIsMobileMoreOpen(false);
                       }}
@@ -7301,6 +7306,23 @@ function AppContent() {
                     >
                       <CheckCircle className="w-4 h-4 shrink-0" />
                       <span className="truncate">Completed Classes</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('dashboard');
+                        setStudentScheduleTab('assignments');
+                        setIsMobileMoreOpen(false);
+                      }}
+                      className={`flex items-center gap-2.5 p-3 rounded-2xl border text-left text-xs font-semibold transition-colors cursor-pointer ${
+                        activeTab === 'dashboard' && studentScheduleTab === 'assignments'
+                          ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900'
+                          : 'bg-slate-50/80 dark:bg-white/[0.04] border-slate-200/70 dark:border-white/5 text-slate-700 dark:text-zinc-200'
+                      }`}
+                    >
+                      <ClipboardList className="w-4 h-4 shrink-0" />
+                      <span className="truncate">Assignments & Homework</span>
                     </button>
 
                     <button
@@ -7357,18 +7379,18 @@ function AppContent() {
                         setActiveTab('inbox');
                         setIsMobileMoreOpen(false);
                       }}
-                      className={`col-span-2 flex items-center justify-between p-3 rounded-2xl border text-left text-xs font-semibold transition-colors cursor-pointer ${
+                      className={`flex items-center justify-between gap-2 p-3 rounded-2xl border text-left text-xs font-semibold transition-colors cursor-pointer ${
                         activeTab === 'inbox'
                           ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900'
                           : 'bg-slate-50/80 dark:bg-white/[0.04] border-slate-200/70 dark:border-white/5 text-slate-700 dark:text-zinc-200'
                       }`}
                     >
-                      <span className="flex items-center gap-2.5">
+                      <span className="flex items-center gap-2.5 min-w-0">
                         <Mail className="w-4 h-4 shrink-0" />
-                        <span>Secure Mailbox</span>
+                        <span className="truncate">Secure Mailbox</span>
                       </span>
                       {simulatedEmails.filter(m => m.to.toLowerCase() === currentUser.email.toLowerCase()).length > 0 && (
-                        <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-blue-500 text-white text-[11px] font-bold flex items-center justify-center">
+                        <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-blue-500 text-white text-[11px] font-bold flex items-center justify-center shrink-0">
                           {simulatedEmails.filter(m => m.to.toLowerCase() === currentUser.email.toLowerCase()).length}
                         </span>
                       )}
@@ -7637,6 +7659,16 @@ function AppContent() {
                     },
                   },
                   {
+                    id: 'profile',
+                    label: 'Profile',
+                    icon: User,
+                    active: !isMobileMoreOpen && activeTab === 'profile',
+                    onClick: () => {
+                      setIsMobileMoreOpen(false);
+                      setActiveTab('profile');
+                    },
+                  },
+                  {
                     id: 'more',
                     label: 'Menu',
                     icon: LayoutGrid,
@@ -7646,16 +7678,6 @@ function AppContent() {
                       (activeTab === 'dashboard' && studentScheduleTab === 'completed') ||
                       ['voice-notes', 'google-classroom', 'reports', 'inbox'].includes(activeTab),
                     onClick: () => setIsMobileMoreOpen(prev => !prev),
-                  },
-                  {
-                    id: 'profile',
-                    label: 'Profile',
-                    icon: User,
-                    active: !isMobileMoreOpen && activeTab === 'profile',
-                    onClick: () => {
-                      setIsMobileMoreOpen(false);
-                      setActiveTab('profile');
-                    },
                   },
                 ]
               : [
@@ -7994,6 +8016,19 @@ function AppContent() {
             onClose={() => setActiveClassNotesSession(null)}
             onSaveNotes={handleSaveClassNotes}
             onOpenClassroom={(targetClass) => setActiveClassroomSession(targetClass)}
+          />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {activeClassroomSession && currentUser && (
+          <Classroom
+            currentUser={currentUser}
+            activeClass={activeClassroomSession}
+            users={instructorScopedUsers}
+            progressRecords={instructorScopedProgressRecords}
+            onMarkQrAttendance={handleQrAttendanceCheckIn}
+            onLeave={() => setActiveClassroomSession(null)}
           />
         )}
       </AnimatePresence>

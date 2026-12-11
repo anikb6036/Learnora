@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { UserAccount, Course, StudentBatch, StudentAssignment, StudentSubmission } from '../types';
 import { ClipboardList, CheckCircle2, AlertCircle, Clock, Mail, MessageSquare, Award, AlertTriangle, ExternalLink, Download, Copy, FileText, ChevronDown, ChevronUp, Eye, X, Image as ImageIcon } from 'lucide-react';
-import { MODAL_BACKDROP_MOTION, MODAL_SPRING_MOTION } from '../utils/modalMotion';
+import { MODAL_BACKDROP_MOTION, MODAL_SPRING_MOTION, TOAST_SPRING_MOTION } from '../utils/modalMotion';
 
 interface PreviewAttachment {
   title: string;
@@ -719,11 +719,25 @@ export default function AssignmentTracker({
     setInlineFeedback(sub.feedback ?? '');
   };
 
+  const notificationTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (notificationTimerRef.current !== null) {
+        window.clearTimeout(notificationTimerRef.current);
+      }
+    };
+  }, []);
+
   // Helper notice
   const showNotification = (message: string, type: 'success' | 'info') => {
+    if (notificationTimerRef.current !== null) {
+      window.clearTimeout(notificationTimerRef.current);
+    }
     setNotification({ message, type });
-    setTimeout(() => {
+    notificationTimerRef.current = window.setTimeout(() => {
       setNotification(null);
+      notificationTimerRef.current = null;
     }, 4000);
   };
 
@@ -742,16 +756,30 @@ export default function AssignmentTracker({
   return (
     <div className="space-y-6" id="assignment-submission-tracker">
       {/* Toast Announcement */}
-      {notification && (
-        <div className={`fixed top-4 right-4 z-50 flex items-center gap-2.5 px-4 py-3 rounded border text-xs font-medium animate-slideIn ${
-          notification.type === 'success' 
-            ? 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/90 dark:text-emerald-300 dark:border-emerald-800' 
-            : 'bg-indigo-50 text-indigo-800 border-indigo-200 dark:bg-[#0F0F11]/90 dark:text-indigo-300 dark:border-white/5'
-        }`}>
-          <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-          <span>{notification.message}</span>
-        </div>
-      )}
+      <AnimatePresence mode="popLayout">
+        {notification && (
+          <motion.div
+            key={`${notification.type}-${notification.message}`}
+            {...TOAST_SPRING_MOTION}
+            className={`fixed top-4 right-4 z-[150] flex items-center gap-2.5 px-4 py-3 rounded-xl border text-xs font-medium shadow-lg backdrop-blur-md ${
+              notification.type === 'success' 
+                ? 'bg-emerald-50/95 text-emerald-800 border-emerald-200 dark:bg-emerald-950/90 dark:text-emerald-300 dark:border-emerald-800' 
+                : 'bg-indigo-50/95 text-indigo-800 border-indigo-200 dark:bg-[#0F0F11]/95 dark:text-indigo-300 dark:border-white/10'
+            }`}
+          >
+            <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+            <span>{notification.message}</span>
+            <button
+              type="button"
+              onClick={() => setNotification(null)}
+              className="ml-1 p-0.5 rounded-md opacity-70 hover:opacity-100 transition-opacity cursor-pointer"
+              aria-label="Dismiss notification"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Header Banner */}
       <div className="bg-white dark:bg-[#070708] rounded-lg border border-slate-200 dark:border-white/10 p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 font-sans">

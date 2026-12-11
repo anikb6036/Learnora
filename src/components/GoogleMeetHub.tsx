@@ -27,7 +27,7 @@ import {
   X,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { MODAL_BACKDROP_MOTION, MODAL_SPRING_MOTION } from '../utils/modalMotion';
+import { MODAL_BACKDROP_MOTION, MODAL_SPRING_MOTION, TOAST_BANNER_MOTION } from '../utils/modalMotion';
 import { ClassSchedule } from '../types';
 import GoogleSignInButton from './GoogleSignInButton';
 import {
@@ -494,43 +494,47 @@ export default function GoogleMeetHub({
       )}
 
       {/* Action feedback toast/banner */}
-      {actionMessage && (
-        <div
-          className={`p-4 rounded-2xl border text-xs font-medium flex flex-wrap items-center justify-between gap-3 ${
-            actionMessage.type === 'success'
-              ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-700 dark:text-emerald-300'
-              : 'bg-rose-500/10 border-rose-500/20 text-rose-700 dark:text-rose-300'
-          }`}
-        >
-          <span className="flex items-center gap-2">
-            {actionMessage.type === 'success' ? (
-              <CheckCircle2 className="w-4 h-4 shrink-0" />
-            ) : (
-              <AlertTriangle className="w-4 h-4 shrink-0" />
-            )}
-            {actionMessage.text}
-          </span>
-          <div className="flex items-center gap-2">
-            {actionMessage.needsReconsent && (
+      <AnimatePresence mode="wait">
+        {actionMessage && (
+          <motion.div
+            key={`${actionMessage.type}-${actionMessage.text}`}
+            {...TOAST_BANNER_MOTION}
+            className={`p-4 rounded-2xl border text-xs font-medium flex flex-wrap items-center justify-between gap-3 ${
+              actionMessage.type === 'success'
+                ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-700 dark:text-emerald-300'
+                : 'bg-rose-500/10 border-rose-500/20 text-rose-700 dark:text-rose-300'
+            }`}
+          >
+            <span className="flex items-center gap-2">
+              {actionMessage.type === 'success' ? (
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+              ) : (
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+              )}
+              {actionMessage.text}
+            </span>
+            <div className="flex items-center gap-2">
+              {actionMessage.needsReconsent && (
+                <button
+                  type="button"
+                  onClick={() => void handleLogin(true)}
+                  disabled={isLoggingIn}
+                  className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold transition cursor-pointer disabled:opacity-50"
+                >
+                  {isLoggingIn ? 'Connecting...' : 'Grant Meet Permissions'}
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => void handleLogin(true)}
-                disabled={isLoggingIn}
-                className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold transition cursor-pointer disabled:opacity-50"
+                onClick={() => setActionMessage(null)}
+                className="p-1 opacity-70 hover:opacity-100 cursor-pointer"
               >
-                {isLoggingIn ? 'Connecting...' : 'Grant Meet Permissions'}
+                <X className="w-3.5 h-3.5" />
               </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setActionMessage(null)}
-              className="p-1 opacity-70 hover:opacity-100 cursor-pointer"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        </div>
-      )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Main Workspace Tabs */}
       {!needsAuth && (
