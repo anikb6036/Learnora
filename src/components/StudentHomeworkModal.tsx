@@ -341,6 +341,7 @@ export default function StudentHomeworkModal({
   const [consoleTab, setConsoleTab] = useState<'testResults' | 'codeOutput'>('testResults');
   const [language, setLanguage] = useState('javascript');
   const [leftPaneWidth, setLeftPaneWidth] = useState(45);
+  const [mobileDsaPane, setMobileDsaPane] = useState<'description' | 'code'>('description');
   const [testResults, setTestResults] = useState<{ 
     status: 'success' | 'error' | 'running'; 
     message: string; 
@@ -1100,63 +1101,100 @@ print("TEST_RESULTS_JSON_END")
           <div className="absolute inset-0 bg-rose-600/20 pointer-events-none z-50 animate-pulse border-8 border-rose-600" />
         )}
         {/* Header */}
-        <div className="flex-shrink-0 px-4 py-3 flex items-center justify-between bg-white dark:bg-[#0c0d12] border-b border-slate-200 dark:border-white/10 shadow-sm z-10">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-500/20 flex items-center justify-center text-indigo-600 dark:text-indigo-400">
-              {isDSA ? <Code className="w-4 h-4" /> : assignment ? <FileText className="w-4 h-4" /> : <Activity className="w-4 h-4" />}
-            </div>
-            <div>
-              <h2 className="text-[15px] font-bold text-slate-900 dark:text-white leading-tight">{itemTitle}</h2>
-              <div className="flex items-center gap-2 mt-0.5">
-                <span className="text-[11px] px-1.5 py-0.5 bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 rounded font-medium">
-                  {assignment ? 'Assignment' : 'Evolution'}
-                </span>
-                {assignment?.dueDate && <span className="text-[11px] text-slate-500 dark:text-gray-400">Due: {assignment.dueDate}</span>}
-                {assignment?.maxPoints && <span className="text-[11px] text-amber-600 dark:text-amber-500 font-bold ml-1">{assignment.maxPoints} pts</span>}
+        <div className="flex-shrink-0 px-3 sm:px-4 py-2.5 sm:py-3 bg-white dark:bg-[#0c0d12] border-b border-slate-200 dark:border-white/10 shadow-sm z-10 space-y-2 sm:space-y-0">
+          <div className="flex items-center justify-between gap-2 sm:gap-3">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+              <div className="w-8 h-8 shrink-0 rounded-lg bg-slate-100/70 dark:bg-white/5 border border-slate-200 dark:border-white/15 flex items-center justify-center text-black dark:text-white">
+                {isDSA ? <Code className="w-4 h-4" /> : assignment ? <FileText className="w-4 h-4" /> : <Activity className="w-4 h-4" />}
+              </div>
+              <div className="min-w-0 flex-1">
+                <h2 className="text-sm sm:text-[15px] font-bold text-slate-900 dark:text-white leading-tight truncate">{itemTitle}</h2>
+                <div className="hidden sm:flex items-center gap-2 mt-0.5 flex-wrap">
+                  <span className="text-[11px] px-1.5 py-0.5 bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 rounded font-medium whitespace-nowrap">
+                    {assignment ? 'Assignment' : 'Evolution'}
+                  </span>
+                  {assignment?.dueDate && <span className="text-[11px] text-slate-500 dark:text-gray-400 whitespace-nowrap">Due: {assignment.dueDate}</span>}
+                  {assignment?.maxPoints && <span className="text-[11px] text-black dark:text-white font-bold ml-1 whitespace-nowrap">{assignment.maxPoints} pts</span>}
+                </div>
               </div>
             </div>
+            
+            <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+              <button 
+                onClick={handleSubmit}
+                className="px-3 sm:px-4 py-1.5 bg-black hover:bg-neutral-800 text-white dark:bg-white dark:text-black dark:hover:bg-neutral-200 rounded-md text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+              >
+                <Send className="w-3 h-3 shrink-0" /> Submit
+              </button>
+              <div className="w-px h-5 sm:h-6 bg-slate-200 dark:bg-white/10 mx-0.5 sm:mx-1"></div>
+              <button 
+                onClick={onClose}
+                className="w-8 h-8 flex items-center justify-center rounded-md hover:bg-slate-100 dark:hover:bg-white/5 text-slate-500 transition cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
           </div>
-          
-          <div className="flex items-center gap-3">
-            <button 
-              onClick={handleSubmit}
-              className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-xs font-bold transition flex items-center gap-1.5"
-            >
-              <Send className="w-3 h-3" /> Submit
-            </button>
-            <div className="w-px h-6 bg-slate-200 dark:bg-white/10 mx-1"></div>
-            <button 
-              onClick={onClose}
-              className="w-8 h-8 flex items-center justify-center rounded-md hover:bg-slate-100 dark:hover:bg-white/5 text-slate-500 transition"
-            >
-              <X className="w-4 h-4" />
-            </button>
+
+          {/* Mobile Metadata Sub-bar */}
+          <div className="flex sm:hidden items-center justify-between gap-2 pt-0.5 text-[11px] whitespace-nowrap">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="px-1.5 py-0.5 bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 rounded font-medium shrink-0">
+                {assignment ? 'Assignment' : 'Evolution'}
+              </span>
+              {assignment?.dueDate && (
+                <span className="text-slate-500 dark:text-gray-400 shrink-0">Due: {assignment.dueDate}</span>
+              )}
+            </div>
+            {assignment?.maxPoints && (
+              <span className="text-black dark:text-white font-bold shrink-0">{assignment.maxPoints} pts</span>
+            )}
           </div>
         </div>
 
         {errorMessage && (
           <div className="bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-400 px-4 py-2 text-xs font-bold flex items-center gap-2 border-b border-rose-200 dark:border-rose-500/20 z-10">
-            <CheckCircle className="w-4 h-4" /> {errorMessage}
+            <CheckCircle className="w-4 h-4 shrink-0" /> <span>{errorMessage}</span>
+          </div>
+        )}
+
+        {/* Mobile DSA View Switcher */}
+        {isDSA && (
+          <div className="flex md:hidden border-b border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#121315] shrink-0">
+            <button
+              type="button"
+              onClick={() => setMobileDsaPane('description')}
+              className={`flex-1 py-2.5 text-xs font-bold flex items-center justify-center gap-1.5 border-b-2 transition-colors ${mobileDsaPane === 'description' ? 'border-black text-black dark:border-white dark:text-white bg-white dark:bg-[#161618]' : 'border-transparent text-slate-500 dark:text-gray-400'}`}
+            >
+              <FileText className="w-3.5 h-3.5" /> Description
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileDsaPane('code')}
+              className={`flex-1 py-2.5 text-xs font-bold flex items-center justify-center gap-1.5 border-b-2 transition-colors ${mobileDsaPane === 'code' ? 'border-black text-black dark:border-white dark:text-white bg-white dark:bg-[#161618]' : 'border-transparent text-slate-500 dark:text-gray-400'}`}
+            >
+              <Code className="w-3.5 h-3.5" /> Code Editor
+            </button>
           </div>
         )}
 
         {/* Content Area - Split Pane for DSA, Responsive Dual/Stacked for Normal */}
-        <div className={`flex-1 flex flex-col md:flex-row ${isDSA ? 'overflow-hidden' : 'overflow-y-auto md:overflow-hidden'} bg-slate-100 dark:bg-zinc-950/50`}>
+        <div className={`flex-1 min-h-0 flex flex-col md:flex-row ${isDSA ? 'overflow-hidden' : 'overflow-y-auto md:overflow-hidden'} bg-slate-100 dark:bg-zinc-950/50`}>
           
           {/* Left Pane: Instructions */}
           <div 
-            className={`${isDSA ? 'border-b md:border-b-0 flex-shrink-0 h-full' : 'w-full md:w-[42%] shrink-0 md:h-full max-h-[38vh] md:max-h-none border-b md:border-b-0 md:border-r'} bg-white dark:bg-[#161618] border-slate-200 dark:border-white/10 flex flex-col`}
-            style={isDSA ? { width: `${leftPaneWidth}%` } : {}}
+            className={`${isDSA ? `${mobileDsaPane === 'description' ? 'flex flex-1 min-h-0' : 'hidden md:flex'} w-full md:w-[var(--dsa-left-w)] md:flex-none md:h-full` : 'w-full md:w-[42%] shrink-0 md:h-full border-b md:border-b-0 md:border-r flex'} bg-white dark:bg-[#161618] border-slate-200 dark:border-white/10 flex-col`}
+            style={isDSA ? ({ '--dsa-left-w': `${leftPaneWidth}%` } as React.CSSProperties) : undefined}
           >
             <div className="flex bg-slate-50 dark:bg-[#121315] border-b border-slate-200 dark:border-white/10">
-              <div className="px-4 py-2.5 text-xs font-bold flex items-center gap-2 border-b-2 border-indigo-500 text-indigo-600 dark:text-indigo-400 bg-white dark:bg-[#161618]">
+              <div className="px-4 py-2.5 text-xs font-bold flex items-center gap-2 border-b-2 border-black text-black dark:border-white dark:text-white bg-white dark:bg-[#161618]">
                 <FileText className="w-4 h-4" /> Description
               </div>
             </div>
             
-            <div className="flex-1 overflow-y-auto p-5 md:p-6 custom-scrollbar">
+            <div className={`${isDSA ? 'flex-1 overflow-y-auto' : 'md:flex-1 md:overflow-y-auto'} p-4 sm:p-5 md:p-6 custom-scrollbar`}>
               <div className="prose dark:prose-invert max-w-none">
-                <div className="text-sm text-slate-700 dark:text-zinc-300 leading-relaxed mb-6 whitespace-pre-wrap break-words">
+                <div className="text-[13px] sm:text-sm text-slate-700 dark:text-zinc-300 leading-relaxed mb-2 md:mb-6 whitespace-pre-wrap break-words">
                   {itemDesc || 'No general description provided.'}
                 </div>
 
@@ -1206,7 +1244,7 @@ print("TEST_RESULTS_JSON_END")
           )}
 
           {/* Right Pane: Code Editor / Submission */}
-          <div className={`${isDSA ? 'flex-1' : 'hidden'} flex flex-col h-full bg-[#FAF9F6] border-l border-slate-200 min-w-0`}>
+          <div className={`${isDSA ? `${mobileDsaPane === 'code' ? 'flex flex-1 min-h-0' : 'hidden md:flex md:flex-1'}` : 'hidden'} flex-col h-full bg-[#FAF9F6] md:border-l border-slate-200 min-w-0`}>
             <div className="flex bg-[#F3F3F3] border-b border-[#D5D5D5] justify-between items-center pr-4 shrink-0 select-none">
               <div className="flex">
                 <div className="px-4 py-2.5 flex items-center gap-1.5 bg-white border-r border-[#D5D5D5] border-t-2 border-[#007acc] text-[#333]">
@@ -1478,16 +1516,16 @@ print("TEST_RESULTS_JSON_END")
 
           {/* Alternative Right Pane: Form Submission for non-DSA */}
           {!isDSA && (
-             <div className="w-full flex-1 flex flex-col bg-slate-50 dark:bg-zinc-950 p-4 md:p-6 overflow-y-auto">
-                <div className="flex-1 min-h-[220px] flex flex-col bg-white dark:bg-[#161618] border border-slate-200 dark:border-white/10 rounded-2xl shadow-sm overflow-hidden mb-4">
+             <div className="w-full md:flex-1 flex flex-col bg-slate-50 dark:bg-zinc-950 p-3.5 sm:p-4 md:p-6 md:overflow-y-auto shrink-0 md:shrink pb-8 md:pb-6">
+                <div className="md:flex-1 min-h-[200px] md:min-h-[220px] flex flex-col bg-white dark:bg-[#161618] border border-slate-200 dark:border-white/10 rounded-2xl shadow-sm overflow-hidden mb-3.5 sm:mb-4">
                   <div className="p-3 border-b border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-zinc-900 flex justify-between items-center">
-                    <label className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-gray-400 pl-1 flex items-center gap-2">
-                      <Layout className="w-4 h-4" /> Written Answer / Notes
+                    <label className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-gray-400 pl-1 flex items-center gap-2">
+                      <Layout className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" /> Written Answer / Notes
                     </label>
                   </div>
                   <textarea
                     placeholder="Write your assignment answer, notes, or explanation here..."
-                    className="flex-1 w-full p-4 text-sm bg-transparent text-slate-800 dark:text-zinc-200 focus:outline-none resize-none font-mono leading-relaxed custom-scrollbar"
+                    className="flex-1 min-h-[150px] w-full p-3.5 sm:p-4 text-[13px] sm:text-sm bg-transparent text-slate-800 dark:text-zinc-200 focus:outline-none resize-none font-mono leading-relaxed custom-scrollbar"
                     value={submissionText}
                     onChange={(e) => {
                       setSubmissionText(e.target.value);
@@ -1496,10 +1534,10 @@ print("TEST_RESULTS_JSON_END")
                   />
                 </div>
 
-                <div className="bg-white dark:bg-[#161618] border border-slate-200 dark:border-white/10 rounded-2xl p-4 md:p-5 shadow-sm space-y-3">
+                <div className="bg-white dark:bg-[#161618] border border-slate-200 dark:border-white/10 rounded-2xl p-3.5 sm:p-4 md:p-5 shadow-sm space-y-3">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <label className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-gray-400 pl-1 flex items-center gap-1.5">
-                      <LinkIcon className="w-3.5 h-3.5" /> Shared Link (Google Drive / URL) or File Upload
+                    <label className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-gray-400 pl-1 flex items-center gap-1.5">
+                      <LinkIcon className="w-3.5 h-3.5 shrink-0" /> Shared Link (Google Drive / URL) or File Upload
                     </label>
                     <input
                       ref={fileInputRef}
@@ -1511,7 +1549,7 @@ print("TEST_RESULTS_JSON_END")
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="px-3 py-1.5 rounded-lg text-xs font-bold bg-transparent text-indigo-600 hover:bg-slate-100/60 dark:text-indigo-400 dark:hover:bg-white/5 border border-indigo-200 dark:border-indigo-500/20 transition flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
+                      className="px-3 py-1.5 rounded-lg text-xs font-bold bg-transparent text-black hover:bg-slate-100/60 dark:text-white dark:hover:bg-white/5 border border-slate-300 dark:border-white/20 transition flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
                     >
                       <Upload className="w-3.5 h-3.5" /> Upload File (max 450 KB)
                     </button>
@@ -1520,7 +1558,7 @@ print("TEST_RESULTS_JSON_END")
                   <input
                     type="text"
                     placeholder="Paste Google Drive share link (https://drive.google.com/...) or filename..."
-                    className="w-full px-4 py-3 rounded-xl text-sm border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-zinc-900/50 text-slate-800 dark:text-zinc-200 focus:outline-none focus:border-indigo-500 transition-colors font-mono"
+                    className="w-full px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-xl text-[13px] sm:text-sm border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-zinc-900/50 text-slate-800 dark:text-zinc-200 focus:outline-none focus:border-black dark:focus:border-white transition-colors font-mono"
                     value={fileUrn}
                     onChange={(e) => {
                       setFileUrn(e.target.value);

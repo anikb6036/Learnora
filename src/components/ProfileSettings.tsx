@@ -361,15 +361,15 @@ export default function ProfileSettings({
           )}
 
           {/* Quick Header block */}
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-5 p-6 rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#070708] shadow-sm">
-            <div className="flex flex-col sm:flex-row items-center gap-5">
-              <div className="relative group select-none">
+          <div className="flex flex-row items-center justify-between gap-2.5 sm:gap-5 p-3.5 sm:p-6 rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#070708] shadow-sm">
+            <div className="flex flex-row items-center gap-2.5 sm:gap-5 min-w-0 flex-1">
+              <div className="relative group select-none shrink-0">
                 <img
                   id="profile-avatar-display"
                   src={avatarUrl || currentUser.avatarUrl || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=120'}
                   alt="avatar"
                   referrerPolicy="no-referrer"
-                  className="w-[72px] h-[72px] rounded-full object-cover border border-slate-200 dark:border-white/10"
+                  className="w-11 h-11 sm:w-[72px] sm:h-[72px] rounded-full object-cover border border-slate-200 dark:border-white/10"
                 />
                 {isEditing && (
                   <>
@@ -384,24 +384,24 @@ export default function ProfileSettings({
                       htmlFor="profile-avatar-input" 
                       className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 bg-black/50 rounded-full text-white transition-opacity cursor-pointer"
                     >
-                      <Camera className="w-[18px] h-[18px]" />
+                      <Camera className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
                     </label>
                   </>
                 )}
               </div>
-              <div className="text-center sm:text-left space-y-1">
-                <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2 justify-center sm:justify-start">
+              <div className="min-w-0 flex-1 text-left space-y-0.5 sm:space-y-1">
+                <h2 className="text-sm sm:text-lg font-bold text-slate-900 dark:text-white truncate">
                   {currentUser.name || 'User Profile'}
                 </h2>
-                <p className="text-xs text-slate-400">@{currentUser.username}</p>
-                <p className="text-[11px] text-slate-400">Registered member since {currentUser.joinedDate ? new Date(currentUser.joinedDate).toLocaleDateString(undefined, { month: 'short', year: 'numeric' }) : 'n/a'}</p>
+                <p className="text-[11px] sm:text-xs text-slate-400 truncate">@{currentUser.username}</p>
+                <p className="text-[9.5px] sm:text-[11px] text-slate-400 truncate">Registered member since {currentUser.joinedDate ? new Date(currentUser.joinedDate).toLocaleDateString(undefined, { month: 'short', year: 'numeric' }) : 'n/a'}</p>
               </div>
             </div>
 
             {/* Editing Action Triggers */}
-            <div>
+            <div className="shrink-0">
               {!isEditing ? (
-                <div className="flex flex-col sm:items-end gap-1.5">
+                <div className="flex flex-col items-end gap-1 sm:gap-1.5">
                   <button
                     onClick={() => {
                       resetEditStates();
@@ -409,28 +409,28 @@ export default function ProfileSettings({
                       setProfileSuccess('');
                       setProfileError('');
                     }}
-                    className="px-4 py-2 bg-slate-900 text-white hover:bg-slate-800 dark:bg-white dark:text-black dark:hover:bg-slate-200 rounded-xl text-xs font-semibold tracking-tight transition cursor-pointer select-none"
+                    className="whitespace-nowrap px-3 py-1.5 sm:px-4 sm:py-2 bg-slate-900 text-white hover:bg-slate-800 dark:bg-white dark:text-black dark:hover:bg-slate-200 rounded-xl text-[11px] sm:text-xs font-semibold tracking-tight transition cursor-pointer select-none"
                   >
                     Edit profile
                   </button>
                   {isStudent && (
-                    <span className="text-[10px] text-slate-400 block sm:text-right">Self-updating enabled</span>
+                    <span className="text-[9px] sm:text-[10px] text-slate-400 block text-right whitespace-nowrap">Self-updating enabled</span>
                   )}
                 </div>
               ) : (
-                <div className="flex items-center gap-2">
+                <div className="flex flex-col sm:flex-row items-end sm:items-center gap-1.5 sm:gap-2">
                   <button
                     onClick={() => {
                       setIsEditing(false);
                       resetEditStates();
                     }}
-                    className="px-3 py-1.5 border border-slate-200 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-white/[0.04] text-slate-700 dark:text-slate-300 rounded-xl text-xs font-semibold transition cursor-pointer select-none"
+                    className="whitespace-nowrap px-3 py-1.5 border border-slate-200 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-white/[0.04] text-slate-700 dark:text-slate-300 rounded-xl text-[11px] sm:text-xs font-semibold transition cursor-pointer select-none"
                   >
                     Cancel
                   </button>
                   <button
                     onClick={handleSaveProfile}
-                    className="px-3 py-1.5 bg-[#437bef] hover:bg-blue-600 text-white rounded-xl text-xs font-semibold transition cursor-pointer select-none"
+                    className="whitespace-nowrap px-3 py-1.5 bg-[#437bef] hover:bg-blue-600 text-white rounded-xl text-[11px] sm:text-xs font-semibold transition cursor-pointer select-none"
                   >
                     Save changes
                   </button>

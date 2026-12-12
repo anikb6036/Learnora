@@ -142,7 +142,6 @@ import {
   Search,
   ChevronDown,
   Download,
-  Code,
   MoreHorizontal,
   GitBranch,
   ExternalLink,
@@ -5926,24 +5925,6 @@ function AppContent() {
                           </div>
                         ) : studentScheduleTab === 'assignments' ? (
                           <div className="space-y-6">
-                            {/* Premium Header */}
-                            <div className="bg-white dark:bg-slate-900/10 p-6 rounded-2xl border border-slate-200 dark:border-white/5 shadow-sm relative overflow-hidden flex flex-col md:flex-row md:items-center justify-between gap-4">
-                              <div className="relative z-10">
-                                <div className="flex items-center gap-2 mb-2">
-                                  <span className="px-2 py-0.5 bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 rounded text-[10px] font-bold tracking-wider uppercase">Evaluations</span>
-                                </div>
-                                <h3 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2 font-sans tracking-tight">
-                                  Course Homework & Assignments
-                                </h3>
-                                <p className="text-xs text-slate-500 dark:text-gray-400 mt-1.5 max-w-xl leading-relaxed">
-                                  Access curriculum homework published post-session. Complete challenges, submit code solutions, and track grades with active mentor feedback loops.
-                                </p>
-                              </div>
-                              <div className="hidden lg:block absolute right-0 top-0 translate-x-4 -translate-y-4 text-slate-50/50 dark:text-slate-800/20 select-none pointer-events-none">
-                                <ClipboardList className="w-40 h-40" />
-                              </div>
-                            </div>
-
                             {(() => {
                               const studentAssignments = assignments.filter(asg => {
                                 const matchesCourse = !asg.course || asg.course === 'All' || (currentUser.course && asg.course.toLowerCase() === currentUser.course.toLowerCase());
@@ -5982,68 +5963,71 @@ function AppContent() {
                                     const cardBgClass = "bg-white hover:bg-slate-50/30 dark:bg-slate-900/10";
 
                                     return (
-                                      <div key={asg.id} className={`p-6 border rounded-2xl shadow-sm hover:shadow-md transition-all duration-200 relative overflow-hidden text-left ${cardBorderClass} ${cardBgClass}`}>
+                                      <div key={asg.id} className={`p-4 sm:p-6 border rounded-2xl shadow-sm hover:shadow-md transition-all duration-200 relative overflow-hidden text-left ${cardBorderClass} ${cardBgClass}`}>
                                         
                                         {/* Upper Section */}
-                                        <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4 border-b border-slate-100 dark:border-white/5 pb-4 mb-4">
-                                          <div className="space-y-1">
-                                            <div className="flex items-center gap-2">
-                                              <span className="text-[9px] uppercase font-extrabold tracking-wider text-slate-450 dark:text-gray-500">ASSIGNMENT PORTAL</span>
-                                              <span className="text-[11px] text-slate-400">•</span>
-                                              <span className="text-xs text-slate-500 dark:text-zinc-400 font-medium">Instructor: {asg.instructorName || 'Mentor'}</span>
+                                        <div className={`flex flex-col lg:flex-row lg:items-start justify-between gap-3 sm:gap-4 ${(isGraded || isSubmitted) ? 'border-b border-slate-100 dark:border-white/5 pb-4 mb-4' : ''}`}>
+                                          <div className="space-y-1 min-w-0">
+                                            <div className="flex items-center gap-1.5 sm:gap-2 flex-nowrap min-w-0">
+                                              <span className="shrink-0 whitespace-nowrap text-[9px] uppercase font-extrabold tracking-wider text-slate-450 dark:text-gray-500">ASSIGNMENT PORTAL</span>
+                                              <span className="shrink-0 text-[11px] text-slate-400">•</span>
+                                              <span className="truncate text-[11px] sm:text-xs text-slate-500 dark:text-zinc-400 font-medium">Instructor: {asg.instructorName || 'Mentor'}</span>
                                             </div>
-                                            <h4 className="text-base font-bold text-slate-900 dark:text-white tracking-tight">{asg.title}</h4>
+                                            <h4 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white tracking-tight truncate">{asg.title}</h4>
                                             
-                                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500 dark:text-gray-400 pt-0.5">
-                                              <span className="flex items-center gap-1">
-                                                <BookOpen className="w-3.5 h-3.5 text-slate-400" />
-                                                Class Ref: <span className="text-slate-800 dark:text-zinc-300 font-semibold">{asg.className}</span>
+                                            <div className="flex flex-nowrap items-center gap-x-2 sm:gap-x-3 text-[10.5px] sm:text-[11px] text-slate-500 dark:text-gray-400 pt-0.5 min-w-0">
+                                              <span className="flex items-center gap-1 min-w-0 truncate">
+                                                <BookOpen className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                                <span className="truncate">Class Ref: <span className="text-slate-800 dark:text-zinc-300 font-semibold">{asg.className}</span></span>
                                               </span>
-                                              <span>|</span>
-                                              <span className="flex items-center gap-1">
-                                                <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                                              <span className="shrink-0">|</span>
+                                              <span className="flex items-center gap-1 shrink-0 whitespace-nowrap">
+                                                <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                                                 Published: <span className="font-medium text-slate-700 dark:text-zinc-350">{asg.createdDate}</span>
                                               </span>
                                             </div>
                                           </div>
                                           
-                                          {/* Stats and status pills */}
-                                          <div className="flex flex-wrap items-center gap-2 lg:self-start">
-                                            <div className="flex items-center gap-1.5 border border-slate-200 dark:border-white/10 text-slate-600 dark:text-zinc-300 px-3 py-1.5 rounded-full text-[10px] font-bold font-sans">
-                                              <Clock className="w-3.5 h-3.5 text-slate-400" />
-                                              Due: {asg.dueDate}
+                                          {/* Stats, status text & action button */}
+                                          <div className="w-full lg:w-auto flex flex-col items-start lg:items-end gap-3 lg:self-start">
+                                            <div className="w-full lg:w-auto flex flex-nowrap items-center justify-between sm:justify-start lg:justify-end gap-x-2 sm:gap-x-4 whitespace-nowrap">
+                                              <span className="flex items-center gap-1 sm:gap-1.5 text-[10px] sm:text-[11px] font-medium text-slate-600 dark:text-zinc-300 font-sans shrink-0">
+                                                <Clock className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-slate-400 shrink-0" />
+                                                Due: {asg.dueDate}
+                                              </span>
+                                              
+                                              {isGraded ? (
+                                                <span className="text-slate-700 dark:text-slate-300 text-[10px] sm:text-[11px] font-semibold flex items-center gap-1 sm:gap-1.5 shrink-0">
+                                                  <CheckCircle2 className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-emerald-500 shrink-0" /> Graded
+                                                </span>
+                                              ) : isSubmitted ? (
+                                                <span className="text-slate-700 dark:text-slate-300 text-[10px] sm:text-[11px] font-semibold flex items-center gap-1 sm:gap-1.5 shrink-0">
+                                                  <Check className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-indigo-500 shrink-0" /> Submitted
+                                                </span>
+                                              ) : (
+                                                <span className="text-slate-700 dark:text-slate-300 text-[10px] sm:text-[11px] font-semibold flex items-center gap-1 sm:gap-1.5 shrink-0">
+                                                  <AlertCircle className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-rose-500 shrink-0" /> Pending Submit
+                                                </span>
+                                              )}
                                             </div>
-                                            <div className="border border-slate-200 dark:border-white/10 text-slate-600 dark:text-zinc-300 px-3 py-1.5 rounded-full text-[10px] font-bold font-sans">
-                                              Max Score: {asg.maxPoints} pts
-                                            </div>
-                                            
-                                            {isGraded ? (
-                                              <span className="bg-slate-50 dark:bg-slate-800/50 text-slate-700 dark:text-slate-300 px-3 py-1.5 rounded-full text-[10px] font-bold flex items-center gap-1.5 border border-slate-200 dark:border-white/10">
-                                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> Graded
-                                              </span>
-                                            ) : isSubmitted ? (
-                                              <span className="bg-slate-50 dark:bg-slate-800/50 text-slate-700 dark:text-slate-300 px-3 py-1.5 rounded-full text-[10px] font-bold flex items-center gap-1.5 border border-slate-200 dark:border-white/10">
-                                                <Check className="w-3.5 h-3.5 text-indigo-500" /> Submitted
-                                              </span>
-                                            ) : (
-                                              <span className="bg-slate-50 dark:bg-slate-800/50 text-slate-700 dark:text-slate-300 px-3 py-1.5 rounded-full text-[10px] font-bold flex items-center gap-1.5 border border-slate-200 dark:border-white/10">
-                                                <AlertCircle className="w-3.5 h-3.5 text-rose-500" /> Pending Submit
-                                              </span>
+
+                                            {!isGraded && !isSubmitted && (
+                                              <button
+                                                onClick={() => {
+                                                  setActiveStudentModalAssignment(asg);
+                                                  setActiveStudentModalEvolution(undefined);
+                                                  setIsStudentModalOpen(true);
+                                                }}
+                                                className="self-end px-4 py-2 sm:px-5 sm:py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-[11px] sm:text-xs font-bold transition-all flex items-center gap-2 shadow-sm hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 duration-150 cursor-pointer"
+                                              >
+                                                <CheckSquare className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> Start Submission Portal
+                                              </button>
                                             )}
                                           </div>
                                         </div>
 
-                                        {/* Description */}
-                                        <div className="mb-5">
-                                          <h5 className="text-[10px] uppercase font-bold text-slate-400 tracking-wider mb-1.5 flex items-center gap-1.5">
-                                            <Code className="w-3.5 h-3.5 text-slate-400" /> Instructions & Description
-                                          </h5>
-                                          <p className="text-xs text-slate-600 dark:text-slate-350 bg-slate-50/50 dark:bg-slate-950/20 p-4 rounded-xl border border-slate-200 dark:border-white/5 leading-relaxed whitespace-pre-wrap break-words font-medium text-left">
-                                            {asg.description}
-                                          </p>
-                                        </div>
-
                                         {/* Status / Submission details */}
+                                        {(isGraded || isSubmitted) && (
                                         <div className="pt-1">
                                           {isGraded ? (
                                             <div className="bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-white/10 p-4 rounded-xl space-y-4 font-sans text-left relative overflow-hidden">
@@ -6130,24 +6114,9 @@ function AppContent() {
                                                 Enqueued on Learnora servers at {new Date(submission.submittedDate).toLocaleString()}. Waiting to be reviewed by {asg.instructorName}.
                                               </p>
                                             </div>
-                                          ) : (
-                                            <div className="flex items-center justify-between flex-wrap gap-4 pt-2">
-                                              <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md">
-                                                Your homework response, repository link, and code file will be sent directly to your mentor once submitted.
-                                              </p>
-                                              <button
-                                                onClick={() => {
-                                                  setActiveStudentModalAssignment(asg);
-                                                  setActiveStudentModalEvolution(undefined);
-                                                  setIsStudentModalOpen(true);
-                                                }}
-                                                className="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition-all flex items-center gap-2 shadow-sm hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 duration-150 cursor-pointer"
-                                              >
-                                                <CheckSquare className="w-4 h-4" /> Start Submission Portal
-                                              </button>
-                                            </div>
-                                          )}
+                                          ) : null}
                                         </div>
+                                        )}
                                       </div>
                                     );
                                   })}
@@ -6157,24 +6126,6 @@ function AppContent() {
                           </div>
                         ) : studentScheduleTab === 'tasks' ? (
                           <div className="space-y-6">
-                            {/* Premium Header */}
-                            <div className="bg-white dark:bg-slate-900/10 p-6 rounded-2xl border border-slate-200 dark:border-white/5 shadow-sm relative overflow-hidden flex flex-col md:flex-row md:items-center justify-between gap-4">
-                              <div className="relative z-10">
-                                <div className="flex items-center gap-2 mb-2">
-                                  <span className="px-2 py-0.5 bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 rounded text-[10px] font-bold tracking-wider uppercase">Action Required</span>
-                                </div>
-                                <h3 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2 font-sans tracking-tight">
-                                  Pending Tasks
-                                </h3>
-                                <p className="text-xs text-slate-500 dark:text-gray-400 mt-1.5 max-w-xl leading-relaxed">
-                                  Complete and submit your pending homework assignments to stay on track with your coursework.
-                                </p>
-                              </div>
-                              <div className="hidden lg:block absolute right-0 top-0 translate-x-4 -translate-y-4 text-slate-50/50 dark:text-slate-800/20 select-none pointer-events-none">
-                                <Clock className="w-40 h-40" />
-                              </div>
-                            </div>
-
                             {(() => {
                               const studentAssignments = assignments.filter(asg => {
                                 const matchesCourse = !asg.course || asg.course === 'All' || (currentUser.course && asg.course.toLowerCase() === currentUser.course.toLowerCase());
@@ -6202,71 +6153,51 @@ function AppContent() {
                                 <div className="space-y-6">
                                   {pendingTasks.map(asg => {
                                     return (
-                                      <div key={asg.id} className="p-6 border rounded-2xl shadow-sm hover:shadow-md transition-all duration-200 relative overflow-hidden text-left border-slate-200 dark:border-white/5 ring-1 ring-black/[0.02] bg-white hover:bg-slate-50/30 dark:bg-slate-900/10">
+                                      <div key={asg.id} className="p-4 sm:p-6 border rounded-2xl shadow-sm hover:shadow-md transition-all duration-200 relative overflow-hidden text-left border-slate-200 dark:border-white/5 ring-1 ring-black/[0.02] bg-white hover:bg-slate-50/30 dark:bg-slate-900/10">
                                         
                                         {/* Upper Section */}
-                                        <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4 border-b border-slate-100 dark:border-white/5 pb-4 mb-4">
-                                          <div className="space-y-1">
-                                            <div className="flex items-center gap-2">
-                                              <span className="text-[9px] uppercase font-extrabold tracking-wider text-slate-450 dark:text-gray-500">ASSIGNMENT PORTAL</span>
-                                              <span className="text-[11px] text-slate-400">•</span>
-                                              <span className="text-xs text-slate-500 dark:text-zinc-400 font-medium">Instructor: {asg.instructorName || 'Mentor'}</span>
+                                        <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-3 sm:gap-4">
+                                          <div className="space-y-1 min-w-0">
+                                            <div className="flex items-center gap-1.5 sm:gap-2 flex-nowrap min-w-0">
+                                              <span className="shrink-0 whitespace-nowrap text-[9px] uppercase font-extrabold tracking-wider text-slate-450 dark:text-gray-500">ASSIGNMENT PORTAL</span>
+                                              <span className="shrink-0 text-[11px] text-slate-400">•</span>
+                                              <span className="truncate text-[11px] sm:text-xs text-slate-500 dark:text-zinc-400 font-medium">Instructor: {asg.instructorName || 'Mentor'}</span>
                                             </div>
-                                            <h4 className="text-base font-bold text-slate-900 dark:text-white tracking-tight">{asg.title}</h4>
+                                            <h4 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white tracking-tight truncate">{asg.title}</h4>
                                             
-                                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500 dark:text-gray-400 pt-0.5">
-                                              <span className="flex items-center gap-1">
-                                                <BookOpen className="w-3.5 h-3.5 text-slate-400" />
-                                                Class Ref: <span className="text-slate-800 dark:text-zinc-300 font-semibold">{asg.className}</span>
+                                            <div className="flex flex-nowrap items-center gap-x-2 sm:gap-x-3 text-[10.5px] sm:text-[11px] text-slate-500 dark:text-gray-400 pt-0.5 min-w-0">
+                                              <span className="flex items-center gap-1 min-w-0 truncate">
+                                                <BookOpen className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                                <span className="truncate">Class Ref: <span className="text-slate-800 dark:text-zinc-300 font-semibold">{asg.className}</span></span>
                                               </span>
-                                              <span>|</span>
-                                              <span className="flex items-center gap-1">
-                                                <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                                              <span className="shrink-0">|</span>
+                                              <span className="flex items-center gap-1 shrink-0 whitespace-nowrap">
+                                                <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                                                 Published: <span className="font-medium text-slate-700 dark:text-zinc-350">{asg.createdDate}</span>
                                               </span>
                                             </div>
                                           </div>
                                           
-                                          {/* Stats and status pills */}
-                                          <div className="flex flex-wrap items-center gap-2 lg:self-start">
-                                            <div className="flex items-center gap-1.5 border border-slate-200 dark:border-white/10 text-slate-600 dark:text-zinc-300 px-3 py-1.5 rounded-full text-[10px] font-bold font-sans">
-                                              <Clock className="w-3.5 h-3.5 text-slate-400" />
-                                              Due: {asg.dueDate}
+                                          {/* Stats, status text & action button */}
+                                          <div className="w-full lg:w-auto flex flex-col items-start lg:items-end gap-3 lg:self-start">
+                                            <div className="w-full lg:w-auto flex flex-nowrap items-center justify-between sm:justify-start lg:justify-end gap-x-2 sm:gap-x-4 whitespace-nowrap">
+                                              <span className="flex items-center gap-1 sm:gap-1.5 text-[10px] sm:text-[11px] font-medium text-slate-600 dark:text-zinc-300 font-sans shrink-0">
+                                                <Clock className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-slate-400 shrink-0" />
+                                                Due: {asg.dueDate}
+                                              </span>
+                                              <span className="text-slate-700 dark:text-slate-300 text-[10px] sm:text-[11px] font-semibold flex items-center gap-1 sm:gap-1.5 shrink-0">
+                                                <AlertCircle className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-rose-500 shrink-0" /> Pending Submit
+                                              </span>
                                             </div>
-                                            <div className="border border-slate-200 dark:border-white/10 text-slate-600 dark:text-zinc-300 px-3 py-1.5 rounded-full text-[10px] font-bold font-sans">
-                                              Max Score: {asg.maxPoints} pts
-                                            </div>
-                                            <span className="bg-slate-50 dark:bg-slate-800/50 text-slate-700 dark:text-slate-300 px-3 py-1.5 rounded-full text-[10px] font-bold flex items-center gap-1.5 border border-slate-200 dark:border-white/10">
-                                              <AlertCircle className="w-3.5 h-3.5 text-rose-500" /> Pending Submit
-                                            </span>
-                                          </div>
-                                        </div>
-
-                                        {/* Description */}
-                                        <div className="mb-5">
-                                          <h5 className="text-[10px] uppercase font-bold text-slate-400 tracking-wider mb-1.5 flex items-center gap-1.5">
-                                            <Code className="w-3.5 h-3.5 text-slate-400" /> Instructions & Description
-                                          </h5>
-                                          <p className="text-xs text-slate-600 dark:text-slate-350 bg-slate-50/50 dark:bg-slate-950/20 p-4 rounded-xl border border-slate-200 dark:border-white/5 leading-relaxed whitespace-pre-wrap break-words font-medium text-left">
-                                            {asg.description}
-                                          </p>
-                                        </div>
-
-                                        {/* Status / Submission details */}
-                                        <div className="pt-1">
-                                          <div className="flex items-center justify-between flex-wrap gap-4 pt-2">
-                                            <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md">
-                                              Your homework response, repository link, and code file will be sent directly to your mentor once submitted.
-                                            </p>
                                             <button
                                               onClick={() => {
                                                 setActiveStudentModalAssignment(asg);
                                                 setActiveStudentModalEvolution(undefined);
                                                 setIsStudentModalOpen(true);
                                               }}
-                                              className="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition-all flex items-center gap-2 shadow-sm hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 duration-150 cursor-pointer"
+                                              className="self-end px-4 py-2 sm:px-5 sm:py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-[11px] sm:text-xs font-bold transition-all flex items-center gap-2 shadow-sm hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 duration-150 cursor-pointer"
                                             >
-                                              <CheckSquare className="w-4 h-4" /> Start Submission Portal
+                                              <CheckSquare className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> Start Submission Portal
                                             </button>
                                           </div>
                                         </div>
@@ -6279,25 +6210,7 @@ function AppContent() {
                           </div>
                         ) : (
                           <div className="space-y-6">
-                            {/* Premium Header */}
-                            <div className="bg-white dark:bg-slate-900/10 p-6 rounded-2xl border border-slate-200 dark:border-white/5 shadow-sm relative overflow-hidden flex flex-col md:flex-row md:items-center justify-between gap-4">
-                              <div className="relative z-10">
-                                <div className="flex items-center gap-2 mb-2">
-                                  <span className="px-2 py-0.5 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/30 rounded text-[10px] font-normal">Course History</span>
-                                </div>
-                                <h3 className="text-xl font-normal text-slate-800 dark:text-gray-200 flex items-center gap-2 font-sans tracking-tight">
-                                  Completed Classes
-                                </h3>
-                                <p className="text-xs text-slate-500 dark:text-gray-400 mt-1.5 max-w-xl leading-relaxed font-normal">
-                                  Review all your finished sessions, recorded attendance, instructor evaluations, and learning materials.
-                                </p>
-                              </div>
-                              <div className="hidden lg:block absolute right-0 top-0 translate-x-4 -translate-y-4 text-slate-50/50 dark:text-slate-800/20 select-none pointer-events-none">
-                                <CheckCircle2 className="w-40 h-40 text-slate-100 dark:text-slate-800/20" />
-                              </div>
-                            </div>
-
-                            {/* Stats Cards & Search/Filter Controls */}
+                            {/* Search/Filter Controls & Classes List */}
                             {(() => {
                               // Filter completed classes
                               const allCompletedClasses = schedules.filter(s => {
@@ -6321,16 +6234,6 @@ function AppContent() {
                                 return matchesCourse && matchesBatch;
                               });
 
-                              // Compute stats
-                              const totalCount = allCompletedClasses.length;
-                              const totalHours = (allCompletedClasses.reduce((acc, c) => acc + (c.duration || 60), 0) / 60).toFixed(1);
-                              
-                              // Student progress records for these classes
-                              const studentRecords = progressRecords.filter(r => r.studentId === currentUser.id);
-                              const presentCount = studentRecords.filter(r => r.attendanceStatus === 'present').length;
-                              const scores = studentRecords.map(r => r.score).filter(s => typeof s === 'number' && !isNaN(s));
-                              const avgScore = scores.length > 0 ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null;
-
                               // Apply search and subject filter
                               const filteredClasses = allCompletedClasses.filter(cl => {
                                 const matchesSearch = !completedClassSearch || 
@@ -6349,40 +6252,6 @@ function AppContent() {
 
                               return (
                                 <div className="space-y-6">
-                                  {/* Metric Badges */}
-                                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                                    <div className="bg-white dark:bg-slate-900/40 border border-slate-200 dark:border-white/10 rounded-xl p-3.5 text-left">
-                                      <span className="text-xs font-normal text-slate-500 dark:text-gray-400 block">Total Completed</span>
-                                      <div className="text-xl font-normal text-slate-800 dark:text-gray-200 mt-1 flex items-center gap-1.5">
-                                        <CheckCircle2 className="w-5 h-5 text-emerald-500" />
-                                        {totalCount} <span className="text-xs font-normal text-slate-500 dark:text-gray-400">Classes</span>
-                                      </div>
-                                    </div>
-
-                                    <div className="bg-white dark:bg-slate-900/40 border border-slate-200 dark:border-white/10 rounded-xl p-3.5 text-left">
-                                      <span className="text-xs font-normal text-slate-500 dark:text-gray-400 block">Learning Time</span>
-                                      <div className="text-xl font-normal text-slate-800 dark:text-gray-200 mt-1 flex items-center gap-1.5">
-                                        <Clock className="w-5 h-5 text-blue-500" />
-                                        {totalHours} <span className="text-xs font-normal text-slate-500 dark:text-gray-400">Hours</span>
-                                      </div>
-                                    </div>
-
-                                    <div className="bg-white dark:bg-slate-900/40 border border-slate-200 dark:border-white/10 rounded-xl p-3.5 text-left">
-                                      <span className="text-xs font-normal text-slate-500 dark:text-gray-400 block">Attended Sessions</span>
-                                      <div className="text-xl font-normal text-slate-800 dark:text-gray-200 mt-1 flex items-center gap-1.5">
-                                        <UserCheck className="w-5 h-5 text-indigo-500" />
-                                        {presentCount} <span className="text-xs font-normal text-slate-500 dark:text-gray-400">Logged</span>
-                                      </div>
-                                    </div>
-
-                                    <div className="bg-white dark:bg-slate-900/40 border border-slate-200 dark:border-white/10 rounded-xl p-3.5 text-left">
-                                      <span className="text-xs font-normal text-slate-500 dark:text-gray-400 block">Avg. Performance</span>
-                                      <div className="text-xl font-normal text-slate-800 dark:text-gray-200 mt-1 flex items-center gap-1.5">
-                                        <Award className="w-5 h-5 text-amber-500" />
-                                        {avgScore !== null ? `${avgScore}%` : 'Good'}
-                                      </div>
-                                    </div>
-                                  </div>
 
                                   {/* Search & Subject Filter Bar */}
                                   <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-white dark:bg-slate-900/40 p-3 rounded-xl border border-slate-200 dark:border-white/10">
@@ -6424,151 +6293,53 @@ function AppContent() {
                                     ) : (
                                       filteredClasses.map(cl => {
                                         const { icon: SubjectIcon, color: iconColor } = getSubjectIconObj(cl.subject);
-                                        const record = studentRecords.find(r => r.classId === cl.id);
                                         const hasNotes = Boolean(cl.classNotes?.trim() || (cl.classNotesAttachments && cl.classNotesAttachments.length > 0));
 
                                         return (
-                                          <div key={cl.id} className="p-5 bg-white border border-slate-200 rounded-2xl hover:border-slate-300 shadow-sm hover:shadow-md transition-all duration-200 dark:bg-slate-900/10 dark:border-white/5 dark:hover:border-white/10 text-left space-y-4">
-                                            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 border-b border-slate-100 dark:border-white/5 pb-3.5">
-                                              <div className="flex items-start gap-3.5">
-                                                <div className={`w-10 h-10 rounded-xl bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-white/5 flex items-center justify-center flex-shrink-0 ${iconColor} mt-0.5 shadow-xs`}>
-                                                  <SubjectIcon className="w-5 h-5" />
+                                          <div key={cl.id} className="p-3.5 sm:p-5 bg-white border border-slate-200 rounded-2xl hover:border-slate-300 shadow-sm hover:shadow-md transition-all duration-200 dark:bg-slate-900/10 dark:border-white/5 dark:hover:border-white/10 text-left">
+                                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4">
+                                              <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0 flex-1">
+                                                <div className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-white/5 flex items-center justify-center flex-shrink-0 ${iconColor} shadow-xs`}>
+                                                  <SubjectIcon className="w-4.5 h-4.5 sm:w-5 sm:h-5" />
                                                 </div>
-                                                <div className="space-y-1">
-                                                  <div className="flex items-center gap-2 flex-wrap">
-                                                    <h4 className="font-normal text-slate-800 dark:text-gray-200 text-sm leading-snug">
+                                                <div className="min-w-0 flex-1 space-y-0.5 sm:space-y-1">
+                                                  <div className="flex items-center gap-2 sm:gap-2.5 flex-nowrap min-w-0">
+                                                    <h4 className="font-normal text-slate-800 dark:text-gray-200 text-[13px] sm:text-sm leading-snug truncate min-w-0">
                                                       {cl.title}
                                                     </h4>
-                                                    <span className="text-[10px] font-normal text-emerald-700 dark:text-emerald-400 bg-white dark:bg-emerald-500/10 border border-emerald-300 dark:border-emerald-500/20 px-2 py-0.5 rounded-full flex items-center gap-1">
-                                                      <CheckCircle2 className="w-3 h-3 text-emerald-500" /> Completed
+                                                    <span className="shrink-0 whitespace-nowrap text-[10px] sm:text-[11px] font-normal text-black dark:text-white flex items-center gap-1">
+                                                      <CheckCircle2 className="w-3 h-3 text-black dark:text-white shrink-0" /> Completed
                                                     </span>
                                                     {hasNotes && (
-                                                      <span className="text-[10px] font-normal text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/20 px-2 py-0.5 rounded-full flex items-center gap-1">
-                                                        <FileText className="w-3 h-3" /> Notes Available
+                                                      <span className="shrink-0 whitespace-nowrap text-[10px] sm:text-[11px] font-normal text-black dark:text-white flex items-center gap-1">
+                                                        <FileText className="w-3 h-3 text-black dark:text-white shrink-0" /> Notes Available
                                                       </span>
                                                     )}
                                                   </div>
-                                                  <p className="text-xs text-slate-500 dark:text-gray-400 font-normal">
+                                                  <p className="text-[11px] sm:text-xs text-slate-500 dark:text-gray-400 font-normal truncate">
                                                     Instructor: <span className="text-slate-800 dark:text-gray-200 font-normal">{cl.instructorName}</span> • Subject: <span className="text-slate-800 dark:text-gray-200 font-normal">{cl.subject}</span>
                                                     {cl.course && <span className="ml-1 text-slate-400">• {cl.course}</span>}
                                                   </p>
                                                 </div>
                                               </div>
 
-                                              <div className="flex items-center gap-2 self-start">
-                                                <div className="text-right">
-                                                  <p className="text-[10px] font-normal text-slate-400">Session Time</p>
-                                                  <p className="text-xs text-slate-700 dark:text-slate-300 font-normal">
+                                              <div className="flex flex-nowrap items-center justify-between gap-2 sm:flex-col sm:items-end sm:gap-2.5 w-full sm:w-auto sm:shrink-0">
+                                                <div className="min-w-0 text-left sm:text-right">
+                                                  <p className="text-[9.5px] sm:text-[10px] font-normal text-slate-400 leading-tight">Session Time</p>
+                                                  <p className="text-[11px] sm:text-xs text-slate-700 dark:text-slate-300 font-normal whitespace-nowrap truncate">
                                                     {cl.date} at {cl.time} ({cl.duration} mins)
                                                   </p>
                                                 </div>
+                                                <button
+                                                  type="button"
+                                                  onClick={() => setActiveClassNotesSession({ schedule: cl, mode: 'view' })}
+                                                  className="shrink-0 whitespace-nowrap px-2.5 py-1.5 sm:px-4 sm:py-2 bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-normal transition-all flex items-center gap-1.5 shadow-sm cursor-pointer"
+                                                >
+                                                  <BookOpen className="w-3.5 h-3.5 shrink-0" />
+                                                  <span className="sm:hidden">Workspace & Notes</span>
+                                                  <span className="hidden sm:inline">Open Class Workspace & Notes</span>
+                                                </button>
                                               </div>
-                                            </div>
-
-                                            {/* Class Details & Evaluation status */}
-                                            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
-                                              <div className="bg-white dark:bg-slate-900/40 p-3 rounded-xl border border-slate-200 dark:border-white/5 flex items-center justify-between">
-                                                <span className="text-xs text-slate-500 dark:text-gray-400 font-normal">Location / Link:</span>
-                                                <span className="text-xs font-normal text-slate-800 dark:text-gray-200 truncate max-w-[150px]">{cl.location || 'Online Classroom'}</span>
-                                              </div>
-
-                                              <div className="bg-white dark:bg-slate-900/40 p-3 rounded-xl border border-slate-200 dark:border-white/5 flex items-center justify-between">
-                                                <span className="text-xs text-slate-500 dark:text-gray-400 font-normal">Attendance Record:</span>
-                                                {record ? (
-                                                  <span className={`text-xs font-normal px-2 py-0.5 rounded ${
-                                                    record.attendanceStatus === 'present' 
-                                                      ? 'text-emerald-700 bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300'
-                                                      : record.attendanceStatus === 'excused'
-                                                        ? 'text-amber-700 bg-amber-100 dark:bg-amber-950/60 dark:text-amber-300'
-                                                        : 'text-rose-700 bg-rose-100 dark:bg-rose-950/60 dark:text-rose-300'
-                                                  }`}>
-                                                    {record.attendanceStatus}
-                                                  </span>
-                                                ) : (
-                                                  <span className="text-xs font-normal text-emerald-600 dark:text-emerald-400">Attended</span>
-                                                )}
-                                              </div>
-
-                                              <div className="bg-white dark:bg-slate-900/40 p-3 rounded-xl border border-slate-200 dark:border-white/5 flex items-center justify-between">
-                                                <span className="text-xs text-slate-500 dark:text-gray-400 font-normal">Evaluation Score:</span>
-                                                {record && typeof record.score === 'number' ? (
-                                                  <span className="text-xs font-normal text-slate-900 dark:text-white bg-white dark:bg-slate-800 px-2.5 py-0.5 rounded border border-slate-200 dark:border-white/10 shadow-xs">
-                                                    {record.score}%
-                                                  </span>
-                                                ) : (
-                                                  <span className="text-xs font-normal text-slate-400 italic">Logged</span>
-                                                )}
-                                              </div>
-                                            </div>
-
-                                            {/* Instructor Feedback if available */}
-                                            {record && record.feedback && (
-                                              <div className="bg-white dark:bg-slate-900/40 p-3.5 rounded-xl border border-slate-200 dark:border-white/5 text-xs text-slate-600 dark:text-gray-300">
-                                                <span className="font-normal text-slate-800 dark:text-white block mb-0.5">Instructor Feedback:</span>
-                                                <p className="italic text-slate-600 dark:text-gray-300 font-normal">"{record.feedback}"</p>
-                                              </div>
-                                            )}
-
-                                            {/* Post-Class Instructor Notes Preview */}
-                                            {hasNotes && (
-                                              <div className="bg-slate-50/70 dark:bg-slate-900/40 p-3.5 rounded-xl border border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-gray-200 space-y-1.5">
-                                                <div className="flex items-center justify-between gap-2">
-                                                  <span className="font-medium text-slate-900 dark:text-white flex items-center gap-1.5">
-                                                    <FileText className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                                                    Instructor Class Notes
-                                                  </span>
-                                                  {cl.classNotesAttachments && cl.classNotesAttachments.length > 0 && (
-                                                    <span className="text-[10.5px] text-slate-500 dark:text-gray-400">
-                                                      {cl.classNotesAttachments.length} attachment{cl.classNotesAttachments.length > 1 ? 's' : ''}
-                                                    </span>
-                                                  )}
-                                                </div>
-                                                {cl.classNotes?.trim() && (
-                                                  <p className="text-xs text-slate-600 dark:text-gray-300 whitespace-pre-wrap break-words line-clamp-3 font-normal leading-relaxed">
-                                                    {cl.classNotes}
-                                                  </p>
-                                                )}
-                                                {cl.classNotesAttachments && cl.classNotesAttachments.length > 0 && (
-                                                  <div className="flex flex-wrap gap-2 pt-1">
-                                                    {cl.classNotesAttachments.map(att => {
-                                                      const safeLink = sanitizeSafeUrl(att.url);
-                                                      const safeFile = sanitizeSafeUrl(att.fileDataUrl);
-                                                      if (!safeLink && !safeFile) return null;
-                                                      return safeLink ? (
-                                                        <a
-                                                          key={att.id}
-                                                          href={safeLink}
-                                                          target="_blank"
-                                                          rel="noopener noreferrer"
-                                                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/10 text-[11px] font-medium text-blue-600 dark:text-blue-400 hover:underline"
-                                                        >
-                                                          <ExternalLink className="w-3 h-3" /> {att.title}
-                                                        </a>
-                                                      ) : (
-                                                        <a
-                                                          key={att.id}
-                                                          href={safeFile!}
-                                                          download={att.fileName || att.title || 'class-notes'}
-                                                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/10 text-[11px] font-medium text-emerald-700 dark:text-emerald-400 hover:underline"
-                                                        >
-                                                          <Download className="w-3 h-3" /> {att.title}
-                                                        </a>
-                                                      );
-                                                    })}
-                                                  </div>
-                                                )}
-                                              </div>
-                                            )}
-
-                                            {/* Class Workspace & Notes Button */}
-                                            <div className="pt-2 flex justify-end">
-                                              <button
-                                                type="button"
-                                                onClick={() => setActiveClassNotesSession({ schedule: cl, mode: 'view' })}
-                                                className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100 rounded-xl text-xs font-normal transition-all flex items-center gap-1.5 shadow-sm cursor-pointer"
-                                              >
-                                                <BookOpen className="w-3.5 h-3.5" /> Open Class Workspace & Notes
-                                              </button>
                                             </div>
                                           </div>
                                         );
