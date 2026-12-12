@@ -9,10 +9,7 @@ import {
 import {
   initializeFirestore,
   getFirestore,
-  persistentLocalCache,
-  persistentMultipleTabManager,
-  doc,
-  getDocFromServer,
+  memoryLocalCache,
   setLogLevel,
   Firestore
 } from 'firebase/firestore';
@@ -35,18 +32,16 @@ const firestoreDatabaseId =
 
 let initializedDb: Firestore;
 try {
-  // Multi-tab IndexedDB persistence prevents exclusive lock hangs when multiple browser tabs are open
+  // Use in-memory cache (app state already persists locally via localStorage) to avoid
+  // IndexedDB multi-tab primary-lease lock errors ("Failed to obtain primary lease for action 'Collect garbage'").
   initializedDb = initializeFirestore(
     app,
     {
-      localCache: persistentLocalCache({
-        tabManager: persistentMultipleTabManager()
-      })
+      localCache: memoryLocalCache()
     },
     firestoreDatabaseId
   );
-} catch (err) {
-  console.warn('Multi-tab persistent cache unavailable; falling back to default Firestore instance.', err);
+} catch {
   initializedDb = getFirestore(app, firestoreDatabaseId);
 }
 

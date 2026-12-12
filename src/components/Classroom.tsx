@@ -541,6 +541,8 @@ export default function Classroom({
           } catch (err) {
             console.error("WebRTC Signaling Error", err);
           }
+        }, (err) => {
+          console.warn("WebRTC signaling snapshot warning:", err);
         });
 
         peerConnectionsRef.current[p.id] = { pc, unsub };

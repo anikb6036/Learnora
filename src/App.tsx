@@ -7826,12 +7826,60 @@ function AppContent() {
   );
 }
 
+class AppErrorBoundary extends React.Component<
+  { children: React.ReactNode },
+  { hasError: boolean; errorMessage: string }
+> {
+  declare props: { children: React.ReactNode };
+  state: { hasError: boolean; errorMessage: string } = { hasError: false, errorMessage: '' };
+
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+  }
+
+  static getDerivedStateFromError(error: unknown) {
+    return {
+      hasError: true,
+      errorMessage: error instanceof Error ? error.message : String(error || 'Unexpected application error')
+    };
+  }
+
+  componentDidCatch(error: unknown) {
+    console.warn('Recovered from UI boundary error:', error);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-[#050507] p-6 font-sans">
+          <div className="max-w-md w-full bg-white dark:bg-[#141416] border border-slate-200 dark:border-white/10 rounded-2xl p-6 text-center shadow-lg space-y-4">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">Something went wrong</h2>
+            <p className="text-xs text-slate-500 dark:text-zinc-400 break-words">
+              {this.state.errorMessage || 'An unexpected rendering issue occurred.'}
+            </p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="px-4 py-2 rounded-xl bg-slate-900 text-white dark:bg-white dark:text-slate-900 text-xs font-semibold cursor-pointer hover:opacity-90 transition"
+            >
+              Reload App
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export default function App() {
   return (
-    <MotionConfig reducedMotion="user">
-      <ThemeProvider>
-        <AppContent />
-      </ThemeProvider>
-    </MotionConfig>
+    <AppErrorBoundary>
+      <MotionConfig reducedMotion="user">
+        <ThemeProvider>
+          <AppContent />
+        </ThemeProvider>
+      </MotionConfig>
+    </AppErrorBoundary>
   );
 }

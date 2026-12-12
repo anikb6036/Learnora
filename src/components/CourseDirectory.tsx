@@ -678,7 +678,7 @@ export const CourseDirectory: React.FC<CourseDirectoryProps> = ({
                       </button>
                       <AnimatePresence>
                         {activeActionsId === c.id && (
-                          <>
+                          <div key={`course-actions-${c.id}`}>
                             <div className="fixed inset-0 z-40" onClick={() => setActiveActionsId(null)} />
                             <motion.div
                               initial={{ opacity: 0, scale: 0.95, y: 5 }}
@@ -727,7 +727,7 @@ export const CourseDirectory: React.FC<CourseDirectoryProps> = ({
                                 </button>
                               )}
                             </motion.div>
-                          </>
+                          </div>
                         )}
                       </AnimatePresence>
                     </div>
