@@ -1179,7 +1179,7 @@ print("TEST_RESULTS_JSON_END")
         )}
 
         {/* Content Area - Split Pane for DSA, Responsive Dual/Stacked for Normal */}
-        <div className={`flex-1 min-h-0 flex flex-col md:flex-row ${isDSA ? 'overflow-hidden' : 'overflow-y-auto md:overflow-hidden'} bg-slate-100 dark:bg-zinc-950/50`}>
+        <div className={`flex-1 min-h-0 flex flex-col md:flex-row ${isDSA ? 'overflow-hidden' : 'overflow-y-auto md:overflow-hidden'} bg-transparent`}>
           
           {/* Left Pane: Instructions */}
           <div 
@@ -1516,9 +1516,9 @@ print("TEST_RESULTS_JSON_END")
 
           {/* Alternative Right Pane: Form Submission for non-DSA */}
           {!isDSA && (
-             <div className="w-full md:flex-1 flex flex-col bg-slate-50 dark:bg-zinc-950 p-3.5 sm:p-4 md:p-6 md:overflow-y-auto shrink-0 md:shrink pb-8 md:pb-6">
-                <div className="md:flex-1 min-h-[200px] md:min-h-[220px] flex flex-col bg-white dark:bg-[#161618] border border-slate-200 dark:border-white/10 rounded-2xl shadow-sm overflow-hidden mb-3.5 sm:mb-4">
-                  <div className="p-3 border-b border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-zinc-900 flex justify-between items-center">
+             <div className="w-full md:flex-1 flex flex-col bg-transparent p-3.5 sm:p-4 md:p-6 md:overflow-y-auto shrink-0 md:shrink pb-8 md:pb-6">
+                <div className="md:flex-1 min-h-[200px] md:min-h-[220px] flex flex-col bg-transparent border border-slate-200 dark:border-white/10 rounded-2xl shadow-sm overflow-hidden mb-3.5 sm:mb-4">
+                  <div className="p-3 border-b border-slate-200 dark:border-white/10 bg-transparent flex justify-between items-center">
                     <label className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-gray-400 pl-1 flex items-center gap-2">
                       <Layout className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" /> Written Answer / Notes
                     </label>
@@ -1534,7 +1534,7 @@ print("TEST_RESULTS_JSON_END")
                   />
                 </div>
 
-                <div className="bg-white dark:bg-[#161618] border border-slate-200 dark:border-white/10 rounded-2xl p-3.5 sm:p-4 md:p-5 shadow-sm space-y-3">
+                <div className="bg-transparent border border-slate-200 dark:border-white/10 rounded-2xl p-3.5 sm:p-4 md:p-5 shadow-sm space-y-3">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <label className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-gray-400 pl-1 flex items-center gap-1.5">
                       <LinkIcon className="w-3.5 h-3.5 shrink-0" /> Shared Link (Google Drive / URL) or File Upload
@@ -1558,7 +1558,7 @@ print("TEST_RESULTS_JSON_END")
                   <input
                     type="text"
                     placeholder="Paste Google Drive share link (https://drive.google.com/...) or filename..."
-                    className="w-full px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-xl text-[13px] sm:text-sm border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-zinc-900/50 text-slate-800 dark:text-zinc-200 focus:outline-none focus:border-black dark:focus:border-white transition-colors font-mono"
+                    className="w-full px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-xl text-[13px] sm:text-sm border border-slate-200 dark:border-white/10 bg-transparent text-slate-800 dark:text-zinc-200 focus:outline-none focus:border-black dark:focus:border-white transition-colors font-mono"
                     value={fileUrn}
                     onChange={(e) => {
                       setFileUrn(e.target.value);

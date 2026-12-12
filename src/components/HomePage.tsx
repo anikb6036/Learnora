@@ -1487,7 +1487,7 @@ export default function HomePage({ isDark, onEnterPortal, courses = [], onNaviga
 
               {/* Right Column: Detailed Timeline Tracker (5 cols) */}
               <div className="lg:col-span-5 flex flex-col">
-                <div className="bg-slate-50/70 border border-slate-200/60 p-6 rounded-3xl shadow-lg relative h-full flex flex-col justify-between">
+                <div className="bg-transparent border border-slate-200/60 p-6 rounded-3xl shadow-lg relative h-full flex flex-col justify-between">
                   <div>
                     <div className="flex items-center justify-between gap-2 mb-4">
                       <div className="flex items-center gap-2">
@@ -1537,7 +1537,7 @@ export default function HomePage({ isDark, onEnterPortal, courses = [], onNaviga
                           <div className="flex items-center justify-center w-8 h-8 rounded-full bg-indigo-500 text-white font-black text-xs z-10 shrink-0 shadow-md">
                             {step.step}
                           </div>
-                          <div className="text-left bg-white p-3.5 rounded-xl border border-slate-200/60 w-full shadow-xs">
+                          <div className="text-left bg-transparent p-3.5 rounded-xl border border-slate-200/60 w-full shadow-xs">
                             <h4 className="font-bold text-xs text-[#1D1D1F]">Step {step.step}: {step.title}</h4>
                             <p className="text-[10.5px] text-slate-500 mt-1 leading-relaxed">{step.desc}</p>
                           </div>

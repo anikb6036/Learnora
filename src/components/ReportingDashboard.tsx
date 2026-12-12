@@ -21,8 +21,6 @@ import {
   ReferenceLine
 } from 'recharts';
 import {
-  Download,
-  FileSpreadsheet,
   BarChart2,
   TrendingUp,
   Users,
@@ -34,7 +32,6 @@ import {
   AlertTriangle,
   Filter
 } from 'lucide-react';
-import { exportToCSV } from '../utils';
 
 interface ReportingDashboardProps {
   currentUser?: UserAccount;
@@ -89,7 +86,6 @@ export default function ReportingDashboard({
   batches = [],
   courses = []
 }: ReportingDashboardProps) {
-  const [exportTarget, setExportTarget] = useState<'students' | 'schedules' | 'progress'>('students');
   const [attendanceGranularity, setAttendanceGranularity] = useState<AttendanceGranularity>('daily');
   const [attendanceChartMode, setAttendanceChartMode] = useState<AttendanceChartMode>('line');
   const [selectedCohort, setSelectedCohort] = useState<string>('ALL');
@@ -508,25 +504,6 @@ export default function ReportingDashboard({
     range: b.range,
     "Record Count": b.count,
   }));
-
-  const handleExport = () => {
-    if (exportTarget === 'students') {
-      const exportData = students.map(({ id, name, email, phone, joinedDate, assignedInstructorId }) => ({
-        id, name, email, phone, joinedDate, assignedInstructorId
-      }));
-      exportToCSV(exportData, 'coaching_center_students_export');
-    } else if (exportTarget === 'schedules') {
-      const exportData = schedules.map(({ id, title, subject, instructorName, date, time, duration, location, status }) => ({
-        id, title, subject, instructorName, date, time, duration, location, status
-      }));
-      exportToCSV(exportData, 'coaching_center_schedules_export');
-    } else if (exportTarget === 'progress') {
-      const exportData = progressRecords.map(({ id, studentName, className, subject, score, attendanceStatus, academicPerformance, feedback, evaluationDate }) => ({
-        id, studentName, className, subject, score, attendanceStatus, academicPerformance, feedback, evaluationDate
-      }));
-      exportToCSV(exportData, 'coaching_center_academic_records_export');
-    }
-  };
 
   return (
     <div className="space-y-8 font-sans">
@@ -1319,41 +1296,6 @@ export default function ReportingDashboard({
               </AreaChart>
             </ResponsiveContainer>
           </div>
-        </div>
-      </div>
-
-      {/* CSV Export Desk */}
-      <div className="bg-gradient-to-r from-neutral-900 via-[#070708] to-slate-950 text-white rounded-3xl p-6 md:p-8 flex flex-col md:flex-row items-center justify-between gap-6 overflow-hidden border border-white/10 relative shadow-md">
-        <div className="absolute right-0 bottom-0 opacity-5 rotate-12 pointer-events-none">
-          <FileSpreadsheet className="w-60 h-60 text-blue-500" />
-        </div>
-        
-        <div className="space-y-1.5 z-10">
-          <h3 className="text-lg font-bold font-sans text-white flex items-center gap-2">
-            <Download className="w-5 h-5 text-blue-500" />
-            Performance & Analytics Export
-          </h3>
-          <p className="text-xs text-slate-300 dark:text-gray-400 pr-4 leading-relaxed max-w-2xl font-sans">
-            Audit coaching performance externally. Pick the target module sector from the list below to instantaneously save structured Spreadsheet layouts with fully compiled student, class timings, and feedback logs.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-3 w-full md:w-auto z-10 font-sans">
-          <select
-            value={exportTarget}
-            onChange={e => setExportTarget(e.target.value as any)}
-            className="bg-slate-800 dark:bg-[#070708] text-white dark:text-gray-300 border border-slate-700 dark:border-white/10 px-3 py-2.5 rounded-xl text-xs font-semibold focus:outline-none"
-          >
-            <option value="students">Student Registry Directory</option>
-            <option value="schedules">Live Classes Timetable</option>
-            <option value="progress">Academic Evaluative Records</option>
-          </select>
-          <button
-            onClick={handleExport}
-            className="bg-blue-600 hover:bg-blue-700 active:scale-95 text-white whitespace-nowrap text-xs font-semibold px-5 py-2.5 rounded-xl shadow-md transition flex items-center gap-1.5 select-none"
-          >
-            <FileSpreadsheet className="w-4 h-4" /> Export CSV
-          </button>
         </div>
       </div>
     </div>

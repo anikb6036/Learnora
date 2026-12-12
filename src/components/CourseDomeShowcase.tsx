@@ -196,23 +196,8 @@ export const CourseDomeShowcase: React.FC<CourseDomeShowcaseProps> = ({
     <div
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      className="bg-slate-50/70 dark:bg-zinc-900/70 border border-slate-200/60 dark:border-zinc-800 p-4 sm:p-6 rounded-3xl shadow-lg relative flex flex-col justify-between h-full overflow-hidden"
+      className="bg-transparent border border-slate-200/60 dark:border-zinc-800 p-4 sm:p-6 rounded-3xl shadow-lg relative flex flex-col justify-between h-full overflow-hidden"
     >
-      {/* Subtle Architectural Dome Radial Atmosphere */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 overflow-hidden rounded-3xl"
-      >
-        <div
-          className="absolute -top-24 left-1/2 -translate-x-1/2 w-[135%] h-[340px] rounded-[100%] border border-indigo-500/10 bg-gradient-to-b from-indigo-500/[0.04] via-sky-500/[0.02] to-transparent"
-        />
-        <div
-          className="absolute bottom-14 left-1/2 -translate-x-1/2 w-[110%] h-[160px] rounded-[100%] border border-slate-300/35 dark:border-zinc-700/30"
-        />
-        <div
-          className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-80 h-80 rounded-full bg-indigo-500/[0.05] blur-3xl"
-        />
-      </div>
 
       {/* Header Row — aligned at exact level with right-hand card header */}
       <div className="relative z-10">
@@ -233,7 +218,7 @@ export const CourseDomeShowcase: React.FC<CourseDomeShowcaseProps> = ({
                   type="button"
                   onClick={() => setIsAutoOrbit((v) => !v)}
                   title={isAutoOrbit ? 'Pause dome orbit' : 'Resume dome orbit'}
-                  className="p-1.5 rounded-lg bg-white/90 dark:bg-zinc-800 border border-slate-200/80 dark:border-zinc-700 text-slate-600 dark:text-zinc-300 hover:text-indigo-600 hover:border-indigo-300 transition-colors cursor-pointer shadow-2xs"
+                  className="p-1.5 rounded-lg bg-transparent border border-slate-200/80 dark:border-zinc-700 text-slate-600 dark:text-zinc-300 hover:text-indigo-600 hover:border-indigo-300 transition-colors cursor-pointer shadow-2xs"
                 >
                   {isAutoOrbit ? (
                     <Pause className="w-3.5 h-3.5" />
@@ -245,7 +230,7 @@ export const CourseDomeShowcase: React.FC<CourseDomeShowcaseProps> = ({
                   type="button"
                   onClick={() => stepBy(-1)}
                   aria-label="Previous course"
-                  className="p-1.5 rounded-lg bg-white/90 dark:bg-zinc-800 border border-slate-200/80 dark:border-zinc-700 text-slate-600 dark:text-zinc-300 hover:text-indigo-600 hover:border-indigo-300 transition-colors cursor-pointer shadow-2xs"
+                  className="p-1.5 rounded-lg bg-transparent border border-slate-200/80 dark:border-zinc-700 text-slate-600 dark:text-zinc-300 hover:text-indigo-600 hover:border-indigo-300 transition-colors cursor-pointer shadow-2xs"
                 >
                   <ChevronLeft className="w-3.5 h-3.5" />
                 </button>
@@ -253,7 +238,7 @@ export const CourseDomeShowcase: React.FC<CourseDomeShowcaseProps> = ({
                   type="button"
                   onClick={() => stepBy(1)}
                   aria-label="Next course"
-                  className="p-1.5 rounded-lg bg-white/90 dark:bg-zinc-800 border border-slate-200/80 dark:border-zinc-700 text-slate-600 dark:text-zinc-300 hover:text-indigo-600 hover:border-indigo-300 transition-colors cursor-pointer shadow-2xs"
+                  className="p-1.5 rounded-lg bg-transparent border border-slate-200/80 dark:border-zinc-700 text-slate-600 dark:text-zinc-300 hover:text-indigo-600 hover:border-indigo-300 transition-colors cursor-pointer shadow-2xs"
                 >
                   <ChevronRight className="w-3.5 h-3.5" />
                 </button>
@@ -266,7 +251,7 @@ export const CourseDomeShowcase: React.FC<CourseDomeShowcaseProps> = ({
                 onClick={() => {
                   setViewMode((m) => (m === 'dome' ? 'grid' : 'dome'));
                 }}
-                className="px-2.5 py-1.5 rounded-lg bg-white/90 dark:bg-zinc-800 border border-slate-200/80 dark:border-zinc-700 text-[11px] font-bold text-slate-700 dark:text-zinc-200 hover:border-indigo-300 hover:text-indigo-600 transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                className="px-2.5 py-1.5 rounded-lg bg-transparent border border-slate-200/80 dark:border-zinc-700 text-[11px] font-bold text-slate-700 dark:text-zinc-200 hover:border-indigo-300 hover:text-indigo-600 transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs"
               >
                 {viewMode === 'dome' ? (
                   <>
@@ -293,7 +278,7 @@ export const CourseDomeShowcase: React.FC<CourseDomeShowcaseProps> = ({
 
       {/* Main Content Stage */}
       {count === 0 ? (
-        <div className="relative z-10 flex-1 flex flex-col items-center justify-center p-10 text-center rounded-2xl bg-white/80 dark:bg-zinc-900/80 border border-slate-200/60 dark:border-zinc-800 my-4">
+        <div className="relative z-10 flex-1 flex flex-col items-center justify-center p-10 text-center rounded-2xl bg-transparent border border-slate-200/60 dark:border-zinc-800 my-4">
           <BookOpen className="w-8 h-8 text-slate-400 mx-auto mb-3" />
           <p className="text-sm font-semibold text-slate-600 dark:text-zinc-300">
             No upcoming cohorts currently open for enrollment. Check back soon.
@@ -308,7 +293,7 @@ export const CourseDomeShowcase: React.FC<CourseDomeShowcaseProps> = ({
                 <div
                   key={course.id}
                   onClick={() => onSelectCourse(course.id)}
-                  className="group bg-white dark:bg-zinc-900 border border-slate-200/60 dark:border-zinc-800 hover:border-amber-200/80 dark:hover:border-amber-900/50 rounded-xl sm:rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 cursor-pointer flex flex-col active:scale-[0.98]"
+                  className="group bg-transparent border border-slate-200/60 dark:border-zinc-800 hover:border-amber-200/80 dark:hover:border-amber-900/50 rounded-xl sm:rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 cursor-pointer flex flex-col active:scale-[0.98]"
                 >
                   <div className="relative h-24 sm:h-32 bg-slate-100 dark:bg-zinc-800 overflow-hidden shrink-0">
                     <div className="absolute inset-0 bg-gradient-to-t from-slate-900/80 via-slate-900/20 to-transparent z-10" />
@@ -598,7 +583,7 @@ export const CourseDomeShowcase: React.FC<CourseDomeShowcaseProps> = ({
                 onSelectCourse(activeCourse.id);
               }
             }}
-            className="w-full py-3.5 bg-white hover:bg-indigo-50/70 dark:bg-zinc-900 dark:hover:bg-zinc-800 text-[#1D1D1F] dark:text-white border border-slate-200/80 dark:border-zinc-700 hover:border-indigo-300 rounded-xl font-bold flex items-center justify-center gap-2 transition-all shadow-xs active:scale-[0.98] text-xs cursor-pointer"
+            className="w-full py-3.5 bg-transparent hover:bg-indigo-50/70 dark:hover:bg-zinc-800 text-[#1D1D1F] dark:text-white border border-slate-200/80 dark:border-zinc-700 hover:border-indigo-300 rounded-xl font-bold flex items-center justify-center gap-2 transition-all shadow-xs active:scale-[0.98] text-xs cursor-pointer"
           >
             <span>See All Courses</span>
             <ArrowRight className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />

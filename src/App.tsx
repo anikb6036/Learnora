@@ -6294,13 +6294,30 @@ function AppContent() {
                                       filteredClasses.map(cl => {
                                         const { icon: SubjectIcon, color: iconColor } = getSubjectIconObj(cl.subject);
                                         const hasNotes = Boolean(cl.classNotes?.trim() || (cl.classNotesAttachments && cl.classNotesAttachments.length > 0));
+                                        const attendanceRecord = progressRecords.find(
+                                          r => r.classId === cl.id && r.studentId === currentUser.id
+                                        );
+                                        const attendanceStatus = attendanceRecord?.attendanceStatus ?? 'absent';
 
                                         return (
                                           <div key={cl.id} className="p-3.5 sm:p-5 bg-white border border-slate-200 rounded-2xl hover:border-slate-300 shadow-sm hover:shadow-md transition-all duration-200 dark:bg-slate-900/10 dark:border-white/5 dark:hover:border-white/10 text-left">
                                             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4">
-                                              <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0 flex-1">
-                                                <div className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-white/5 flex items-center justify-center flex-shrink-0 ${iconColor} shadow-xs`}>
-                                                  <SubjectIcon className="w-4.5 h-4.5 sm:w-5 sm:h-5" />
+                                              <div className="flex items-start gap-2.5 sm:gap-3.5 min-w-0 flex-1">
+                                                <div className="flex flex-col items-center gap-1 flex-shrink-0">
+                                                  <div className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-white/5 flex items-center justify-center ${iconColor} shadow-xs`}>
+                                                    <SubjectIcon className="w-4.5 h-4.5 sm:w-5 sm:h-5" />
+                                                  </div>
+                                                  <span
+                                                    className={`text-[10px] font-medium leading-none whitespace-nowrap ${
+                                                      attendanceStatus === 'present'
+                                                        ? 'text-emerald-600 dark:text-emerald-400'
+                                                        : attendanceStatus === 'excused'
+                                                          ? 'text-amber-600 dark:text-amber-400'
+                                                          : 'text-rose-600 dark:text-rose-400'
+                                                    }`}
+                                                  >
+                                                    {attendanceStatus === 'present' ? 'Present' : attendanceStatus === 'excused' ? 'Excused' : 'Absent'}
+                                                  </span>
                                                 </div>
                                                 <div className="min-w-0 flex-1 space-y-0.5 sm:space-y-1">
                                                   <div className="flex items-center gap-2 sm:gap-2.5 flex-nowrap min-w-0">
@@ -7048,6 +7065,22 @@ function AppContent() {
                     <button
                       type="button"
                       onClick={() => {
+                        setActiveTab('profile');
+                        setIsMobileMoreOpen(false);
+                      }}
+                      className={`flex items-center gap-2.5 p-3 rounded-2xl border text-left text-xs font-semibold transition-colors cursor-pointer ${
+                        activeTab === 'profile'
+                          ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900'
+                          : 'bg-slate-50/80 dark:bg-white/[0.04] border-slate-200/70 dark:border-white/5 text-slate-700 dark:text-zinc-200'
+                      }`}
+                    >
+                      <User className="w-4 h-4 shrink-0" />
+                      <span className="truncate">My Profile</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
                         setActiveTab('dashboard');
                         setStudentScheduleTab('tasks');
                         setIsMobileMoreOpen(false);
@@ -7060,23 +7093,6 @@ function AppContent() {
                     >
                       <Clock className="w-4 h-4 shrink-0" />
                       <span className="truncate">Pending Tasks</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveTab('dashboard');
-                        setStudentScheduleTab('completed');
-                        setIsMobileMoreOpen(false);
-                      }}
-                      className={`flex items-center gap-2.5 p-3 rounded-2xl border text-left text-xs font-semibold transition-colors cursor-pointer ${
-                        activeTab === 'dashboard' && studentScheduleTab === 'completed'
-                          ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900'
-                          : 'bg-slate-50/80 dark:bg-white/[0.04] border-slate-200/70 dark:border-white/5 text-slate-700 dark:text-zinc-200'
-                      }`}
-                    >
-                      <CheckCircle className="w-4 h-4 shrink-0" />
-                      <span className="truncate">Completed Classes</span>
                     </button>
 
                     <button
@@ -7408,14 +7424,14 @@ function AppContent() {
                     },
                   },
                   {
-                    id: 'tasks',
-                    label: 'Tasks',
-                    icon: Clock,
-                    active: !isMobileMoreOpen && activeTab === 'dashboard' && studentScheduleTab === 'tasks',
+                    id: 'completed',
+                    label: 'Completed',
+                    icon: CheckCircle,
+                    active: !isMobileMoreOpen && activeTab === 'dashboard' && studentScheduleTab === 'completed',
                     onClick: () => {
                       setIsMobileMoreOpen(false);
                       setActiveTab('dashboard');
-                      setStudentScheduleTab('tasks');
+                      setStudentScheduleTab('completed');
                     },
                   },
                   {
@@ -7446,7 +7462,7 @@ function AppContent() {
                     badge: unreadMailboxCount,
                     active:
                       isMobileMoreOpen ||
-                      (activeTab === 'dashboard' && studentScheduleTab === 'completed') ||
+                      (activeTab === 'dashboard' && studentScheduleTab === 'tasks') ||
                       ['voice-notes', 'google-classroom', 'reports', 'inbox'].includes(activeTab),
                     onClick: () => setIsMobileMoreOpen(prev => !prev),
                   },
