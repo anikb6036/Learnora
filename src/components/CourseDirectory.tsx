@@ -34,9 +34,11 @@ import {
   FileText,
   Check
 } from 'lucide-react';
-import { AdmissionExamConfig, AdmissionExamQuestion, Course, UserAccount } from '../types';
+import { AdmissionExamConfig, AdmissionExamQuestion, Course, CourseLevel, UserAccount } from '../types';
 import { getStudentPaymentAccess } from '../utils/paymentUtils';
+import { getCoursePrerequisiteMeta } from '../utils/prerequisiteUtils';
 import AdmissionExamBuilderModal, { DEFAULT_ADMISSION_EXAM_CONFIG } from './AdmissionExamBuilderModal';
+import CoursePrerequisiteEditor from './CoursePrerequisiteEditor';
 
 const ProgressRing: React.FC<{ type: 'empty' | 'partial' | 'full' }> = ({ type }) => {
   if (type === 'full') {
@@ -150,7 +152,7 @@ export const CourseDirectory: React.FC<CourseDirectoryProps> = ({
     flashExamFeedback(
       c.id,
       'success',
-      required ? 'Admission exam enabled for this course.' : 'Switched to No Exam Required (Direct Admission).'
+      required ? 'Admission exam enabled for this course.' : 'Switched to No Exam Required (Direct Enrollment).'
     );
   };
 
@@ -777,6 +779,12 @@ export const CourseDirectory: React.FC<CourseDirectoryProps> = ({
                       const assignedNames = assignedIds
                         .map(id => users.find(u => u.id === id)?.name)
                         .filter(Boolean) as string[];
+                      const prereqMeta = getCoursePrerequisiteMeta(c.name, c.batchNumber, courses);
+                      const prereqSummary = [
+                        ...(prereqMeta.prerequisiteCourses || []),
+                        prereqMeta.prerequisiteQualification,
+                      ].filter(Boolean);
+
                       const limitItems = [
                         {
                           label: "Contacts / Admitted Students",
@@ -804,6 +812,13 @@ export const CourseDirectory: React.FC<CourseDirectoryProps> = ({
                             ? `${effExam.questions.length} Qs • Pass ${effExam.passingScore ?? 25}%`
                             : "No Exam Required",
                           ringType: (requiresExam ? 'full' : 'empty') as 'empty' | 'partial' | 'full'
+                        },
+                        {
+                          label: "Level & Prerequisites",
+                          value: prereqMeta.hasPrerequisites
+                            ? `${prereqMeta.level.charAt(0).toUpperCase() + prereqMeta.level.slice(1)}${prereqSummary.length > 0 ? ` • ${prereqSummary.join(', ')}` : ' • Validation Active'}`
+                            : `${prereqMeta.level.charAt(0).toUpperCase() + prereqMeta.level.slice(1)} • Open`,
+                          ringType: (prereqMeta.hasPrerequisites ? 'full' : 'empty') as 'empty' | 'partial' | 'full'
                         },
                         {
                           label: "Course Code identifier",
@@ -1138,7 +1153,7 @@ export const CourseDirectory: React.FC<CourseDirectoryProps> = ({
 
                               {!requiresExam ? (
                                 <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-800 dark:text-emerald-300 font-medium">
-                                  Direct Admission is active for this course. Applicants skip the admission exam and go straight to admin review. Switch back to <strong>Exam Required</strong> anytime to re-enable entrance testing.
+                                  Direct Enrollment is active for this course. Applicants skip the admission exam and are enrolled immediately. Switch back to <strong>Exam Required</strong> anytime to re-enable entrance testing.
                                 </div>
                               ) : (
                                 <>
@@ -1364,6 +1379,43 @@ export const CourseDirectory: React.FC<CourseDirectoryProps> = ({
                                   </div>
                                 </>
                               )}
+
+                              {/* Course Level & Prerequisite Configuration */}
+                              <div className="pt-2 border-t border-zinc-200 dark:border-white/5">
+                                <CoursePrerequisiteEditor
+                                  level={c.level || (/\badvanced\b/i.test(c.name) ? 'advanced' : 'beginner')}
+                                  onLevelChange={(lvl: CourseLevel) => {
+                                    onUpdateCourse({ ...c, level: lvl });
+                                    flashExamFeedback(c.id, 'success', `Course level updated to ${lvl}.`);
+                                  }}
+                                  prerequisiteCourses={c.prerequisiteCourses || []}
+                                  onPrerequisiteCoursesChange={(nextCourses) => {
+                                    onUpdateCourse({
+                                      ...c,
+                                      prerequisiteCourses: nextCourses.length > 0 ? nextCourses : undefined,
+                                    });
+                                    flashExamFeedback(c.id, 'success', 'Prerequisite courses updated.');
+                                  }}
+                                  prerequisiteQualification={c.prerequisiteQualification || ''}
+                                  onPrerequisiteQualificationChange={(qual) => {
+                                    onUpdateCourse({
+                                      ...c,
+                                      prerequisiteQualification: qual || undefined,
+                                    });
+                                    flashExamFeedback(c.id, 'success', 'Minimum qualification updated.');
+                                  }}
+                                  prerequisiteNotes={c.prerequisiteNotes || ''}
+                                  onPrerequisiteNotesChange={(notes) => {
+                                    onUpdateCourse({
+                                      ...c,
+                                      prerequisiteNotes: notes.trim() || undefined,
+                                    });
+                                  }}
+                                  availableCourseNames={Array.from(
+                                    new Set<string>(courses.map(item => item.name).filter((name): name is string => Boolean(name)))
+                                  ).filter(n => n.toLowerCase() !== c.name.trim().toLowerCase())}
+                                />
+                              </div>
                             </div>
                           );
                         })() : null}

@@ -83,6 +83,7 @@ import { PWAInstallButton } from './components/PWAInstallButton';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { RazorpayPayment } from './components/RazorpayPayment';
 import { getStudentPaymentAccess, getCourseTrialInfo, getStudentEnrolledCourse as findEnrolledCourse } from './utils/paymentUtils';
+import { QUALIFICATION_OPTIONS, getCoursePrerequisiteMeta, getKnownStudentCompletedCourses, validateStudentPrerequisites } from './utils/prerequisiteUtils';
 import {
   filterAssignmentsForUser,
   filterCoursesForUser,
@@ -1251,13 +1252,17 @@ function AppContent() {
   const [lastQualificationCategory, setLastQualificationCategory] = useState('');
   const [schoolClassInput, setSchoolClassInput] = useState('');
   const [collegeDegreeInput, setCollegeDegreeInput] = useState('');
+  const [fastCompletedCourses, setFastCompletedCourses] = useState<string[]>([]);
+  const [fastCustomPrereqCourse, setFastCustomPrereqCourse] = useState('');
+  const [fastPrereqConfirmed, setFastPrereqConfirmed] = useState(false);
+  const [fastPrereqError, setFastPrereqError] = useState('');
 
   useEffect(() => {
     if (lastQualificationCategory === 'school') {
       setFastLastQualification(schoolClassInput ? `School (Class: ${schoolClassInput})` : '');
     } else if (lastQualificationCategory === 'college') {
       setFastLastQualification(collegeDegreeInput ? `College (Degree: ${collegeDegreeInput})` : '');
-    } else {
+    } else if (lastQualificationCategory !== 'preset') {
       setFastLastQualification('');
     }
   }, [lastQualificationCategory, schoolClassInput, collegeDegreeInput]);
@@ -1390,6 +1395,7 @@ function AppContent() {
   };
 
   const [fastRegSuccess, setFastRegSuccess] = useState<RegistrationRequest | null>(null);
+  const [directEnrolledUser, setDirectEnrolledUser] = useState<UserAccount | null>(null);
 
 
 
@@ -1480,10 +1486,11 @@ function AppContent() {
           setExamRequest(q);
           setShowExamModal(true);
         } else {
+          handleApproveRegistration(q.id);
           triggerToast({
             id: generateUniqueId('notif-noexam'),
-            title: 'No Exam Required',
-            message: `${q.course || 'This course'} does not require an admission exam. Your application is queued for direct admin approval.`,
+            title: 'Direct Enrollment Confirmed!',
+            message: `${q.course || 'This course'} does not require an admission exam. Your enrollment is confirmed and credentials have been sent to ${q.email}.`,
             timestamp: new Date().toISOString(),
             read: false,
             type: 'enrollment',
@@ -2937,7 +2944,9 @@ function AppContent() {
     dob?: string,
     avatarUrl?: string,
     course?: string,
-    batch?: string
+    batch?: string,
+    completedCourses?: string[],
+    prerequisiteVerified?: boolean
   ) => {
     const cleanName = name.trim();
     const cleanEmail = email.trim().toLowerCase();
@@ -2951,14 +2960,34 @@ function AppContent() {
   
     const { requiresExam, passingScore, examConfig } = getCourseExamMeta(course, batch);
 
+    const normCourse = (course || '').trim().toLowerCase();
+    const normBatch = (batch || '').trim().toLowerCase();
+    const matchedCourseObj = normCourse
+      ? courses.find(
+          (c) =>
+            c.name.trim().toLowerCase() === normCourse &&
+            (!normBatch || (c.batchNumber || '').trim().toLowerCase() === normBatch)
+        ) || courses.find((c) => c.name.trim().toLowerCase() === normCourse)
+      : undefined;
+    const resolvedInstructorId =
+      instructorId?.trim() ||
+      matchedCourseObj?.assignedInstructorIds?.[0] ||
+      matchedCourseObj?.createdByInstructorId ||
+      undefined;
+    const resolvedBatch = batch?.trim() || matchedCourseObj?.batchNumber || undefined;
+    const normalizedCompletedCourses =
+      completedCourses && completedCourses.length > 0
+        ? Array.from(new Set(completedCourses.map(c => c.trim()).filter(Boolean)))
+        : undefined;
+
     const newRequest: RegistrationRequest = {
       id: generateUniqueId('req'),
       name: cleanName,
       email: cleanEmail,
       phone: phone?.trim() || undefined,
-      status: 'pending',
+      status: requiresExam ? 'pending' : 'approved',
       submittedDate: new Date().toLocaleDateString('en-US'),
-      assignedInstructorId: instructorId || undefined,
+      assignedInstructorId: resolvedInstructorId,
       username,
       password,
       fatherName: fatherName?.trim() || undefined,
@@ -2968,44 +2997,94 @@ function AppContent() {
       gender: gender?.trim() || undefined,
       dob: dob?.trim() || undefined,
       avatarUrl: avatarUrl || undefined,
-      course: course,
-      batch: batch,
-      requiresAdmissionExam: requiresExam
+      course: course || matchedCourseObj?.name,
+      batch: resolvedBatch,
+      requiresAdmissionExam: requiresExam,
+      completedCourses: normalizedCompletedCourses,
+      prerequisiteVerified
     };
 
-    setRegistrationRequests(prev => [newRequest, ...prev]);
-
-    setLastEmailStatus({ success: false, error: undefined, sending: true });
-
     if (!requiresExam) {
+      const existingUser = users.find(u => u.email.toLowerCase() === cleanEmail);
+      if (existingUser) {
+        setDirectEnrolledUser(existingUser);
+        setRegistrationRequests(prev => [newRequest, ...prev.filter(r => r.email.toLowerCase() !== cleanEmail)]);
+        return newRequest;
+      }
+
+      const studentUid = generateUniversalId(users);
+      const newStudent: UserAccount = {
+        id: generateUniqueId('student'),
+        name: cleanName,
+        email: cleanEmail,
+        phone: phone?.trim() || undefined,
+        role: 'student',
+        joinedDate: new Date().toLocaleDateString('en-US'),
+        assignedInstructorId: resolvedInstructorId,
+        universalId: studentUid,
+        username,
+        password,
+        avatarUrl:
+          avatarUrl ||
+          `https://images.unsplash.com/photo-${['1534528741775-53994a69daeb', '1506794778202-cad84cf45f1d', '1517841905240-472988babdf9', '1492562080023-ab3db95bfbce'][Math.floor(Math.random() * 4)]}?w=150`,
+        fatherName: fatherName?.trim() || undefined,
+        fatherPhone: fatherPhone?.trim() || undefined,
+        address: address?.trim() || undefined,
+        lastQualification: lastQualification?.trim() || undefined,
+        gender: gender?.trim() || undefined,
+        dob: dob?.trim() || undefined,
+        batch: resolvedBatch || 'Batch A',
+        course: course || matchedCourseObj?.name,
+        completedCourses: normalizedCompletedCourses,
+        prerequisiteVerified
+      };
+
+      setUsers(prev => [...prev, newStudent]);
+      setDirectEnrolledUser(newStudent);
+      setRegistrationRequests(prev => [newRequest, ...prev.filter(r => r.email.toLowerCase() !== cleanEmail)]);
+      setLastEmailStatus({ success: false, error: undefined, sending: true });
+
+      const loginUrl = `${window.location.protocol}//${window.location.host}/`;
+      const emailBodyTxt = `Dear ${cleanName},\n\nWelcome to Learnora Institute! No admission exam is required for ${newStudent.course || 'our program'}${newStudent.batch ? ` (Batch ${newStudent.batch})` : ''}, so your Direct Enrollment has been CONFIRMED IMMEDIATELY.\n\nYour auto-generated security credentials and Universal Student ID are listed below:\n\n-----------------------------\nUNIVERSAL STUDENT ID: ${studentUid}\nUSERNAME: ${username}\nPASSWORD: ${password}\n-----------------------------\n\nPlease log in here: ${loginUrl}\n\nBest regards,\nLearnora Admissions`;
+
       sendSystemEmail(
         cleanEmail,
-        'Learnora Admissions: Application Received (No Exam Required)',
-        `Dear ${cleanName},\n\nThank you for applying to Learnora Institute for ${course || 'our program'}${batch ? ` (Batch ${batch})` : ''}.\n\nNo admission exam is required for this course. Your application has been submitted for direct administrator approval.\n\nOnce approved, your permanent student login credentials and Universal Student ID will be sent to this email.\n\nBest regards,\nLearnora Admissions`,
+        'Learnora Direct Enrollment Confirmed! - Credentials Enclosed',
+        emailBodyTxt,
         `<div style="font-family: sans-serif; max-w: 600px; margin: 0 auto; color: #333;">
-          <h2 style="color: #10b981;">Learnora Admissions</h2>
+          <h2 style="color: #10b981;">Learnora Direct Enrollment Confirmed!</h2>
           <p>Dear ${cleanName},</p>
-          <p>Thank you for applying to Learnora Institute for <strong>${course || 'our program'}</strong>${batch ? ` (Batch ${batch})` : ''}.</p>
-          <p><strong>No admission exam is required</strong> for this course. Your application is queued for direct administrator approval, and your login credentials will be sent as soon as it is approved.</p>
+          <p>Welcome to Learnora Institute! <strong>No admission exam is required</strong> for <strong>${newStudent.course || 'our program'}</strong>${newStudent.batch ? ` (Batch ${newStudent.batch})` : ''}, so you have been <strong>directly enrolled</strong> immediately.</p>
+          <div style="background-color: #f1f5f9; padding: 15px; border-radius: 8px; margin: 20px 0; font-family: monospace;">
+            <p style="margin: 0;"><strong>UNIVERSAL STUDENT ID:</strong> ${studentUid}</p>
+            <p style="margin: 0;"><strong>USERNAME:</strong> ${username}</p>
+            <p style="margin: 0;"><strong>PASSWORD:</strong> ${password}</p>
+          </div>
+          <p><a href="${loginUrl}" style="background-color: #10b981; color: #fff; text-decoration: none; padding: 10px 20px; border-radius: 6px; font-weight: bold; display: inline-block;">Log In Now</a></p>
         </div>`
       ).then(res => {
         setLastEmailStatus({ success: res.success, error: res.error, sending: false });
       });
 
       const notif: AppNotification = {
-        id: generateUniqueId('notif-req'),
-        title: 'Direct Admission Request Pending',
-        message: `${cleanName} applied for ${course || 'a course'} (no admission exam required). Ready for admin review.`,
+        id: generateUniqueId('notif-direct'),
+        title: 'Direct Enrollment Confirmed!',
+        message: `${cleanName} (Universal ID: ${studentUid}) directly enrolled in ${newStudent.course || 'course'} (no exam required).`,
         timestamp: new Date().toISOString(),
         read: false,
         type: 'enrollment',
-        channel: 'system'
+        channel: 'push'
       };
       setNotifications(prev => [notif, ...prev]);
       triggerToast(notif);
 
       return newRequest;
     }
+
+    setDirectEnrolledUser(null);
+    setRegistrationRequests(prev => [newRequest, ...prev]);
+
+    setLastEmailStatus({ success: false, error: undefined, sending: true });
 
     // Send a real email with the admission exam link
     const activeExam = examConfig && examConfig.questions && examConfig.questions.length > 0
@@ -3059,6 +3138,11 @@ function AppContent() {
     const r = registrationRequests.find(req => req.id === requestId);
     if (!r || r.status !== 'pending') return;
 
+    if (users.some(u => u.email.toLowerCase() === r.email.toLowerCase())) {
+      setRegistrationRequests(prev => prev.map(req => (req.id === requestId ? { ...req, status: 'approved' } : req)));
+      return;
+    }
+
     const studentUid = generateUniversalId(users);
 
     // Add user profile
@@ -3081,7 +3165,9 @@ function AppContent() {
       gender: r.gender,
       dob: r.dob,
       batch: r.batch || 'Batch A',
-      course: r.course
+      course: r.course,
+      completedCourses: r.completedCourses,
+      prerequisiteVerified: r.prerequisiteVerified
     };
 
     const loginUrl = `${window.location.protocol}//${window.location.host}/`;
@@ -3164,7 +3250,9 @@ function AppContent() {
       gender: r.gender,
       dob: r.dob,
       batch: r.batch || 'Batch A',
-      course: r.course
+      course: r.course,
+      completedCourses: r.completedCourses,
+      prerequisiteVerified: r.prerequisiteVerified
     };
 
     const { passingScore, examConfig } = getCourseExamMeta(r.course, r.batch);
@@ -3585,15 +3673,42 @@ function AppContent() {
       setFastAddressError('');
     }
 
+    const parsedCourse = fastCourse.includes('::') ? fastCourse.split('::')[0] : fastCourse;
+    const parsedBatch = fastCourse.includes('::') ? fastCourse.split('::')[1] || '' : '';
+    const prereqMeta = getCoursePrerequisiteMeta(parsedCourse, parsedBatch, courses, masterCourses);
+    const knownCompleted = getKnownStudentCompletedCourses(fastEmail, users, registrationRequests, courses);
+    if (parsedCourse) {
+      const prereqValidation = validateStudentPrerequisites({
+        meta: prereqMeta,
+        declaredCompletedCourses: fastCompletedCourses,
+        knownCompletedCourses: knownCompleted,
+        lastQualification: fastLastQualification,
+        prerequisiteConfirmed: fastPrereqConfirmed,
+      });
+      if (!prereqValidation.valid) {
+        setFastPrereqError(prereqValidation.errors[0]);
+        triggerToast({
+          id: generateUniqueId('notif-prereq'),
+          title: 'Prerequisite Not Met',
+          message: prereqValidation.errors[0],
+          timestamp: new Date().toISOString(),
+          read: false,
+          type: 'general',
+          channel: 'system'
+        });
+        hasError = true;
+      } else {
+        setFastPrereqError('');
+      }
+    }
+
     if (hasError) {
       return;
     }
 
     const calculatedPhone = `${fastPhonePrefix} ${fastPhone}`;
     const assembledAddress = fastAddress.trim();
-
-    const parsedCourse = fastCourse.includes('::') ? fastCourse.split('::')[0] : fastCourse;
-    const parsedBatch = fastCourse.includes('::') ? fastCourse.split('::')[1] || '' : '';
+    const mergedCompletedCourses = Array.from(new Set([...knownCompleted, ...fastCompletedCourses].map(c => c.trim()).filter(Boolean)));
 
     const req = handleCreateRegistrationRequest(
       `${fastFirstName.trim()} ${fastLastName.trim()}`, 
@@ -3608,7 +3723,9 @@ function AppContent() {
       fastDob,
       fastAvatarUrl,
       parsedCourse,
-      parsedBatch
+      parsedBatch,
+      mergedCompletedCourses,
+      prereqMeta.hasPrerequisites ? true : undefined
     );
     setFastRegSuccess(req);
     
@@ -3625,6 +3742,10 @@ function AppContent() {
     setFastAddressError('');
     setFastCourse('');
     setFastCourseError('');
+    setFastCompletedCourses([]);
+    setFastCustomPrereqCourse('');
+    setFastPrereqConfirmed(false);
+    setFastPrereqError('');
     
 
 
@@ -3700,6 +3821,32 @@ function AppContent() {
     const calculatedPhone = `${fastPhonePrefix} ${fastPhone.trim()}`;
     const parsedCourse = fastCourse.includes('::') ? fastCourse.split('::')[0] : fastCourse;
     const parsedBatch = fastCourse.includes('::') ? fastCourse.split('::')[1] || '' : '';
+    const prereqMeta = getCoursePrerequisiteMeta(parsedCourse, parsedBatch, courses, masterCourses);
+    const knownCompleted = getKnownStudentCompletedCourses(fastEmail, users, registrationRequests, courses);
+    const prereqValidation = validateStudentPrerequisites({
+      meta: prereqMeta,
+      declaredCompletedCourses: fastCompletedCourses,
+      knownCompletedCourses: knownCompleted,
+      lastQualification: fastLastQualification,
+      prerequisiteConfirmed: fastPrereqConfirmed,
+    });
+
+    if (!prereqValidation.valid) {
+      setFastPrereqError(prereqValidation.errors[0]);
+      triggerToast({
+        id: generateUniqueId('notif-prereq'),
+        title: 'Prerequisite Not Met',
+        message: prereqValidation.errors[0],
+        timestamp: new Date().toISOString(),
+        read: false,
+        type: 'general',
+        channel: 'system'
+      });
+      return;
+    }
+
+    setFastPrereqError('');
+    const mergedCompletedCourses = Array.from(new Set([...knownCompleted, ...fastCompletedCourses].map(c => c.trim()).filter(Boolean)));
 
     const req = handleCreateRegistrationRequest(
       `${fastFirstName.trim()} ${fastLastName.trim()}`, 
@@ -3708,13 +3855,19 @@ function AppContent() {
       undefined, // instructorId
       undefined, // fatherName
       undefined, // fatherPhone
-      socialProvider === 'google' ? 'Connected via Google Account' : 'Connected via GitHub Account', // address
-      'Not Specified (Social Registration)', // lastQualification
+      socialProvider === 'google'
+        ? 'Connected via Google Account'
+        : socialProvider === 'github'
+        ? 'Connected via GitHub Account'
+        : 'Registered via Email Verification', // address
+      fastLastQualification.trim() || (socialProvider ? 'Not Specified (Social Registration)' : 'Not Specified (Direct Registration)'), // lastQualification
       'Unspecified', // gender
       undefined, // dob
       fastAvatarUrl,
       parsedCourse,
-      parsedBatch
+      parsedBatch,
+      mergedCompletedCourses,
+      prereqMeta.hasPrerequisites ? true : undefined
     );
     setFastRegSuccess(req);
     
@@ -3727,6 +3880,12 @@ function AppContent() {
     setFastPhoneError('');
     setFastCourse('');
     setFastCourseError('');
+    setFastLastQualification('');
+    setLastQualificationCategory('');
+    setFastCompletedCourses([]);
+    setFastCustomPrereqCourse('');
+    setFastPrereqConfirmed(false);
+    setFastPrereqError('');
     setFastAvatarUrl('');
     setFastAvatarError('');
     setSocialProvider(null);
@@ -4034,7 +4193,7 @@ function AppContent() {
                           if (req && req.requiresAdmissionExam === false) {
                             return (
                               <span className="px-4 py-2 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-bold rounded-xl text-xs">
-                                No Exam Required — Pending Admin Approval
+                                No Exam Required — Direct Enrollment
                               </span>
                             );
                           }
@@ -4124,6 +4283,7 @@ function AppContent() {
                 setShowPortal(false);
                 setAdmissionMethod('selection');
                 setFastRegSuccess(null);
+                setDirectEnrolledUser(null);
               }}
               className="absolute top-6 left-6 inline-flex items-center justify-center px-4 py-2.5 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl text-[13px] font-bold text-slate-700 transition-colors cursor-pointer shadow-xs z-10"
             >
@@ -4139,54 +4299,76 @@ function AppContent() {
                 <div className="w-full max-w-md mx-auto">
 
                   {/* CASE 1: REGISTRATION SUCCESSFUL */}
-                  {fastRegSuccess ? (
-                    <div className="space-y-6 text-center animate-fadeIn">
-                      <div>
-                        <span className="inline-block px-3 py-1 bg-emerald-50 text-emerald-700 text-xs font-bold rounded-full mb-2">
-                          Application Submitted
-                        </span>
-                        <h2 className="text-2xl font-extrabold text-slate-900">
-                          Registration Successful!
-                        </h2>
-                        <p className="text-sm text-slate-500 mt-1 font-medium">
-                          Welcome to Learnora, <span className="font-bold text-slate-800">{fastRegSuccess.name}</span>.
-                        </p>
-                      </div>
+                  {fastRegSuccess ? (() => {
+                    const meta = getCourseExamMeta(fastRegSuccess.course, fastRegSuccess.batch);
+                    const needsExam =
+                      fastRegSuccess.requiresAdmissionExam !== undefined
+                        ? fastRegSuccess.requiresAdmissionExam
+                        : meta.requiresExam;
+                    const enrolledAccount = !needsExam
+                      ? directEnrolledUser ||
+                        users.find(u => u.email.toLowerCase() === fastRegSuccess.email.toLowerCase()) ||
+                        null
+                      : null;
 
-                      <div className="bg-white border border-slate-200 rounded-2xl p-4 text-left space-y-2 text-xs text-slate-600 shadow-xs">
-                        <div className="flex justify-between">
-                          <span className="font-semibold text-slate-500">Selected Program:</span>
-                          <span className="font-bold text-slate-800">{fastRegSuccess.course || 'General Admission'}</span>
+                    return (
+                      <div className="space-y-6 text-center animate-fadeIn">
+                        <div>
+                          <span className="inline-block px-3 py-1 bg-emerald-50 text-emerald-700 text-xs font-bold rounded-full mb-2">
+                            {needsExam ? 'Application Submitted' : 'Direct Enrollment Confirmed'}
+                          </span>
+                          <h2 className="text-2xl font-extrabold text-slate-900">
+                            {needsExam ? 'Registration Successful!' : "You're Directly Enrolled!"}
+                          </h2>
+                          <p className="text-sm text-slate-500 mt-1 font-medium">
+                            Welcome to Learnora, <span className="font-bold text-slate-800">{fastRegSuccess.name}</span>.
+                          </p>
                         </div>
-                        <div className="flex justify-between">
-                          <span className="font-semibold text-slate-500">Email:</span>
-                          <span className="font-bold text-slate-800">{fastRegSuccess.email}</span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="font-semibold text-slate-500">Application ID:</span>
-                          <span className="font-bold text-slate-800">{fastRegSuccess.id}</span>
-                        </div>
-                      </div>
 
-                      {(() => {
-                        const meta = getCourseExamMeta(fastRegSuccess.course, fastRegSuccess.batch);
-                        const needsExam =
-                          fastRegSuccess.requiresAdmissionExam !== undefined
-                            ? fastRegSuccess.requiresAdmissionExam
-                            : meta.requiresExam;
-                        if (!needsExam) {
-                          return (
-                            <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 text-left space-y-1.5 shadow-xs">
-                              <div className="flex items-center text-emerald-900 font-bold text-xs">
-                                Direct Admission — No Exam Required
-                              </div>
-                              <p className="text-xs text-emerald-800/80 leading-relaxed font-medium">
-                                Your chosen course does not require an entrance exam. An administrator will review and approve your registration to <strong className="text-emerald-950 font-bold">{fastRegSuccess.email}</strong> shortly.
-                              </p>
+                        <div className="bg-white border border-slate-200 rounded-2xl p-4 text-left space-y-2 text-xs text-slate-600 shadow-xs">
+                          <div className="flex justify-between">
+                            <span className="font-semibold text-slate-500">Selected Program:</span>
+                            <span className="font-bold text-slate-800">{fastRegSuccess.course || 'General Admission'}</span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span className="font-semibold text-slate-500">Email:</span>
+                            <span className="font-bold text-slate-800">{fastRegSuccess.email}</span>
+                          </div>
+                          {enrolledAccount?.universalId ? (
+                            <div className="flex justify-between">
+                              <span className="font-semibold text-slate-500">Universal Student ID:</span>
+                              <span className="font-bold font-mono text-emerald-700">{enrolledAccount.universalId}</span>
                             </div>
-                          );
-                        }
-                        return (
+                          ) : (
+                            <div className="flex justify-between">
+                              <span className="font-semibold text-slate-500">Application ID:</span>
+                              <span className="font-bold text-slate-800">{fastRegSuccess.id}</span>
+                            </div>
+                          )}
+                        </div>
+
+                        {!needsExam ? (
+                          <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 text-left space-y-2.5 shadow-xs">
+                            <div className="flex items-center text-emerald-900 font-bold text-xs">
+                              Direct Enrollment — No Exam Required
+                            </div>
+                            <p className="text-xs text-emerald-800/80 leading-relaxed font-medium">
+                              Your chosen course does not require an entrance exam, so your enrollment has been approved immediately and credentials were sent to <strong className="text-emerald-950 font-bold">{fastRegSuccess.email}</strong>.
+                            </p>
+                            {enrolledAccount && (
+                              <div className="bg-white border border-emerald-200/80 rounded-xl p-3 space-y-1 text-[11px] font-mono text-slate-700">
+                                <div className="flex justify-between gap-2">
+                                  <span className="text-slate-500">Username:</span>
+                                  <span className="font-bold text-slate-900 truncate">{enrolledAccount.username}</span>
+                                </div>
+                                <div className="flex justify-between gap-2">
+                                  <span className="text-slate-500">Password:</span>
+                                  <span className="font-bold text-slate-900">{enrolledAccount.password}</span>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        ) : (
                           <div className="bg-white border border-slate-200 rounded-2xl p-4 text-left space-y-2 shadow-xs">
                             <div className="flex items-center text-slate-900 font-bold text-xs">
                               {meta.examConfig?.examTitle || 'Course Admission Exam Required'}
@@ -4202,24 +4384,54 @@ function AppContent() {
                               <ArrowRight className="w-3.5 h-3.5 ml-1.5" />
                             </a>
                           </div>
-                        );
-                      })()}
+                        )}
 
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setFastRegSuccess(null);
-                          setAdmissionMethod('selection');
-                          setOnboardingTab('authLogin');
-                        }}
-                        className="w-full py-3 bg-slate-900 hover:bg-black text-white font-bold rounded-full text-xs transition-all cursor-pointer"
-                      >
-                        Go to Sign In
-                      </button>
-                    </div>
-
-                  /* CASE 2: STEP 2 - COURSE SELECTION (SOCIAL OR FAST REG) */
-                  ) : admissionMethod === 'social-course-select' ? (
+                        {!needsExam && enrolledAccount ? (
+                          <div className="space-y-2.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCurrentUser(enrolledAccount);
+                                setFastRegSuccess(null);
+                                setDirectEnrolledUser(null);
+                                setAdmissionMethod('selection');
+                                setShowPortal(false);
+                              }}
+                              className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-full text-xs transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-sm"
+                            >
+                              Go to Student Dashboard
+                              <ArrowRight className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setFastRegSuccess(null);
+                                setDirectEnrolledUser(null);
+                                setAdmissionMethod('selection');
+                                setOnboardingTab('authLogin');
+                              }}
+                              className="w-full py-2.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 font-bold rounded-full text-xs transition-all cursor-pointer"
+                            >
+                              Go to Sign In
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setFastRegSuccess(null);
+                              setDirectEnrolledUser(null);
+                              setAdmissionMethod('selection');
+                              setOnboardingTab('authLogin');
+                            }}
+                            className="w-full py-3 bg-slate-900 hover:bg-black text-white font-bold rounded-full text-xs transition-all cursor-pointer"
+                          >
+                            Go to Sign In
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })() : admissionMethod === 'social-course-select' ? (
                     <div className="space-y-6 animate-fadeIn">
                       <div>
                         <div className="flex items-center gap-2 mb-2">
@@ -4445,6 +4657,9 @@ function AppContent() {
                             onChange={(e) => {
                               setFastCourse(e.target.value);
                               setFastCourseError('');
+                              setFastPrereqError('');
+                              setFastPrereqConfirmed(false);
+                              setFastCustomPrereqCourse('');
                             }}
                             className="w-full px-4 py-3 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-slate-900 font-medium cursor-pointer"
                             required
@@ -4453,11 +4668,15 @@ function AppContent() {
                             {(() => {
                               const availableCourses = courses && courses.length > 0 ? courses.filter(c => c.status === 'upcoming') : [];
                               if (availableCourses.length > 0) {
-                                return availableCourses.map((c) => (
-                                  <option key={c.id} value={`${c.name}::${c.batchNumber || ''}`}>
-                                    {c.name} {c.batchNumber ? `(Batch ${c.batchNumber})` : ''} {c.fee ? `- ₹${c.fee.toLocaleString('en-IN')}` : ''}
-                                  </option>
-                                ));
+                                return availableCourses.map((c) => {
+                                  const pMeta = getCoursePrerequisiteMeta(c.name, c.batchNumber, courses, masterCourses);
+                                  const levelTag = pMeta.level !== 'beginner' ? ` [${pMeta.level === 'advanced' ? 'Advanced' : 'Intermediate'}]` : '';
+                                  return (
+                                    <option key={c.id} value={`${c.name}::${c.batchNumber || ''}`}>
+                                      {c.name}{levelTag} {c.batchNumber ? `(Batch ${c.batchNumber})` : ''} {c.fee ? `- ₹${c.fee.toLocaleString('en-IN')}` : ''}
+                                    </option>
+                                  );
+                                });
                               }
                               return (
                                 <option value="" disabled>
@@ -4470,19 +4689,216 @@ function AppContent() {
                             const cName = fastCourse.includes('::') ? fastCourse.split('::')[0] : fastCourse;
                             const bName = fastCourse.includes('::') ? fastCourse.split('::')[1] || '' : '';
                             const meta = getCourseExamMeta(cName, bName);
+                            const prereqMeta = getCoursePrerequisiteMeta(cName, bName, courses, masterCourses);
+                            const knownCompleted = getKnownStudentCompletedCourses(fastEmail, users, registrationRequests, courses);
+                            const prereqValidation = validateStudentPrerequisites({
+                              meta: prereqMeta,
+                              declaredCompletedCourses: fastCompletedCourses,
+                              knownCompletedCourses: knownCompleted,
+                              lastQualification: fastLastQualification,
+                              prerequisiteConfirmed: fastPrereqConfirmed,
+                            });
+                            const ownedLower = new Set(
+                              [...knownCompleted, ...fastCompletedCourses].map((c) => c.trim().toLowerCase()).filter(Boolean)
+                            );
+                            const candidateCourses = Array.from(
+                              new Set([
+                                ...prereqMeta.prerequisiteCourses,
+                                ...courses.map((c) => c.name.trim()).filter((n) => n && n.toLowerCase() !== cName.trim().toLowerCase()),
+                                ...masterCourses.map((m) => m.name.trim()).filter((n) => n && n.toLowerCase() !== cName.trim().toLowerCase()),
+                                ...(prereqMeta.prerequisiteCourses.length === 0 ? ['Foundational / Equivalent Track Completed'] : []),
+                                ...fastCompletedCourses,
+                              ])
+                            );
+
                             return (
-                              <div className={`mt-2 px-3 py-2 rounded-xl border text-[11px] font-semibold flex items-center justify-between ${
-                                meta.requiresExam
-                                  ? 'bg-amber-50 border-amber-200 text-amber-800'
-                                  : 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                              }`}>
-                                <span>
-                                  {meta.requiresExam
-                                    ? `Admission Exam Required (${meta.examConfig?.questions?.length ?? DEFAULT_ADMISSION_EXAM_CONFIG.questions.length} Qs)`
-                                    : 'No Admission Exam Required — Direct Admin Approval'}
-                                </span>
-                                {meta.requiresExam && (
-                                  <span className="font-bold">Pass: {meta.passingScore}%</span>
+                              <div className="space-y-3 mt-2">
+                                <div className={`px-3 py-2 rounded-xl border text-[11px] font-semibold flex items-center justify-between ${
+                                  meta.requiresExam
+                                    ? 'bg-amber-50 border-amber-200 text-amber-800'
+                                    : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                                }`}>
+                                  <span>
+                                    {meta.requiresExam
+                                      ? `Admission Exam Required (${meta.examConfig?.questions?.length ?? DEFAULT_ADMISSION_EXAM_CONFIG.questions.length} Qs)`
+                                      : 'No Admission Exam Required — Instant Direct Enrollment'}
+                                  </span>
+                                  {meta.requiresExam && (
+                                    <span className="font-bold">Pass: {meta.passingScore}%</span>
+                                  )}
+                                </div>
+
+                                {prereqMeta.hasPrerequisites && (
+                                  <div className={`p-3.5 rounded-2xl border space-y-3 ${
+                                    prereqValidation.valid
+                                      ? 'bg-emerald-50/70 border-emerald-200'
+                                      : 'bg-indigo-50/70 border-indigo-200'
+                                  }`}>
+                                    <div className="flex items-start justify-between gap-2">
+                                      <div>
+                                        <p className="text-xs font-extrabold text-slate-900 flex items-center gap-1.5">
+                                          <ShieldCheck className={`w-4 h-4 ${prereqValidation.valid ? 'text-emerald-600' : 'text-indigo-600'}`} />
+                                          {prereqMeta.isAdvanced ? 'Advanced Course Prerequisites Required' : 'Course Prerequisites'}
+                                        </p>
+                                        <p className="text-[11px] text-slate-600 mt-0.5">
+                                          Verify your prior coursework and qualification before submitting enrollment.
+                                        </p>
+                                      </div>
+                                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase shrink-0 ${
+                                        prereqMeta.isAdvanced ? 'bg-rose-100 text-rose-700' : 'bg-indigo-100 text-indigo-700'
+                                      }`}>
+                                        {prereqMeta.level}
+                                      </span>
+                                    </div>
+
+                                    {prereqMeta.prerequisiteNotes && (
+                                      <p className="text-[11px] text-slate-700 bg-white/80 px-2.5 py-2 rounded-xl border border-slate-200/80">
+                                        {prereqMeta.prerequisiteNotes}
+                                      </p>
+                                    )}
+
+                                    {prereqMeta.prerequisiteCourses.length > 0 && (
+                                      <div className="space-y-1.5">
+                                        <p className="text-[11px] font-bold text-slate-700">Required Prerequisite Courses:</p>
+                                        <div className="flex flex-wrap gap-1.5">
+                                          {prereqMeta.prerequisiteCourses.map((reqCourse) => {
+                                            const isMet = ownedLower.has(reqCourse.trim().toLowerCase());
+                                            return (
+                                              <span
+                                                key={reqCourse}
+                                                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold border ${
+                                                  isMet
+                                                    ? 'bg-emerald-100/80 border-emerald-300 text-emerald-800'
+                                                    : 'bg-amber-100/80 border-amber-300 text-amber-900'
+                                                }`}
+                                              >
+                                                {isMet ? <CheckCircle2 className="w-3 h-3" /> : <AlertCircle className="w-3 h-3" />}
+                                                {reqCourse}
+                                              </span>
+                                            );
+                                          })}
+                                        </div>
+                                      </div>
+                                    )}
+
+                                    <div className="space-y-1.5">
+                                      <div className="flex items-center justify-between gap-2">
+                                        <label className="text-[11px] font-bold text-slate-700">
+                                          Select Completed Prior Courses
+                                        </label>
+                                        {knownCompleted.length > 0 && (
+                                          <span className="text-[10px] font-semibold text-emerald-700">
+                                            Detected from record: {knownCompleted.length}
+                                          </span>
+                                        )}
+                                      </div>
+                                      <div className="flex flex-wrap gap-1.5">
+                                        {candidateCourses.map((optCourse) => {
+                                          const isKnown = knownCompleted.some((k) => k.trim().toLowerCase() === optCourse.trim().toLowerCase());
+                                          const isChecked = fastCompletedCourses.some((c) => c.trim().toLowerCase() === optCourse.trim().toLowerCase()) || isKnown;
+                                          return (
+                                            <button
+                                              key={optCourse}
+                                              type="button"
+                                              disabled={isKnown}
+                                              onClick={() => {
+                                                setFastPrereqError('');
+                                                setFastCompletedCourses((prev) =>
+                                                  prev.some((c) => c.trim().toLowerCase() === optCourse.trim().toLowerCase())
+                                                    ? prev.filter((c) => c.trim().toLowerCase() !== optCourse.trim().toLowerCase())
+                                                    : [...prev, optCourse]
+                                                );
+                                              }}
+                                              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition cursor-pointer flex items-center gap-1 ${
+                                                isChecked
+                                                  ? 'bg-emerald-600 text-white border-emerald-600'
+                                                  : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-400'
+                                              }`}
+                                            >
+                                              {isChecked && <Check className="w-3 h-3" />}
+                                              {optCourse}
+                                              {isKnown ? ' (Verified)' : ''}
+                                            </button>
+                                          );
+                                        })}
+                                      </div>
+                                      <div className="flex gap-1.5 pt-1">
+                                        <input
+                                          type="text"
+                                          value={fastCustomPrereqCourse}
+                                          onChange={(e) => setFastCustomPrereqCourse(e.target.value)}
+                                          placeholder="Or add prior course / certificate completed..."
+                                          className="flex-1 min-w-0 px-3 py-1.5 text-[11px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 text-slate-900"
+                                        />
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            const clean = fastCustomPrereqCourse.trim();
+                                            if (!clean) return;
+                                            setFastPrereqError('');
+                                            setFastCompletedCourses((prev) =>
+                                              prev.some((c) => c.trim().toLowerCase() === clean.toLowerCase()) ? prev : [...prev, clean]
+                                            );
+                                            setFastCustomPrereqCourse('');
+                                          }}
+                                          className="px-3 py-1.5 bg-slate-800 hover:bg-black text-white text-[11px] font-bold rounded-lg transition cursor-pointer shrink-0"
+                                        >
+                                          Add
+                                        </button>
+                                      </div>
+                                    </div>
+
+                                    <div className="space-y-1">
+                                      <div className="flex items-center justify-between gap-2">
+                                        <label className="text-[11px] font-bold text-slate-700">
+                                          Highest Academic Qualification
+                                        </label>
+                                        {prereqMeta.prerequisiteQualification && (
+                                          <span className={`text-[10px] font-bold ${prereqValidation.qualificationMet ? 'text-emerald-700' : 'text-amber-700'}`}>
+                                            Min Required: {prereqMeta.prerequisiteQualification}
+                                          </span>
+                                        )}
+                                      </div>
+                                      <select
+                                        value={fastLastQualification}
+                                        onChange={(e) => {
+                                          const val = e.target.value;
+                                          setFastLastQualification(val);
+                                          setLastQualificationCategory(val ? 'preset' : '');
+                                          setFastPrereqError('');
+                                        }}
+                                        className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 text-slate-900 font-medium cursor-pointer"
+                                      >
+                                        <option value="">-- Select Your Qualification --</option>
+                                        {QUALIFICATION_OPTIONS.filter((opt) => opt.value !== '').map((opt) => (
+                                          <option key={opt.value} value={opt.value}>
+                                            {opt.label}
+                                          </option>
+                                        ))}
+                                      </select>
+                                    </div>
+
+                                    <label className="flex items-start gap-2 pt-1 cursor-pointer select-none">
+                                      <input
+                                        type="checkbox"
+                                        checked={fastPrereqConfirmed}
+                                        onChange={(e) => {
+                                          setFastPrereqConfirmed(e.target.checked);
+                                          setFastPrereqError('');
+                                        }}
+                                        className="mt-0.5 w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                                      />
+                                      <span className="text-[11px] font-semibold text-slate-700 leading-snug">
+                                        I confirm that I have completed the prerequisites and meet the eligibility requirements for this {prereqMeta.isAdvanced ? 'advanced ' : ''}course.
+                                      </span>
+                                    </label>
+
+                                    {fastPrereqError && (
+                                      <p className="text-rose-600 text-[11px] font-bold bg-rose-50 border border-rose-200 px-2.5 py-1.5 rounded-lg">
+                                        {fastPrereqError}
+                                      </p>
+                                    )}
+                                  </div>
                                 )}
                               </div>
                             );
@@ -6772,6 +7188,7 @@ function AppContent() {
                 schedules={instructorScopedSchedules}
                 batches={batches}
                 courses={instructorScopedCourses}
+                masterCourses={instructorScopedMasterCourses}
                 progressRecords={instructorScopedProgressRecords}
                 onAddStudent={handleAddStudent}
                 onAddInstructor={handleAddInstructor}

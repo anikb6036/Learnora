@@ -5,6 +5,7 @@ import {
   ChevronDown, ChevronUp, Layers, Briefcase, GraduationCap 
 } from 'lucide-react';
 import { Course } from '../types';
+import { getCoursePrerequisiteMeta } from '../utils/prerequisiteUtils';
 
 interface CourseDetailsPageProps {
   courseId: string;
@@ -469,6 +470,34 @@ export default function CourseDetailsPage({ courseId, courses, onBack, onEnroll,
                     </span>
                   )}
                 </div>
+
+                {(() => {
+                  const prereqMeta = getCoursePrerequisiteMeta(selectedCourse.name, selectedCourse.batchNumber, courses);
+                  if (!prereqMeta.hasPrerequisites) return null;
+                  const items = [
+                    ...prereqMeta.prerequisiteCourses,
+                    prereqMeta.prerequisiteQualification,
+                  ].filter(Boolean);
+                  return (
+                    <div className="p-3 rounded-xl bg-indigo-50/70 dark:bg-indigo-500/10 border border-indigo-200/80 dark:border-indigo-500/20 space-y-1">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+                          {prereqMeta.isAdvanced ? 'Advanced Course Prerequisites' : 'Course Prerequisites'}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-indigo-900/85 dark:text-indigo-200 leading-snug">
+                        {items.length > 0
+                          ? `Requires: ${items.join(' • ')}`
+                          : 'Prior foundational course or academic qualification verification required at registration.'}
+                      </p>
+                      {prereqMeta.prerequisiteNotes && (
+                        <p className="text-[10.5px] text-indigo-700/80 dark:text-indigo-300/80 italic">
+                          {prereqMeta.prerequisiteNotes}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
 
               {/* Primary Apply Button */}

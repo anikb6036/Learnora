@@ -5,6 +5,7 @@
 
 export type UserRole = 'admin' | 'sub-admin' | 'instructor' | 'student';
 export type PaymentMode = 'one-shot' | 'monthly';
+export type CourseLevel = 'beginner' | 'intermediate' | 'advanced';
 
 export interface VoiceNote {
   id: string;
@@ -52,6 +53,8 @@ export interface UserAccount {
   }[];
   voiceNotes?: VoiceNote[]; // Voice notes transcribed by Web Speech API
   canPublishCourses?: boolean; // Permission for instructors to publish/push courses & exams
+  completedCourses?: string[]; // Completed prerequisite/previous courses
+  prerequisiteVerified?: boolean; // Whether course prerequisites were verified
 }
 
 export interface RegistrationRequest {
@@ -80,6 +83,8 @@ export interface RegistrationRequest {
   examScore?: number;
   examPassed?: boolean;
   requiresAdmissionExam?: boolean;
+  completedCourses?: string[];
+  prerequisiteVerified?: boolean;
 }
 
 export interface SimulatedEmail {
@@ -218,6 +223,10 @@ export interface Course {
   admissionExam?: AdmissionExamConfig; // Course-specific admission exam questions & settings
   assignedInstructorIds?: string[]; // Instructors assigned to teach/manage this course batch
   createdByInstructorId?: string; // Instructor who originally created/published this course batch
+  level?: CourseLevel; // Beginner, Intermediate, or Advanced
+  prerequisiteCourses?: string[]; // Required prerequisite course names/codes for enrollment
+  prerequisiteQualification?: string; // Minimum academic qualification required
+  prerequisiteNotes?: string; // Additional prerequisite guidance for applicants
 }
 
 export interface MasterCourse {
@@ -240,6 +249,10 @@ export interface MasterCourse {
   admissionExam?: AdmissionExamConfig; // Default admission exam template for this curriculum
   assignedInstructorIds?: string[]; // Instructors assigned to use/manage this curriculum template
   createdByInstructorId?: string; // Instructor who originally created this curriculum template
+  level?: CourseLevel; // Default difficulty level for batches created from this curriculum
+  prerequisiteCourses?: string[]; // Default prerequisite courses
+  prerequisiteQualification?: string; // Default minimum academic qualification
+  prerequisiteNotes?: string; // Default prerequisite guidance
 }
 
 export interface StudentSubmission {

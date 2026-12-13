@@ -1,11 +1,7 @@
 import express from "express";
 import http from "http";
 import path from "path";
-import { createServer as createViteServer } from "vite";
-import { Resend } from 'resend';
 import dotenv from 'dotenv';
-import { GoogleGenAI, Type } from "@google/genai";
-import { createClient } from "@supabase/supabase-js";
 
 dotenv.config();
 
@@ -465,6 +461,10 @@ async function startServer() {
   // Limit request body payloads to 100kb to mitigate payload-stuffing/DoS attacks
   app.use(express.json({ limit: '100kb' }));
 
+  app.get("/api/health", (_req, res) => {
+    res.status(200).json({ ok: true });
+  });
+
   // API Routes
   // Helper to generate dynamic, non-obvious human puzzles
   const generateServerChallenge = () => {
@@ -605,13 +605,14 @@ async function startServer() {
         });
       }
 
-      const resend = new Resend(API_KEY);
-      const fromAddress = 'Learnora Admissions <admissions@learnora.in>';
-      let finalFrom = fromAddress;
-      let fallbackAttempted = false;
-
       (async () => {
         try {
+          const { Resend } = await import('resend');
+          const resend = new Resend(API_KEY);
+          const fromAddress = 'Learnora Admissions <admissions@learnora.in>';
+          let finalFrom = fromAddress;
+          let fallbackAttempted = false;
+
           let resendResult = await resend.emails.send({
             from: finalFrom,
             to: [email],
@@ -783,6 +784,7 @@ async function startServer() {
         };
       }
 
+      const { GoogleGenAI, Type } = await import("@google/genai");
       const ai = new GoogleGenAI(aiOptions);
 
       const prompt = `Please generate a course description and a month-by-month syllabus roadmap for a course named "${courseName}" with a duration of ${months} month(s).`;
@@ -1007,13 +1009,14 @@ async function startServer() {
       return res.status(500).json({ success: false, error: "RESEND_API_KEY is not configured on Vercel." });
     }
 
-    const resend = new Resend(API_KEY);
-
-    const fromAddress = 'Learnora Admissions <admissions@learnora.in>';
-    let finalFrom = fromAddress;
-    let fallbackAttempted = false;
-
     try {
+      const { Resend } = await import('resend');
+      const resend = new Resend(API_KEY);
+
+      const fromAddress = 'Learnora Admissions <admissions@learnora.in>';
+      let finalFrom = fromAddress;
+      let fallbackAttempted = false;
+
       let resendResult = await resend.emails.send({
         from: finalFrom,
         to: Array.isArray(email) ? email : [email],
@@ -1143,6 +1146,7 @@ async function startServer() {
         });
       }
 
+      const { createClient } = await import("@supabase/supabase-js");
       const client = createClient(normalizedUrl, anonKey, {
         auth: { persistSession: false, autoRefreshToken: false }
       });
@@ -1200,17 +1204,24 @@ async function startServer() {
     }
   });
 
-  // Start listening immediately so port 3000 is open without waiting for Vite cold-start
+  // Bind port 3000 immediately so healthchecks succeed without waiting for Vite cold-start
+  httpServer.listen(PORT, "0.0.0.0", () => {
+    console.log(`Server running on port ${PORT}`);
+  });
+
   if (process.env.NODE_ENV !== "production") {
-    let viteInstance: Awaited<ReturnType<typeof createViteServer>> | null = null;
-    const vitePromise = createViteServer({
-      server: {
-        middlewareMode: true,
-        forwardConsole: false,
-        ws: process.env.DISABLE_HMR === 'true' ? false : { server: httpServer },
-      },
-      appType: "spa",
-    })
+    let viteInstance: any = null;
+    const vitePromise = import("vite")
+      .then(({ createServer: createViteServer }) =>
+        createViteServer({
+          server: {
+            middlewareMode: true,
+            forwardConsole: false,
+            ws: process.env.DISABLE_HMR === 'true' ? false : { server: httpServer },
+          },
+          appType: "spa",
+        })
+      )
       .then((vite) => {
         viteInstance = vite;
         return vite;
@@ -1239,10 +1250,6 @@ async function startServer() {
       res.sendFile(path.join(distPath, 'index.html'));
     });
   }
-
-  httpServer.listen(PORT, "0.0.0.0", () => {
-    console.log(`Server running on port ${PORT}`);
-  });
 }
 
 startServer();

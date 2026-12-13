@@ -4,13 +4,14 @@
  */
 
 import React, { useState } from 'react';
-import { UserAccount, ClassSchedule, StudentBatch, Course, MasterCourse, ProgressRecord, PaymentMode, AdmissionExamConfig } from '../types';
+import { UserAccount, ClassSchedule, StudentBatch, Course, MasterCourse, ProgressRecord, PaymentMode, AdmissionExamConfig, CourseLevel } from '../types';
 import { Calendar, Clock, MapPin, Users, Plus, CheckCircle, Ban, Filter, Search, User, Trash2, GraduationCap, Sparkles, Pencil, Download, BookOpen, GitBranch, GitCommit, X, Image as ImageIcon, Upload, Video, ExternalLink, Settings, CreditCard, Repeat, FileText, Award, ShieldCheck, Check, UserCheck, ChevronDown } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { MODAL_BACKDROP_MOTION, MODAL_SPRING_MOTION } from '../utils/modalMotion';
 import GoogleSignInButton from './GoogleSignInButton';
 import ClassNotesModal from './ClassNotesModal';
 import AdmissionExamBuilderModal from './AdmissionExamBuilderModal';
+import CoursePrerequisiteEditor from './CoursePrerequisiteEditor';
 import { createMeetSpace, getMeetAccessToken, signInWithGoogleMeet, MeetAccessType } from '../googleMeet';
 import { isCourseAssignedToInstructor } from '../utils/courseAccess';
 
@@ -255,6 +256,10 @@ export default function ScheduleManager({
   const [newCourseTrialDays, setNewCourseTrialDays] = useState('7');
   const [newCourseRequiresExam, setNewCourseRequiresExam] = useState(true);
   const [newCourseAdmissionExam, setNewCourseAdmissionExam] = useState<AdmissionExamConfig | undefined>(undefined);
+  const [newCourseLevel, setNewCourseLevel] = useState<CourseLevel>('beginner');
+  const [newCoursePrereqCourses, setNewCoursePrereqCourses] = useState<string[]>([]);
+  const [newCoursePrereqQual, setNewCoursePrereqQual] = useState('');
+  const [newCoursePrereqNotes, setNewCoursePrereqNotes] = useState('');
   const [newCourseDurationUnit, setNewCourseDurationUnit] = useState<'months' | 'weeks'>('months');
   const [newCourseAssignedInstructorIds, setNewCourseAssignedInstructorIds] = useState<string[]>([]);
   const [roadmapDetails, setRoadmapDetails] = useState<{ month: number; title: string; description: string }[]>([]);
@@ -276,6 +281,10 @@ export default function ScheduleManager({
   const [newMasterTrialDays, setNewMasterTrialDays] = useState('7');
   const [newMasterRequiresExam, setNewMasterRequiresExam] = useState(true);
   const [newMasterAdmissionExam, setNewMasterAdmissionExam] = useState<AdmissionExamConfig | undefined>(undefined);
+  const [newMasterLevel, setNewMasterLevel] = useState<CourseLevel>('beginner');
+  const [newMasterPrereqCourses, setNewMasterPrereqCourses] = useState<string[]>([]);
+  const [newMasterPrereqQual, setNewMasterPrereqQual] = useState('');
+  const [newMasterPrereqNotes, setNewMasterPrereqNotes] = useState('');
   const [newMasterAssignedInstructorIds, setNewMasterAssignedInstructorIds] = useState<string[]>([]);
   const [masterRoadmap, setMasterRoadmap] = useState<{ month: number; title: string; description: string }[]>([]);
   const [selectedMasterRoadmapMonth, setSelectedMasterRoadmapMonth] = useState<number>(1);
@@ -290,6 +299,10 @@ export default function ScheduleManager({
   const [publishTrialDays, setPublishTrialDays] = useState('7');
   const [publishRequiresExam, setPublishRequiresExam] = useState(true);
   const [publishAdmissionExam, setPublishAdmissionExam] = useState<AdmissionExamConfig | undefined>(undefined);
+  const [publishLevel, setPublishLevel] = useState<CourseLevel>('beginner');
+  const [publishPrereqCourses, setPublishPrereqCourses] = useState<string[]>([]);
+  const [publishPrereqQual, setPublishPrereqQual] = useState('');
+  const [publishPrereqNotes, setPublishPrereqNotes] = useState('');
   const [publishAssignedInstructorIds, setPublishAssignedInstructorIds] = useState<string[]>([]);
   const [examBuilderTarget, setExamBuilderTarget] = useState<'master' | 'publish' | 'course' | null>(null);
   const [publishBatchDate, setPublishBatchDate] = useState(() => {
@@ -328,6 +341,10 @@ export default function ScheduleManager({
         }
         setPublishRequiresExam(matched.requiresAdmissionExam !== false);
         setPublishAdmissionExam(matched.admissionExam);
+        setPublishLevel(matched.level || (/\badvanced\b/i.test(matched.name) ? 'advanced' : 'beginner'));
+        setPublishPrereqCourses(matched.prerequisiteCourses || []);
+        setPublishPrereqQual(matched.prerequisiteQualification || '');
+        setPublishPrereqNotes(matched.prerequisiteNotes || '');
         if (currentUser.role === 'instructor') {
           setPublishAssignedInstructorIds([currentUser.id]);
         } else {
@@ -347,6 +364,10 @@ export default function ScheduleManager({
       setPublishTrialDays('7');
       setPublishRequiresExam(true);
       setPublishAdmissionExam(undefined);
+      setPublishLevel('beginner');
+      setPublishPrereqCourses([]);
+      setPublishPrereqQual('');
+      setPublishPrereqNotes('');
       setPublishAssignedInstructorIds(currentUser.role === 'instructor' ? [currentUser.id] : []);
     }
   }, [selectedMasterId, masterCourses, currentUser.role, currentUser.id]);
@@ -799,6 +820,10 @@ export default function ScheduleManager({
           trialDays: finalTrialDays,
           requiresAdmissionExam: newCourseRequiresExam,
           admissionExam: newCourseRequiresExam ? newCourseAdmissionExam : undefined,
+          level: newCourseLevel,
+          prerequisiteCourses: newCoursePrereqCourses.length > 0 ? newCoursePrereqCourses : undefined,
+          prerequisiteQualification: newCoursePrereqQual || undefined,
+          prerequisiteNotes: newCoursePrereqNotes.trim() || undefined,
           assignedInstructorIds: isAdminOrSubAdmin
             ? newCourseAssignedInstructorIds
             : editingCourse.assignedInstructorIds
@@ -825,6 +850,10 @@ export default function ScheduleManager({
           trialDays: finalTrialDays,
           requiresAdmissionExam: newCourseRequiresExam,
           admissionExam: newCourseRequiresExam ? newCourseAdmissionExam : undefined,
+          level: newCourseLevel,
+          prerequisiteCourses: newCoursePrereqCourses.length > 0 ? newCoursePrereqCourses : undefined,
+          prerequisiteQualification: newCoursePrereqQual || undefined,
+          prerequisiteNotes: newCoursePrereqNotes.trim() || undefined,
           assignedInstructorIds: currentUser.role === 'instructor' ? [currentUser.id] : newCourseAssignedInstructorIds,
           createdByInstructorId: currentUser.role === 'instructor' ? currentUser.id : undefined
         });
@@ -843,6 +872,10 @@ export default function ScheduleManager({
     setNewCourseTrialDays('7');
     setNewCourseRequiresExam(true);
     setNewCourseAdmissionExam(undefined);
+    setNewCourseLevel('beginner');
+    setNewCoursePrereqCourses([]);
+    setNewCoursePrereqQual('');
+    setNewCoursePrereqNotes('');
     setNewCourseDurationUnit('months');
     setNewCourseAssignedInstructorIds([]);
     setRoadmapDetails([]);
@@ -874,6 +907,10 @@ export default function ScheduleManager({
     setNewCourseTrialDays(course.trialDays ? String(course.trialDays) : '7');
     setNewCourseRequiresExam(course.requiresAdmissionExam !== false);
     setNewCourseAdmissionExam(course.admissionExam);
+    setNewCourseLevel(course.level || (/\badvanced\b/i.test(course.name) ? 'advanced' : 'beginner'));
+    setNewCoursePrereqCourses(course.prerequisiteCourses || []);
+    setNewCoursePrereqQual(course.prerequisiteQualification || '');
+    setNewCoursePrereqNotes(course.prerequisiteNotes || '');
   };
 
   React.useEffect(() => {
@@ -897,6 +934,10 @@ export default function ScheduleManager({
     setNewCourseTrialDays('7');
     setNewCourseRequiresExam(true);
     setNewCourseAdmissionExam(undefined);
+    setNewCourseLevel('beginner');
+    setNewCoursePrereqCourses([]);
+    setNewCoursePrereqQual('');
+    setNewCoursePrereqNotes('');
     setNewCourseDurationUnit('months');
     setNewCourseAssignedInstructorIds([]);
     setRoadmapDetails([]);
@@ -927,6 +968,10 @@ export default function ScheduleManager({
           trialDays: finalTrialDays,
           requiresAdmissionExam: newMasterRequiresExam,
           admissionExam: newMasterRequiresExam ? newMasterAdmissionExam : undefined,
+          level: newMasterLevel,
+          prerequisiteCourses: newMasterPrereqCourses.length > 0 ? newMasterPrereqCourses : undefined,
+          prerequisiteQualification: newMasterPrereqQual || undefined,
+          prerequisiteNotes: newMasterPrereqNotes.trim() || undefined,
           assignedInstructorIds: isAdminOrSubAdmin
             ? newMasterAssignedInstructorIds
             : editingMasterCourse.assignedInstructorIds
@@ -946,6 +991,10 @@ export default function ScheduleManager({
           trialDays: finalTrialDays,
           requiresAdmissionExam: newMasterRequiresExam,
           admissionExam: newMasterRequiresExam ? newMasterAdmissionExam : undefined,
+          level: newMasterLevel,
+          prerequisiteCourses: newMasterPrereqCourses.length > 0 ? newMasterPrereqCourses : undefined,
+          prerequisiteQualification: newMasterPrereqQual || undefined,
+          prerequisiteNotes: newMasterPrereqNotes.trim() || undefined,
           assignedInstructorIds: currentUser.role === 'instructor' ? [currentUser.id] : newMasterAssignedInstructorIds,
           createdByInstructorId: currentUser.role === 'instructor' ? currentUser.id : undefined
         });
@@ -962,6 +1011,10 @@ export default function ScheduleManager({
     setNewMasterTrialDays('7');
     setNewMasterRequiresExam(true);
     setNewMasterAdmissionExam(undefined);
+    setNewMasterLevel('beginner');
+    setNewMasterPrereqCourses([]);
+    setNewMasterPrereqQual('');
+    setNewMasterPrereqNotes('');
     setNewMasterAssignedInstructorIds([]);
     setMasterRoadmap([]);
     setAiInfo("Master course registered successfully!");
@@ -980,6 +1033,10 @@ export default function ScheduleManager({
     setNewMasterTrialDays(master.trialDays ? String(master.trialDays) : '7');
     setNewMasterRequiresExam(master.requiresAdmissionExam !== false);
     setNewMasterAdmissionExam(master.admissionExam);
+    setNewMasterLevel(master.level || (/\badvanced\b/i.test(master.name) ? 'advanced' : 'beginner'));
+    setNewMasterPrereqCourses(master.prerequisiteCourses || []);
+    setNewMasterPrereqQual(master.prerequisiteQualification || '');
+    setNewMasterPrereqNotes(master.prerequisiteNotes || '');
     setNewMasterAssignedInstructorIds(
       Array.isArray(master.assignedInstructorIds)
         ? master.assignedInstructorIds
@@ -1002,6 +1059,10 @@ export default function ScheduleManager({
     setNewMasterTrialDays('7');
     setNewMasterRequiresExam(true);
     setNewMasterAdmissionExam(undefined);
+    setNewMasterLevel('beginner');
+    setNewMasterPrereqCourses([]);
+    setNewMasterPrereqQual('');
+    setNewMasterPrereqNotes('');
     setNewMasterAssignedInstructorIds([]);
     setMasterRoadmap([]);
   };
@@ -1047,6 +1108,10 @@ export default function ScheduleManager({
         trialDays: finalTrialDays,
         requiresAdmissionExam: publishRequiresExam,
         admissionExam: publishRequiresExam ? publishAdmissionExam : undefined,
+        level: publishLevel,
+        prerequisiteCourses: publishPrereqCourses.length > 0 ? publishPrereqCourses : undefined,
+        prerequisiteQualification: publishPrereqQual || undefined,
+        prerequisiteNotes: publishPrereqNotes.trim() || undefined,
         assignedInstructorIds: currentUser.role === 'instructor' ? [currentUser.id] : publishAssignedInstructorIds,
         createdByInstructorId: currentUser.role === 'instructor' ? currentUser.id : undefined
       });
@@ -1061,6 +1126,10 @@ export default function ScheduleManager({
     setPublishTrialDays('7');
     setPublishRequiresExam(true);
     setPublishAdmissionExam(undefined);
+    setPublishLevel('beginner');
+    setPublishPrereqCourses([]);
+    setPublishPrereqQual('');
+    setPublishPrereqNotes('');
     setPublishAssignedInstructorIds(currentUser.role === 'instructor' ? [currentUser.id] : []);
     setPublishImageUrl('');
     const futureDate = new Date();
@@ -1531,6 +1600,20 @@ export default function ScheduleManager({
                   )}
                 </div>
 
+                <CoursePrerequisiteEditor
+                  level={newCourseLevel}
+                  onLevelChange={setNewCourseLevel}
+                  prerequisiteCourses={newCoursePrereqCourses}
+                  onPrerequisiteCoursesChange={setNewCoursePrereqCourses}
+                  prerequisiteQualification={newCoursePrereqQual}
+                  onPrerequisiteQualificationChange={setNewCoursePrereqQual}
+                  prerequisiteNotes={newCoursePrereqNotes}
+                  onPrerequisiteNotesChange={setNewCoursePrereqNotes}
+                  availableCourseNames={Array.from(
+                    new Set([...courses.map(c => c.name), ...masterCourses.map(m => m.name)])
+                  ).filter(n => n.toLowerCase() !== newCourseName.trim().toLowerCase())}
+                />
+
                 {/* Assigned Instructors Control inside Configure Course Modal */}
                 <div className="space-y-2.5 bg-slate-50 dark:bg-white/5 p-4 rounded-xl border border-slate-200 dark:border-white/10">
                   <div className="flex items-center justify-between gap-2">
@@ -1939,6 +2022,22 @@ export default function ScheduleManager({
                                 </button>
                               </div>
                             )}
+                          </div>
+
+                          <div className="md:col-span-2 border-t border-slate-100 dark:border-white/5 pt-3 mt-1">
+                            <CoursePrerequisiteEditor
+                              level={newMasterLevel}
+                              onLevelChange={setNewMasterLevel}
+                              prerequisiteCourses={newMasterPrereqCourses}
+                              onPrerequisiteCoursesChange={setNewMasterPrereqCourses}
+                              prerequisiteQualification={newMasterPrereqQual}
+                              onPrerequisiteQualificationChange={setNewMasterPrereqQual}
+                              prerequisiteNotes={newMasterPrereqNotes}
+                              onPrerequisiteNotesChange={setNewMasterPrereqNotes}
+                              availableCourseNames={Array.from(
+                                new Set([...masterCourses.map(m => m.name), ...courses.map(c => c.name)])
+                              ).filter(n => n.toLowerCase() !== newMasterName.trim().toLowerCase())}
+                            />
                           </div>
 
                           {/* Master Course Instructor Assignment */}
@@ -2360,6 +2459,22 @@ export default function ScheduleManager({
                             )}
                           </div>
 
+                          <div className="md:col-span-2 border-t border-slate-100 dark:border-white/5 pt-3 mt-1">
+                            <CoursePrerequisiteEditor
+                              level={publishLevel}
+                              onLevelChange={setPublishLevel}
+                              prerequisiteCourses={publishPrereqCourses}
+                              onPrerequisiteCoursesChange={setPublishPrereqCourses}
+                              prerequisiteQualification={publishPrereqQual}
+                              onPrerequisiteQualificationChange={setPublishPrereqQual}
+                              prerequisiteNotes={publishPrereqNotes}
+                              onPrerequisiteNotesChange={setPublishPrereqNotes}
+                              availableCourseNames={Array.from(
+                                new Set([...masterCourses.map(m => m.name), ...courses.map(c => c.name)])
+                              ).filter(n => n.toLowerCase() !== (masterCourses.find(m => m.id === selectedMasterId)?.name || '').trim().toLowerCase())}
+                            />
+                          </div>
+
                           {/* Assign Instructors to Published Batch */}
                           <div className="md:col-span-2 border-t border-slate-100 dark:border-white/5 pt-3 mt-1 space-y-2">
                             <div className="flex items-center justify-between gap-2">
@@ -2568,7 +2683,7 @@ export default function ScheduleManager({
                                         ? (publishAdmissionExam?.questions?.length
                                             ? `Admission Exam: ${publishAdmissionExam.questions.length} Custom Questions (${publishAdmissionExam.passingScore ?? 25}% pass)`
                                             : 'Admission Exam: Default Placement Test (4 Questions)')
-                                        : 'Admission Exam: Not Required (Direct Admission)'}
+                                        : 'Admission Exam: Not Required (Direct Enrollment)'}
                                     </span>
                                   </div>
                                 </div>
@@ -2792,8 +2907,20 @@ export default function ScheduleManager({
                                 <tr key={classRow.id} className="border-b border-slate-200 dark:border-white/10 hover:bg-slate-50/20 dark:hover:bg-zinc-900/10 text-sm transition-all">
                                   <td className="px-4 py-3.5">
                                     <div>
-                                      <span className="font-semibold text-slate-800 dark:text-zinc-200 block leading-tight">{classRow.name}</span>
+                                      <div className="flex flex-wrap items-center gap-1.5">
+                                        <span className="font-semibold text-slate-800 dark:text-zinc-200 leading-tight">{classRow.name}</span>
+                                        {(classRow.level === 'advanced' || (classRow.prerequisiteCourses && classRow.prerequisiteCourses.length > 0) || classRow.prerequisiteQualification) && (
+                                          <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-500/20">
+                                            {classRow.level === 'advanced' ? 'Advanced' : classRow.level || 'Prereqs'}
+                                          </span>
+                                        )}
+                                      </div>
                                       <span className="text-xs text-slate-500 dark:text-zinc-450 block mt-1 line-clamp-1 max-w-md">{classRow.description || 'No custom description attached.'}</span>
+                                      {((classRow.prerequisiteCourses && classRow.prerequisiteCourses.length > 0) || classRow.prerequisiteQualification) && (
+                                        <span className="text-[10.5px] text-indigo-600 dark:text-indigo-400 font-semibold block mt-0.5">
+                                          Prereq: {[...(classRow.prerequisiteCourses || []), classRow.prerequisiteQualification].filter(Boolean).join(' • ')}
+                                        </span>
+                                      )}
                                     </div>
                                   </td>
                                   <td className="px-4 py-3.5">
@@ -2993,7 +3120,14 @@ export default function ScheduleManager({
                               <div key={master.id} className="p-4 bg-slate-50/50 dark:bg-[#0A0A0C]/40 hover:bg-slate-50/80 dark:hover:bg-[#0A0A0C]/80 border border-slate-200/50 dark:border-white/5 rounded-2xl flex flex-col justify-between space-y-3 transition-all duration-250 relative">
                                 <div className="flex justify-between items-start gap-4">
                                   <div className="min-w-0 flex-1">
-                                    <h5 className="text-xs font-bold text-slate-800 dark:text-zinc-200 leading-snug">{master.name}</h5>
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      <h5 className="text-xs font-bold text-slate-800 dark:text-zinc-200 leading-snug">{master.name}</h5>
+                                      {(master.level === 'advanced' || (master.prerequisiteCourses && master.prerequisiteCourses.length > 0) || master.prerequisiteQualification) && (
+                                        <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-500/20">
+                                          {master.level === 'advanced' ? 'Advanced' : master.level || 'Prereqs'}
+                                        </span>
+                                      )}
+                                    </div>
                                     <p className="text-xs text-slate-500 dark:text-zinc-400 font-medium mt-1">
                                       {master.durationMonths || 6} {master.durationUnit === 'weeks' ? 'Weeks' : 'Months'} Duration •{' '}
                                       <span className={master.requiresAdmissionExam === false ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-amber-600 dark:text-amber-400 font-semibold'}>

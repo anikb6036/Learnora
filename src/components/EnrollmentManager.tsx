@@ -4,13 +4,14 @@
  */
 
 import React, { useState } from 'react';
-import { UserAccount, UserRole, ClassSchedule, RegistrationRequest, StudentBatch, Course, ProgressRecord } from '../types';
-import { UserPlus, Search, User, Filter, Trash2, Mail, Phone, Calendar, ArrowRight, ArrowLeftRight, BookOpen, Check, X, ShieldAlert, MapPin, GraduationCap, Camera, Upload, Pencil, Clock, Video, CheckCircle2, AlertTriangle, Users, UserCheck, UserX } from 'lucide-react';
+import { UserAccount, UserRole, ClassSchedule, RegistrationRequest, StudentBatch, Course, MasterCourse, ProgressRecord } from '../types';
+import { UserPlus, Search, User, Filter, Trash2, Mail, Phone, Calendar, ArrowRight, ArrowLeftRight, BookOpen, Check, X, ShieldAlert, ShieldCheck, MapPin, GraduationCap, Camera, Upload, Pencil, Clock, Video, CheckCircle2, AlertTriangle, Users, UserCheck, UserX } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { MODAL_BACKDROP_MOTION, MODAL_SPRING_MOTION } from '../utils/modalMotion';
 import { COUNTRY_PHONE_CONFIGS } from '../countryPhoneData';
 import { compressImage } from '../imageUtils';
 import { getStudentPaymentAccess, buildPaidUserUpdate, buildLockedMonthlyUserUpdate } from '../utils/paymentUtils';
+import { QUALIFICATION_OPTIONS, getCoursePrerequisiteMeta, getKnownStudentCompletedCourses, validateStudentPrerequisites } from '../utils/prerequisiteUtils';
 
 interface EnrollmentManagerProps {
   currentUser: UserAccount;
@@ -20,6 +21,7 @@ interface EnrollmentManagerProps {
   schedules: ClassSchedule[];
   batches?: StudentBatch[];
   courses?: Course[];
+  masterCourses?: MasterCourse[];
   progressRecords?: ProgressRecord[];
   onAddStudent: (student: Omit<UserAccount, 'id' | 'joinedDate'>) => void;
   onAddInstructor?: (instructor: Omit<UserAccount, 'id' | 'joinedDate'>) => void;
@@ -45,6 +47,7 @@ export default function EnrollmentManager({
   schedules,
   batches = [],
   courses = [],
+  masterCourses = [],
   progressRecords = [],
   onAddStudent,
   onAddInstructor,
@@ -147,6 +150,14 @@ export default function EnrollmentManager({
   const [editBatch, setEditBatch] = useState('Batch A');
   const [newCourse, setNewCourse] = useState('');
   const [editCourse, setEditCourse] = useState('');
+  const [newCompletedCourses, setNewCompletedCourses] = useState<string[]>([]);
+  const [newCustomPrereqCourse, setNewCustomPrereqCourse] = useState('');
+  const [newPrereqOverride, setNewPrereqOverride] = useState(false);
+  const [newPrereqError, setNewPrereqError] = useState('');
+  const [editCompletedCourses, setEditCompletedCourses] = useState<string[]>([]);
+  const [editCustomPrereqCourse, setEditCustomPrereqCourse] = useState('');
+  const [editPrereqOverride, setEditPrereqOverride] = useState(false);
+  const [editPrereqError, setEditPrereqError] = useState('');
   const [editSpecialization, setEditSpecialization] = useState('');
   const [editPaymentStatus, setEditPaymentStatus] = useState<'pending' | 'paid'>('pending');
 
@@ -251,6 +262,29 @@ export default function EnrollmentManager({
       setShowAddForm(false);
     } else {
       if (!newName || !newEmail) return;
+      const prereqMeta = getCoursePrerequisiteMeta(newCourse, newBatch, courses, masterCourses);
+      const knownCompleted = getKnownStudentCompletedCourses(newEmail, students, registrationRequests, courses);
+      const canOverride = ['admin', 'sub-admin'].includes(currentUser.role) && newPrereqOverride;
+
+      if (newCourse && prereqMeta.hasPrerequisites && !canOverride) {
+        const prereqCheck = validateStudentPrerequisites({
+          meta: prereqMeta,
+          declaredCompletedCourses: newCompletedCourses,
+          knownCompletedCourses: knownCompleted,
+          lastQualification: newLastQualification,
+          prerequisiteConfirmed: true,
+        });
+        if (!prereqCheck.valid) {
+          setNewPrereqError(prereqCheck.errors[0]);
+          return;
+        }
+      }
+      setNewPrereqError('');
+
+      const mergedCompleted = Array.from(
+        new Set([...knownCompleted, ...newCompletedCourses].map(c => c.trim()).filter(Boolean))
+      );
+
       onAddStudent({
         name: newName,
         email: newEmail,
@@ -265,7 +299,9 @@ export default function EnrollmentManager({
         dob: newDob || undefined,
         avatarUrl: newAvatarUrl || undefined,
         batch: newBatch,
-        course: newCourse || undefined
+        course: newCourse || undefined,
+        completedCourses: mergedCompleted.length > 0 ? mergedCompleted : undefined,
+        prerequisiteVerified: prereqMeta.hasPrerequisites ? true : undefined
       });
 
       // Reset Form
@@ -287,6 +323,10 @@ export default function EnrollmentManager({
       setNewAvatarError('');
       setNewBatch('Batch A');
       setNewCourse('');
+      setNewCompletedCourses([]);
+      setNewCustomPrereqCourse('');
+      setNewPrereqOverride(false);
+      setNewPrereqError('');
       setShowAddForm(false);
     }
   };
@@ -536,43 +576,72 @@ export default function EnrollmentManager({
                             ? matchedCourse.requiresAdmissionExam
                             : true;
 
-                        if (!requiresExam) {
-                          return (
-                            <div className="flex items-center gap-2 bg-emerald-50/70 dark:bg-emerald-500/10 p-2 rounded-xl border border-emerald-200/70 dark:border-emerald-500/20 sm:col-span-2">
-                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
-                              <span className="text-emerald-700 dark:text-emerald-300 font-semibold">
-                                Admission Exam: <strong>No Exam Required (Direct Admission)</strong>
-                              </span>
-                            </div>
-                          );
-                        }
-                        if (req.examPassed) {
-                          return (
-                            <div className="flex items-center gap-2 bg-emerald-50/70 dark:bg-emerald-500/10 p-2 rounded-xl border border-emerald-200/70 dark:border-emerald-500/20 sm:col-span-2">
-                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
-                              <span className="text-emerald-700 dark:text-emerald-300 font-semibold">
-                                Admission Exam: <strong>Passed ({req.examScore ?? 0}%)</strong>
-                              </span>
-                            </div>
-                          );
-                        }
-                        if (typeof req.examScore === 'number') {
-                          return (
-                            <div className="flex items-center gap-2 bg-rose-50/70 dark:bg-rose-500/10 p-2 rounded-xl border border-rose-200/70 dark:border-rose-500/20 sm:col-span-2">
-                              <AlertTriangle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 flex-shrink-0" />
-                              <span className="text-rose-700 dark:text-rose-300 font-semibold">
-                                Admission Exam: <strong>Score {req.examScore}% (Below pass mark)</strong>
-                              </span>
-                            </div>
-                          );
-                        }
+                        const prereqMeta = getCoursePrerequisiteMeta(req.course, req.batch, courses, masterCourses);
+                        const knownCompleted = getKnownStudentCompletedCourses(req.email, students, registrationRequests, courses);
+                        const prereqValidation = prereqMeta.hasPrerequisites
+                          ? validateStudentPrerequisites({
+                              meta: prereqMeta,
+                              declaredCompletedCourses: req.completedCourses || [],
+                              knownCompletedCourses: knownCompleted,
+                              lastQualification: req.lastQualification,
+                              prerequisiteConfirmed: req.prerequisiteVerified ?? true,
+                            })
+                          : null;
+
                         return (
-                          <div className="flex items-center gap-2 bg-amber-50/70 dark:bg-amber-500/10 p-2 rounded-xl border border-amber-200/70 dark:border-amber-500/20 sm:col-span-2">
-                            <Clock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 flex-shrink-0" />
-                            <span className="text-amber-700 dark:text-amber-300 font-semibold">
-                              Admission Exam: <strong>Pending Student Attempt</strong>
-                            </span>
-                          </div>
+                          <>
+                            {!requiresExam ? (
+                              <div className="flex items-center gap-2 bg-emerald-50/70 dark:bg-emerald-500/10 p-2 rounded-xl border border-emerald-200/70 dark:border-emerald-500/20 sm:col-span-2">
+                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
+                                <span className="text-emerald-700 dark:text-emerald-300 font-semibold">
+                                  Admission Exam: <strong>No Exam Required (Direct Enrollment)</strong>
+                                </span>
+                              </div>
+                            ) : req.examPassed ? (
+                              <div className="flex items-center gap-2 bg-emerald-50/70 dark:bg-emerald-500/10 p-2 rounded-xl border border-emerald-200/70 dark:border-emerald-500/20 sm:col-span-2">
+                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
+                                <span className="text-emerald-700 dark:text-emerald-300 font-semibold">
+                                  Admission Exam: <strong>Passed ({req.examScore ?? 0}%)</strong>
+                                </span>
+                              </div>
+                            ) : typeof req.examScore === 'number' ? (
+                              <div className="flex items-center gap-2 bg-rose-50/70 dark:bg-rose-500/10 p-2 rounded-xl border border-rose-200/70 dark:border-rose-500/20 sm:col-span-2">
+                                <AlertTriangle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 flex-shrink-0" />
+                                <span className="text-rose-700 dark:text-rose-300 font-semibold">
+                                  Admission Exam: <strong>Score {req.examScore}% (Below pass mark)</strong>
+                                </span>
+                              </div>
+                            ) : (
+                              <div className="flex items-center gap-2 bg-amber-50/70 dark:bg-amber-500/10 p-2 rounded-xl border border-amber-200/70 dark:border-amber-500/20 sm:col-span-2">
+                                <Clock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 flex-shrink-0" />
+                                <span className="text-amber-700 dark:text-amber-300 font-semibold">
+                                  Admission Exam: <strong>Pending Student Attempt</strong>
+                                </span>
+                              </div>
+                            )}
+
+                            {prereqMeta.hasPrerequisites && prereqValidation && (
+                              <div className={`flex items-center gap-2 p-2 rounded-xl border sm:col-span-2 ${
+                                prereqValidation.valid
+                                  ? 'bg-emerald-50/70 dark:bg-emerald-500/10 border-emerald-200/70 dark:border-emerald-500/20'
+                                  : 'bg-amber-50/70 dark:bg-amber-500/10 border-amber-200/70 dark:border-amber-500/20'
+                              }`}>
+                                <ShieldCheck className={`w-3.5 h-3.5 flex-shrink-0 ${
+                                  prereqValidation.valid ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'
+                                }`} />
+                                <span className={`font-semibold ${
+                                  prereqValidation.valid ? 'text-emerald-700 dark:text-emerald-300' : 'text-amber-700 dark:text-amber-300'
+                                }`}>
+                                  Prerequisites ({prereqMeta.level}):{' '}
+                                  <strong>
+                                    {prereqValidation.valid
+                                      ? `Verified${req.completedCourses?.length ? ` (${req.completedCourses.join(', ')})` : ''}`
+                                      : prereqValidation.errors[0]}
+                                  </strong>
+                                </span>
+                              </div>
+                            )}
+                          </>
                         );
                       })()}
                     </div>
@@ -1163,7 +1232,10 @@ export default function EnrollmentManager({
                         type="text"
                         placeholder="Academic degree/diploma"
                         value={newLastQualification}
-                        onChange={e => setNewLastQualification(e.target.value)}
+                        onChange={e => {
+                          setNewLastQualification(e.target.value);
+                          setNewPrereqError('');
+                        }}
                         className="w-full px-3 py-2 text-xs border border-slate-200 dark:border-slate-800 rounded-xl bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
                       />
                     </div>
@@ -1175,6 +1247,8 @@ export default function EnrollmentManager({
                         required={currentUser.role === 'instructor'}
                         onChange={e => {
                           const val = e.target.value;
+                          setNewPrereqError('');
+                          setNewPrereqOverride(false);
                           if (val.includes('::')) {
                             const [cName, cBatch] = val.split('::');
                             setNewCourse(cName);
@@ -1193,11 +1267,195 @@ export default function EnrollmentManager({
                               : '-- No Assigned Active Courses --'
                             : '-- No Enrolled Course/Optional --'}
                         </option>
-                        {courses.filter(c => c.status === 'upcoming' || c.status === 'ongoing').map(c => (
-                          <option key={c.id} value={`${c.name}::${c.batchNumber || ''}`}>{c.name} (Batch: {c.batchNumber || 'stb_001'}){c.status === 'ongoing' ? ' [Ongoing]' : ''}</option>
-                        ))}
+                        {courses.filter(c => c.status === 'upcoming' || c.status === 'ongoing').map(c => {
+                          const pMeta = getCoursePrerequisiteMeta(c.name, c.batchNumber, courses, masterCourses);
+                          const lvlTag = pMeta.level !== 'beginner' ? ` [${pMeta.level === 'advanced' ? 'Advanced' : 'Intermediate'}]` : '';
+                          return (
+                            <option key={c.id} value={`${c.name}::${c.batchNumber || ''}`}>
+                              {c.name}{lvlTag} (Batch: {c.batchNumber || 'stb_001'}){c.status === 'ongoing' ? ' [Ongoing]' : ''}
+                            </option>
+                          );
+                        })}
                       </select>
                     </div>
+
+                    {newCourse && (() => {
+                      const prereqMeta = getCoursePrerequisiteMeta(newCourse, newBatch, courses, masterCourses);
+                      if (!prereqMeta.hasPrerequisites) return null;
+                      const knownCompleted = getKnownStudentCompletedCourses(newEmail, students, registrationRequests, courses);
+                      const prereqValidation = validateStudentPrerequisites({
+                        meta: prereqMeta,
+                        declaredCompletedCourses: newCompletedCourses,
+                        knownCompletedCourses: knownCompleted,
+                        lastQualification: newLastQualification,
+                        prerequisiteConfirmed: true,
+                      });
+                      const ownedLower = new Set(
+                        [...knownCompleted, ...newCompletedCourses].map(c => c.trim().toLowerCase()).filter(Boolean)
+                      );
+                      const candidateCourses = Array.from(
+                        new Set([
+                          ...prereqMeta.prerequisiteCourses,
+                          ...courses.map(c => c.name.trim()).filter(n => n && n.toLowerCase() !== newCourse.trim().toLowerCase()),
+                          ...masterCourses.map(m => m.name.trim()).filter(n => n && n.toLowerCase() !== newCourse.trim().toLowerCase()),
+                          ...(prereqMeta.prerequisiteCourses.length === 0 ? ['Foundational / Equivalent Track Completed'] : []),
+                          ...newCompletedCourses,
+                        ])
+                      );
+
+                      return (
+                        <div className="md:col-span-2 lg:col-span-4 p-4 rounded-2xl border border-indigo-200/80 dark:border-indigo-500/20 bg-indigo-50/50 dark:bg-indigo-950/15 space-y-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <ShieldCheck className={`w-4 h-4 ${prereqValidation.valid || newPrereqOverride ? 'text-emerald-600 dark:text-emerald-400' : 'text-indigo-600 dark:text-indigo-400'}`} />
+                              <span className="text-xs font-bold text-slate-900 dark:text-white">
+                                {prereqMeta.isAdvanced ? 'Advanced Course Prerequisite Validation' : 'Course Prerequisite Validation'}
+                              </span>
+                            </div>
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                              prereqMeta.isAdvanced ? 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300' : 'bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300'
+                            }`}>
+                              {prereqMeta.level} Level
+                            </span>
+                          </div>
+
+                          {prereqMeta.prerequisiteNotes && (
+                            <p className="text-[11px] text-slate-600 dark:text-zinc-300 bg-white/80 dark:bg-black/20 px-3 py-2 rounded-xl border border-slate-200/70 dark:border-white/5">
+                              {prereqMeta.prerequisiteNotes}
+                            </p>
+                          )}
+
+                          {prereqMeta.prerequisiteCourses.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="text-[11px] font-bold text-slate-600 dark:text-zinc-300 mr-1">Required:</span>
+                              {prereqMeta.prerequisiteCourses.map(reqC => {
+                                const met = ownedLower.has(reqC.trim().toLowerCase());
+                                return (
+                                  <span
+                                    key={reqC}
+                                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-semibold border ${
+                                      met
+                                        ? 'bg-emerald-100/80 border-emerald-300 text-emerald-800 dark:bg-emerald-500/20 dark:border-emerald-500/30 dark:text-emerald-300'
+                                        : 'bg-amber-100/80 border-amber-300 text-amber-900 dark:bg-amber-500/20 dark:border-amber-500/30 dark:text-amber-300'
+                                    }`}
+                                  >
+                                    {met ? <CheckCircle2 className="w-3 h-3" /> : <AlertTriangle className="w-3 h-3" />}
+                                    {reqC}
+                                  </span>
+                                );
+                              })}
+                            </div>
+                          )}
+
+                          <div className="space-y-1.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <label className="text-[11px] font-bold text-slate-600 dark:text-zinc-300">
+                                Completed Prior Courses / Qualifications
+                              </label>
+                              {prereqMeta.prerequisiteQualification && (
+                                <span className={`text-[10px] font-bold ${prereqValidation.qualificationMet ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`}>
+                                  Min Qualification: {prereqMeta.prerequisiteQualification}
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="flex flex-wrap gap-1.5">
+                              {candidateCourses.map(optC => {
+                                const isKnown = knownCompleted.some(k => k.trim().toLowerCase() === optC.trim().toLowerCase());
+                                const isChecked = newCompletedCourses.some(c => c.trim().toLowerCase() === optC.trim().toLowerCase()) || isKnown;
+                                return (
+                                  <button
+                                    key={optC}
+                                    type="button"
+                                    disabled={isKnown}
+                                    onClick={() => {
+                                      setNewPrereqError('');
+                                      setNewCompletedCourses(prev =>
+                                        prev.some(c => c.trim().toLowerCase() === optC.trim().toLowerCase())
+                                          ? prev.filter(c => c.trim().toLowerCase() !== optC.trim().toLowerCase())
+                                          : [...prev, optC]
+                                      );
+                                    }}
+                                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition cursor-pointer flex items-center gap-1 ${
+                                      isChecked
+                                        ? 'bg-emerald-600 text-white border-emerald-600'
+                                        : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-zinc-300 border-slate-200 dark:border-slate-700 hover:border-indigo-400'
+                                    }`}
+                                  >
+                                    {isChecked && <Check className="w-3 h-3" />}
+                                    {optC}
+                                  </button>
+                                );
+                              })}
+                            </div>
+
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-2 pt-1">
+                              <div className="flex gap-1.5">
+                                <input
+                                  type="text"
+                                  value={newCustomPrereqCourse}
+                                  onChange={e => setNewCustomPrereqCourse(e.target.value)}
+                                  placeholder="Add prior completed course..."
+                                  className="flex-1 min-w-0 px-3 py-1.5 text-xs border border-slate-200 dark:border-slate-800 rounded-xl bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const clean = newCustomPrereqCourse.trim();
+                                    if (!clean) return;
+                                    setNewPrereqError('');
+                                    setNewCompletedCourses(prev =>
+                                      prev.some(c => c.trim().toLowerCase() === clean.toLowerCase()) ? prev : [...prev, clean]
+                                    );
+                                    setNewCustomPrereqCourse('');
+                                  }}
+                                  className="px-3 py-1.5 bg-slate-800 hover:bg-black text-white rounded-xl text-xs font-bold cursor-pointer"
+                                >
+                                  Add
+                                </button>
+                              </div>
+
+                              <select
+                                value=""
+                                onChange={e => {
+                                  if (e.target.value) {
+                                    setNewLastQualification(e.target.value);
+                                    setNewPrereqError('');
+                                  }
+                                }}
+                                className="px-3 py-1.5 text-xs border border-slate-200 dark:border-slate-800 rounded-xl bg-white dark:bg-slate-900 text-slate-700 dark:text-zinc-200"
+                              >
+                                <option value="">Quick-fill Qualification Tier...</option>
+                                {QUALIFICATION_OPTIONS.filter(q => q.value !== '').map(q => (
+                                  <option key={q.value} value={q.value}>{q.label}</option>
+                                ))}
+                              </select>
+                            </div>
+                          </div>
+
+                          {['admin', 'sub-admin'].includes(currentUser.role) && (
+                            <label className="flex items-center gap-2 text-[11px] font-semibold text-slate-700 dark:text-zinc-300 cursor-pointer select-none pt-1">
+                              <input
+                                type="checkbox"
+                                checked={newPrereqOverride}
+                                onChange={e => {
+                                  setNewPrereqOverride(e.target.checked);
+                                  setNewPrereqError('');
+                                }}
+                                className="w-3.5 h-3.5 rounded text-amber-500 focus:ring-amber-500/30 cursor-pointer"
+                              />
+                              Admin Override: Approve enrollment in this advanced course even if prerequisites are pending
+                            </label>
+                          )}
+
+                          {newPrereqError && (
+                            <p className="text-xs font-bold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 px-3 py-2 rounded-xl">
+                              {newPrereqError}
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </>
                 )}
 
@@ -1647,6 +1905,10 @@ export default function EnrollmentManager({
                                 setEditPassword(student.password || '');
                                 setEditBatch(student.batch || 'Batch A');
                                 setEditCourse(student.course || '');
+                                setEditCompletedCourses(student.completedCourses || []);
+                                setEditCustomPrereqCourse('');
+                                setEditPrereqOverride(false);
+                                setEditPrereqError('');
                                 setEditPaymentStatus(student.paymentStatus || 'pending');
                                 setEditPhoneError('');
                                 setEditFatherPhoneError('');
@@ -2105,6 +2367,33 @@ export default function EnrollmentManager({
                     ['instructor', 'sub-admin', 'admin'].includes(editRole);
 
                   const nextRole: UserRole = canReassignRole ? editRole : editingStudent.role;
+                  const editPrereqMeta =
+                    nextRole === 'student' && editCourse
+                      ? getCoursePrerequisiteMeta(editCourse, editBatch, courses, masterCourses)
+                      : null;
+                  const editKnownCompleted =
+                    nextRole === 'student'
+                      ? getKnownStudentCompletedCourses(editEmail, students.filter(s => s.id !== editingStudent.id), registrationRequests, courses)
+                      : [];
+                  const mergedEditCompleted = Array.from(
+                    new Set([...editKnownCompleted, ...editCompletedCourses].map(c => c.trim()).filter(Boolean))
+                  );
+                  const canEditOverride = ['admin', 'sub-admin'].includes(currentUser.role) && editPrereqOverride;
+
+                  if (editPrereqMeta?.hasPrerequisites && !canEditOverride) {
+                    const prereqCheck = validateStudentPrerequisites({
+                      meta: editPrereqMeta,
+                      declaredCompletedCourses: editCompletedCourses,
+                      knownCompletedCourses: editKnownCompleted,
+                      lastQualification: editLastQualification,
+                      prerequisiteConfirmed: true,
+                    });
+                    if (!prereqCheck.valid) {
+                      setEditPrereqError(prereqCheck.errors[0]);
+                      return;
+                    }
+                  }
+                  setEditPrereqError('');
 
                   const baseUpdated: UserAccount = {
                     ...editingStudent,
@@ -2124,6 +2413,8 @@ export default function EnrollmentManager({
                     password: editPassword.trim() || undefined,
                     batch: editBatch,
                     course: editCourse || undefined,
+                    completedCourses: mergedEditCompleted.length > 0 ? mergedEditCompleted : undefined,
+                    prerequisiteVerified: editPrereqMeta?.hasPrerequisites ? true : editingStudent.prerequisiteVerified,
                     specialization: editSpecialization.trim() || (nextRole === 'instructor' ? 'General Mentor / Coach' : undefined),
                     canPublishCourses: nextRole === 'instructor' ? editInstructorCanPublish : editingStudent.canPublishCourses,
                   };
@@ -2377,6 +2668,8 @@ export default function EnrollmentManager({
                       value={editCourse && editBatch ? `${editCourse}::${editBatch}` : editCourse || ''}
                       onChange={e => {
                         const val = e.target.value;
+                        setEditPrereqError('');
+                        setEditPrereqOverride(false);
                         if (val.includes('::')) {
                           const [cName, cBatch] = val.split('::');
                           setEditCourse(cName);
@@ -2389,11 +2682,160 @@ export default function EnrollmentManager({
                       className="w-full px-3 py-2 bg-slate-50 dark:bg-[#070708] border border-slate-200 dark:border-white/5 rounded-xl text-slate-805 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500"
                     >
                       <option value="">-- No Enrolled Course/Optional --</option>
-                      {courses.filter(c => c.status === 'upcoming' || c.status === 'ongoing').map(c => (
-                        <option key={c.id} value={`${c.name}::${c.batchNumber || ''}`}>{c.name} (Batch: {c.batchNumber || 'stb_001'}){c.status === 'ongoing' ? ' [Ongoing]' : ''}</option>
-                      ))}
+                      {courses.filter(c => c.status === 'upcoming' || c.status === 'ongoing').map(c => {
+                        const pMeta = getCoursePrerequisiteMeta(c.name, c.batchNumber, courses, masterCourses);
+                        const lvlTag = pMeta.level !== 'beginner' ? ` [${pMeta.level === 'advanced' ? 'Advanced' : 'Intermediate'}]` : '';
+                        return (
+                          <option key={c.id} value={`${c.name}::${c.batchNumber || ''}`}>
+                            {c.name}{lvlTag} (Batch: {c.batchNumber || 'stb_001'}){c.status === 'ongoing' ? ' [Ongoing]' : ''}
+                          </option>
+                        );
+                      })}
                     </select>
                   </div>
+
+                  {editCourse && (() => {
+                    const prereqMeta = getCoursePrerequisiteMeta(editCourse, editBatch, courses, masterCourses);
+                    if (!prereqMeta.hasPrerequisites) return null;
+                    const knownCompleted = getKnownStudentCompletedCourses(
+                      editEmail,
+                      students.filter(s => s.id !== editingStudent.id),
+                      registrationRequests,
+                      courses
+                    );
+                    const prereqValidation = validateStudentPrerequisites({
+                      meta: prereqMeta,
+                      declaredCompletedCourses: editCompletedCourses,
+                      knownCompletedCourses: knownCompleted,
+                      lastQualification: editLastQualification,
+                      prerequisiteConfirmed: true,
+                    });
+                    const ownedLower = new Set(
+                      [...knownCompleted, ...editCompletedCourses].map(c => c.trim().toLowerCase()).filter(Boolean)
+                    );
+                    const candidateCourses = Array.from(
+                      new Set([
+                        ...prereqMeta.prerequisiteCourses,
+                        ...courses.map(c => c.name.trim()).filter(n => n && n.toLowerCase() !== editCourse.trim().toLowerCase()),
+                        ...masterCourses.map(m => m.name.trim()).filter(n => n && n.toLowerCase() !== editCourse.trim().toLowerCase()),
+                        ...(prereqMeta.prerequisiteCourses.length === 0 ? ['Foundational / Equivalent Track Completed'] : []),
+                        ...editCompletedCourses,
+                      ])
+                    );
+
+                    return (
+                      <div className="md:col-span-2 p-3.5 rounded-2xl border border-indigo-200/70 dark:border-indigo-500/20 bg-indigo-50/40 dark:bg-indigo-950/15 space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                            <ShieldCheck className={`w-4 h-4 ${prereqValidation.valid || editPrereqOverride ? 'text-emerald-500' : 'text-indigo-500'}`} />
+                            Course Prerequisite Validation ({prereqMeta.level})
+                          </span>
+                          {prereqMeta.prerequisiteQualification && (
+                            <span className={`text-[10px] font-bold ${prereqValidation.qualificationMet ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`}>
+                              Min: {prereqMeta.prerequisiteQualification}
+                            </span>
+                          )}
+                        </div>
+
+                        {prereqMeta.prerequisiteCourses.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5">
+                            {prereqMeta.prerequisiteCourses.map(reqC => {
+                              const met = ownedLower.has(reqC.trim().toLowerCase());
+                              return (
+                                <span
+                                  key={reqC}
+                                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-semibold border ${
+                                    met
+                                      ? 'bg-emerald-100/80 border-emerald-300 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300'
+                                      : 'bg-amber-100/80 border-amber-300 text-amber-900 dark:bg-amber-500/20 dark:text-amber-300'
+                                  }`}
+                                >
+                                  {met ? <CheckCircle2 className="w-3 h-3" /> : <AlertTriangle className="w-3 h-3" />}
+                                  {reqC}
+                                </span>
+                              );
+                            })}
+                          </div>
+                        )}
+
+                        <div className="flex flex-wrap gap-1.5">
+                          {candidateCourses.map(optC => {
+                            const isKnown = knownCompleted.some(k => k.trim().toLowerCase() === optC.trim().toLowerCase());
+                            const isChecked = editCompletedCourses.some(c => c.trim().toLowerCase() === optC.trim().toLowerCase()) || isKnown;
+                            return (
+                              <button
+                                key={optC}
+                                type="button"
+                                disabled={isKnown}
+                                onClick={() => {
+                                  setEditPrereqError('');
+                                  setEditCompletedCourses(prev =>
+                                    prev.some(c => c.trim().toLowerCase() === optC.trim().toLowerCase())
+                                      ? prev.filter(c => c.trim().toLowerCase() !== optC.trim().toLowerCase())
+                                      : [...prev, optC]
+                                  );
+                                }}
+                                className={`px-2 py-1 rounded-lg text-[11px] font-semibold border transition cursor-pointer flex items-center gap-1 ${
+                                  isChecked
+                                    ? 'bg-emerald-600 text-white border-emerald-600'
+                                    : 'bg-white dark:bg-[#070708] text-slate-700 dark:text-zinc-300 border-slate-200 dark:border-white/10'
+                                }`}
+                              >
+                                {isChecked && <Check className="w-3 h-3" />}
+                                {optC}
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        <div className="flex gap-1.5">
+                          <input
+                            type="text"
+                            value={editCustomPrereqCourse}
+                            onChange={e => setEditCustomPrereqCourse(e.target.value)}
+                            placeholder="Add prior course completed..."
+                            className="flex-1 px-3 py-1.5 text-xs bg-white dark:bg-[#070708] border border-slate-200 dark:border-white/10 rounded-xl text-slate-800 dark:text-gray-100"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const clean = editCustomPrereqCourse.trim();
+                              if (!clean) return;
+                              setEditPrereqError('');
+                              setEditCompletedCourses(prev =>
+                                prev.some(c => c.trim().toLowerCase() === clean.toLowerCase()) ? prev : [...prev, clean]
+                              );
+                              setEditCustomPrereqCourse('');
+                            }}
+                            className="px-3 py-1.5 bg-slate-800 hover:bg-black text-white rounded-xl text-xs font-bold cursor-pointer"
+                          >
+                            Add
+                          </button>
+                        </div>
+
+                        {['admin', 'sub-admin'].includes(currentUser.role) && (
+                          <label className="flex items-center gap-2 text-[11px] font-semibold text-slate-700 dark:text-zinc-300 cursor-pointer select-none">
+                            <input
+                              type="checkbox"
+                              checked={editPrereqOverride}
+                              onChange={e => {
+                                setEditPrereqOverride(e.target.checked);
+                                setEditPrereqError('');
+                              }}
+                              className="w-3.5 h-3.5 rounded text-amber-500 cursor-pointer"
+                            />
+                            Admin Override: Save course enrollment without full prerequisite match
+                          </label>
+                        )}
+
+                        {editPrereqError && (
+                          <p className="text-xs font-bold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 px-3 py-1.5 rounded-xl">
+                            {editPrereqError}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })()}
                   </>
                   )}
 
