@@ -1433,14 +1433,14 @@ export default function HomePage({ isDark, onEnterPortal, courses = [], onNaviga
                 <Bookmark className="w-3.5 h-3.5 text-red-500" /> Curated Syllabus Pathways
               </div>
               <h2 className="text-3xl sm:text-4xl font-sans font-black text-[#1D1D1F] tracking-tight leading-tight">
-                Our Interactive Cohort Programs
+                Our Interactive Curriculum
               </h2>
               <p className="text-sm text-slate-600 mt-2 leading-relaxed">
                 Click on any course card below to view its month-by-month evolution roadmap, batch timings, and curriculum scope instantly.
               </p>
             </div>
             
-            <div className="flex gap-4 sm:gap-8 shrink-0 bg-slate-50 p-4 rounded-2xl border border-slate-200/60 shadow-xs">
+            <div className="flex gap-4 sm:gap-8 shrink-0 bg-transparent p-4 rounded-2xl border border-slate-200/60 shadow-xs">
               <div>
                 <div className="text-xs text-slate-500 font-medium">Available Pathways</div>
                 <div className="text-lg font-bold text-[#1D1D1F] mt-0.5">6 Core Tracks</div>

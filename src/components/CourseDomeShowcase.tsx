@@ -204,7 +204,7 @@ export const CourseDomeShowcase: React.FC<CourseDomeShowcaseProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div className="flex items-center gap-2.5">
             <h3 className="text-md font-bold text-[#1D1D1F] dark:text-white tracking-tight">
-              Interactive Cohort Dome
+              Syllabus & Curriculum
             </h3>
             <span className="text-[9.5px] bg-transparent border border-indigo-500/40 text-indigo-600 dark:text-indigo-400 font-bold px-2.5 py-0.5 rounded-md uppercase tracking-wider">
               {count} {count === 1 ? 'Course' : 'Cohorts'}
