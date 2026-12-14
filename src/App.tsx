@@ -92,7 +92,9 @@ import {
   filterProgressRecordsForUser,
   filterSchedulesForUser,
   filterStudentsForUser,
-  filterUsersForUser
+  filterUsersForUser,
+  isScheduleDateOnOrAfterJoinedDate,
+  isScheduleVisibleToInstructor
 } from './utils/courseAccess';
 import learnoraOnboardingImg from './assets/images/learnora_onboarding_1784966250477.jpg';
 import admissionHeroImg from './assets/images/admission_hero_1781153839906.png';
@@ -251,41 +253,6 @@ const getSubjectIconObj = (subject?: string) => {
     return { icon: Users, color: 'text-rose-600 dark:text-rose-400', bg: 'bg-rose-500/10 dark:bg-rose-500/20' };
   }
   return { icon: Calendar, color: 'text-slate-500 dark:text-slate-400', bg: 'bg-slate-500/10 dark:bg-slate-500/20' };
-};
-
-const isScheduleDateOnOrAfterJoinedDate = (scheduleDate: string, joinedDateStr: string | undefined): boolean => {
-  if (!joinedDateStr) return true;
-  try {
-    const sDate = new Date(scheduleDate + 'T00:00:00');
-    let jDate: Date;
-    if (joinedDateStr.includes('-')) {
-      const parts = joinedDateStr.split('-');
-      if (parts[0].length === 4) {
-        jDate = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10), 0, 0, 0, 0);
-      } else {
-        jDate = new Date(joinedDateStr);
-      }
-    } else if (joinedDateStr.includes('/')) {
-      const parts = joinedDateStr.split('/');
-      if (parts[2]?.length === 4) {
-        jDate = new Date(parseInt(parts[2], 10), parseInt(parts[0], 10) - 1, parseInt(parts[1], 10), 0, 0, 0, 0);
-      } else if (parts[0]?.length === 4) {
-        jDate = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10), 0, 0, 0, 0);
-      } else {
-        jDate = new Date(joinedDateStr);
-      }
-    } else {
-      jDate = new Date(joinedDateStr);
-    }
-    
-    sDate.setHours(0, 0, 0, 0);
-    jDate.setHours(0, 0, 0, 0);
-    
-    if (isNaN(sDate.getTime()) || isNaN(jDate.getTime())) return true;
-    return sDate.getTime() >= jDate.getTime();
-  } catch (e) {
-    return true;
-  }
 };
 
 type AppTab = 'dashboard' | 'enrollments' | 'schedule' | 'lectures' | 'courses-directory' | 'progress' | 'reports' | 'backup' | 'inbox' | 'profile' | 'assignment-pipeline' | 'assignment-tracker' | 'evolution-pipeline' | 'voice-notes' | 'google-meet' | 'google-classroom';
@@ -1931,10 +1898,14 @@ function AppContent() {
   };
 
   const handleAddClass = (classData: Omit<ClassSchedule, 'id' | 'enrolledStudentIds'>) => {
+    const nowIso = new Date().toISOString();
     const newClass: ClassSchedule = {
       ...classData,
       id: generateUniqueId('class'),
-      enrolledStudentIds: []
+      enrolledStudentIds: [],
+      createdById: currentUser?.id,
+      createdAt: nowIso,
+      assignedAt: nowIso
     };
     setSchedules(prev => [...prev, newClass]);
 
@@ -1952,7 +1923,18 @@ function AppContent() {
   };
 
   const handleUpdateClass = (updatedClass: ClassSchedule) => {
-    setSchedules(prev => prev.map(cl => cl.id === updatedClass.id ? updatedClass : cl));
+    setSchedules(prev =>
+      prev.map(cl => {
+        if (cl.id !== updatedClass.id) return cl;
+        const reassigned = cl.instructorId !== updatedClass.instructorId;
+        return {
+          ...updatedClass,
+          assignedAt: reassigned ? new Date().toISOString() : (updatedClass.assignedAt ?? cl.assignedAt),
+          createdAt: updatedClass.createdAt ?? cl.createdAt,
+          createdById: updatedClass.createdById ?? cl.createdById
+        };
+      })
+    );
 
     const notif: AppNotification = {
       id: generateUniqueId('notif'),
@@ -4347,28 +4329,7 @@ function AppContent() {
                           )}
                         </div>
 
-                        {!needsExam ? (
-                          <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 text-left space-y-2.5 shadow-xs">
-                            <div className="flex items-center text-emerald-900 font-bold text-xs">
-                              Direct Enrollment — No Exam Required
-                            </div>
-                            <p className="text-xs text-emerald-800/80 leading-relaxed font-medium">
-                              Your chosen course does not require an entrance exam, so your enrollment has been approved immediately and credentials were sent to <strong className="text-emerald-950 font-bold">{fastRegSuccess.email}</strong>.
-                            </p>
-                            {enrolledAccount && (
-                              <div className="bg-white border border-emerald-200/80 rounded-xl p-3 space-y-1 text-[11px] font-mono text-slate-700">
-                                <div className="flex justify-between gap-2">
-                                  <span className="text-slate-500">Username:</span>
-                                  <span className="font-bold text-slate-900 truncate">{enrolledAccount.username}</span>
-                                </div>
-                                <div className="flex justify-between gap-2">
-                                  <span className="text-slate-500">Password:</span>
-                                  <span className="font-bold text-slate-900">{enrolledAccount.password}</span>
-                                </div>
-                              </div>
-                            )}
-                          </div>
-                        ) : (
+                        {needsExam && (
                           <div className="bg-white border border-slate-200 rounded-2xl p-4 text-left space-y-2 shadow-xs">
                             <div className="flex items-center text-slate-900 font-bold text-xs">
                               {meta.examConfig?.examTitle || 'Course Admission Exam Required'}
@@ -6791,71 +6752,8 @@ function AppContent() {
 
                   {currentUser.role === 'instructor' && (
                     <>
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
-                        <div className="bg-white dark:bg-[#0B0C10] border border-slate-200/80 dark:border-white/10 rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow">
-                          <p className="text-sm text-slate-500 dark:text-gray-400 font-medium">Live Sessions</p>
-                          <p className="text-3xl font-semibold text-slate-900 dark:text-white mt-2 mb-4">
-                            {instructorScopedSchedules.filter(s => s.instructorId === currentUser.id && s.status === 'scheduled').length}
-                          </p>
-                          <button onClick={() => setActiveTab('schedule')} className="text-[13px] font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center gap-1 transition-colors animate-pulseFast cursor-pointer">
-                            Manage schedule <ChevronRight className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-
-                        <div className="bg-white dark:bg-[#0B0C10] border border-slate-200/80 dark:border-white/10 rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow">
-                          <p className="text-sm text-slate-500 dark:text-gray-400 font-medium">Evaluations Logged</p>
-                          <p className="text-3xl font-semibold text-slate-900 dark:text-white mt-2 mb-4">
-                            {instructorScopedProgressRecords.filter(r => r.instructorId === currentUser.id).length}
-                          </p>
-                          <button onClick={() => setActiveTab('progress')} className="text-[13px] font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center gap-1 transition-colors cursor-pointer">
-                            Open gradebook <ChevronRight className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-
-                        <div className="bg-white dark:bg-[#0B0C10] border border-amber-500/25 dark:border-amber-500/20 rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow">
-                          <div className="flex items-center justify-between gap-2">
-                            <p className="text-sm text-slate-500 dark:text-gray-400 font-medium">Assigned Courses</p>
-                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                              canUserPublishCourses(currentUser)
-                                ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20'
-                                : 'bg-slate-100 text-slate-600 dark:bg-white/5 dark:text-zinc-400 border-slate-200 dark:border-white/10'
-                            }`}>
-                              {canUserPublishCourses(currentUser) ? 'Publish Permitted' : 'Publish Locked'}
-                            </span>
-                          </div>
-                          <p className="text-3xl font-semibold text-slate-900 dark:text-white mt-2 mb-4">
-                            {instructorScopedCourses.length}
-                          </p>
-                          <div className="flex items-center justify-between gap-2">
-                            {canUserPublishCourses(currentUser) ? (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setActiveTab('schedule');
-                                  setScheduleShowCourseDashboard(true);
-                                  setScheduleShowAddForm(false);
-                                  setScheduleShowBatchManager(false);
-                                }}
-                                className="text-[13px] font-bold text-amber-600 dark:text-amber-400 hover:text-amber-700 dark:hover:text-amber-300 flex items-center gap-1 transition-colors cursor-pointer"
-                              >
-                                Publish / Manage <ChevronRight className="w-3.5 h-3.5" />
-                              </button>
-                            ) : (
-                              <span className="text-[12px] text-slate-400 dark:text-zinc-500">Assigned courses only</span>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => setActiveTab('courses-directory')}
-                              className="text-[12px] font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
-                            >
-                              Directory
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-
                       {/* Your Schedule Section */}
-                      <div className="space-y-4 pt-4 font-sans mb-8">
+                      <div className="space-y-4 font-sans mb-8">
                         <div className="border border-slate-200 dark:border-white/10 rounded-2xl bg-white dark:bg-[#070708] p-4 md:p-6 shadow-sm">
                           <div className="space-y-6">
                             {/* Premium Header */}
@@ -6913,7 +6811,10 @@ function AppContent() {
                                 const dayNum = d.getDate();
 
                                 const daySchedules = instructorScopedSchedules.filter(s => {
-                                  return s.date === dateStr && s.instructorId === currentUser.id;
+                                  return (
+                                    s.date === dateStr &&
+                                    isScheduleVisibleToInstructor(s, currentUser)
+                                  );
                                 });
 
                                 return (
@@ -7086,7 +6987,7 @@ function AppContent() {
                       {(() => {
                         const instructorCompleted = instructorScopedSchedules
                           .filter(s => {
-                            if (s.instructorId !== currentUser.id) return false;
+                            if (!isScheduleVisibleToInstructor(s, currentUser)) return false;
                             const [ch, cm] = s.time.split(':').map(Number);
                             const classStart = new Date(`${s.date}T${String(ch || 0).padStart(2, '0')}:${String(cm || 0).padStart(2, '0')}:00`);
                             const isTimeOver = ((new Date().getTime() - classStart.getTime()) / (1000 * 60)) > Number(s.duration || 60);

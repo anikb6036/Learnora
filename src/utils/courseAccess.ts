@@ -19,6 +19,67 @@ export function normalizeBatchToken(val?: string | null): string {
   return clean;
 }
 
+export function isScheduleDateOnOrAfterJoinedDate(
+  scheduleDate: string,
+  joinedDateStr?: string
+): boolean {
+  if (!joinedDateStr || !scheduleDate) return true;
+  try {
+    const sDate = new Date(`${scheduleDate}T00:00:00`);
+    let jDate: Date;
+    const trimmedJoined = joinedDateStr.trim();
+
+    if (trimmedJoined.includes('-') && !trimmedJoined.includes('T')) {
+      const parts = trimmedJoined.split('-');
+      if (parts[0].length === 4) {
+        jDate = new Date(
+          parseInt(parts[0], 10),
+          parseInt(parts[1], 10) - 1,
+          parseInt(parts[2], 10),
+          0,
+          0,
+          0,
+          0
+        );
+      } else {
+        jDate = new Date(trimmedJoined);
+      }
+    } else if (trimmedJoined.includes('/')) {
+      const parts = trimmedJoined.split('/');
+      if (parts[2]?.length === 4) {
+        const first = parseInt(parts[0], 10);
+        const second = parseInt(parts[1], 10);
+        const year = parseInt(parts[2], 10);
+        const monthIndex = first > 12 ? second - 1 : first - 1;
+        const day = first > 12 ? first : second;
+        jDate = new Date(year, monthIndex, day, 0, 0, 0, 0);
+      } else if (parts[0]?.length === 4) {
+        jDate = new Date(
+          parseInt(parts[0], 10),
+          parseInt(parts[1], 10) - 1,
+          parseInt(parts[2], 10),
+          0,
+          0,
+          0,
+          0
+        );
+      } else {
+        jDate = new Date(trimmedJoined);
+      }
+    } else {
+      jDate = new Date(trimmedJoined);
+    }
+
+    sDate.setHours(0, 0, 0, 0);
+    jDate.setHours(0, 0, 0, 0);
+
+    if (isNaN(sDate.getTime()) || isNaN(jDate.getTime())) return true;
+    return sDate.getTime() >= jDate.getTime();
+  } catch {
+    return true;
+  }
+}
+
 export function isCourseAssignedToInstructor(
   course: { assignedInstructorIds?: string[]; createdByInstructorId?: string } | null | undefined,
   instructorId?: string | null
@@ -131,28 +192,30 @@ function doesRecordMatchCourseAndBatch(
   return isBatchMatch(batchRef, course);
 }
 
+export function isScheduleVisibleToInstructor(
+  cl: ClassSchedule,
+  instructor?: UserAccount | null
+): boolean {
+  if (!instructor || instructor.role !== 'instructor') return true;
+  const isAssignedToMe =
+    cl.instructorId === instructor.id ||
+    (!cl.instructorId && cl.createdById === instructor.id);
+  if (!isAssignedToMe) return false;
+
+  const actionDate = (cl.assignedAt || cl.createdAt || '').split('T')[0];
+  return (
+    isScheduleDateOnOrAfterJoinedDate(cl.date, instructor.joinedDate) ||
+    (Boolean(actionDate) && isScheduleDateOnOrAfterJoinedDate(actionDate, instructor.joinedDate))
+  );
+}
+
 export function filterSchedulesForUser(
   schedules: ClassSchedule[],
-  allCourses: Course[],
+  _allCourses: Course[],
   currentUser?: UserAccount | null
 ): ClassSchedule[] {
   if (!currentUser || currentUser.role !== 'instructor') return schedules;
-  return schedules.filter(cl => {
-    if (!cl.course || cl.course === 'All') {
-      return cl.instructorId === currentUser.id;
-    }
-    const exactCourseMatches = allCourses.filter(c =>
-      doesRecordMatchCourseAndBatch(cl.course, cl.batch, c)
-    );
-    if (exactCourseMatches.length > 0) {
-      return exactCourseMatches.some(c => isCourseAssignedToInstructor(c, currentUser.id));
-    }
-    const nameMatches = allCourses.filter(c => isCourseNameMatch(cl.course!, c));
-    if (nameMatches.length > 0 && (!cl.batch || cl.batch === 'All')) {
-      return nameMatches.some(c => isCourseAssignedToInstructor(c, currentUser.id));
-    }
-    return false;
-  });
+  return schedules.filter(cl => isScheduleVisibleToInstructor(cl, currentUser));
 }
 
 export function filterProgressRecordsForUser(

@@ -1079,7 +1079,7 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
   return (
     <div className="space-y-6 text-left animate-fadeIn">
       {/* Upper Pipeline Type Selector */}
-      <div className="bg-slate-100 dark:bg-zinc-900/60 p-1.5 rounded-2xl flex border border-slate-200/50 dark:border-white/5 max-w-md mx-auto shadow-xs">
+      <div className="bg-transparent dark:bg-transparent p-1.5 rounded-2xl flex border border-slate-200/80 dark:border-white/10 max-w-md mx-auto">
         <button
           type="button"
           onClick={() => setSelectedTrack('assignment')}
@@ -1107,9 +1107,9 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
       </div>
 
       {/* Main Context Card */}
-      <div className="bg-white dark:bg-[#111112] max-w-7xl mx-auto rounded-3xl border border-slate-200/80 dark:border-white/5 p-6 md:p-8 space-y-6 shadow-sm">
+      <div className="bg-transparent dark:bg-transparent max-w-7xl mx-auto rounded-3xl border border-slate-200/80 dark:border-white/10 p-6 md:p-8 space-y-6">
         {/* Title Block */}
-        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border-b border-slate-100 dark:border-white/5 pb-5">
+        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border-b border-slate-200/70 dark:border-white/10 pb-5">
           <div>
             <h1 className="text-xl font-bold font-sans text-slate-900 dark:text-white flex items-center gap-2.5">
               {selectedTrack === 'assignment' ? (
@@ -1132,7 +1132,7 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
           </div>
 
           {/* Action Tabs Selector */}
-          <div className="flex bg-slate-50 dark:bg-[#070708] border border-slate-200/60 dark:border-white/5 p-1 rounded-xl">
+          <div className="flex bg-transparent dark:bg-transparent border border-slate-200/80 dark:border-white/10 p-1 rounded-xl">
             <button
               onClick={() => setPipelineTab('bank')}
               className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition ${
@@ -1183,20 +1183,20 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
               className="space-y-6"
             >
               {/* Filter Toolbar */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 dark:bg-zinc-950 p-4 rounded-2xl border border-slate-205 dark:border-white/5">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-transparent dark:bg-transparent p-4 rounded-2xl border border-slate-200 dark:border-white/10">
                 <div className="relative">
                   <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 w-4 h-4" />
                   <input
                     type="text"
                     placeholder="Search template title, content..."
-                    className="w-full pl-10 pr-4 py-2 text-xs rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-zinc-900 focus:outline-none text-slate-800 dark:text-zinc-200"
+                    className="w-full pl-10 pr-4 py-2 text-xs rounded-xl border border-slate-200 dark:border-white/10 bg-transparent dark:bg-transparent focus:outline-none text-slate-800 dark:text-zinc-200"
                     value={bankSearch}
                     onChange={e => setBankSearch(e.target.value)}
                   />
                 </div>
                 <div>
                   <select
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-zinc-900 text-slate-800 dark:text-zinc-200"
+                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-white/10 bg-transparent dark:bg-transparent text-slate-800 dark:text-zinc-200"
                     value={bankCourseFilter}
                     onChange={e => setBankCourseFilter(e.target.value)}
                   >
@@ -1207,7 +1207,7 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                 {selectedTrack === 'assignment' && (
                   <div>
                     <select
-                      className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-zinc-900 text-slate-800 dark:text-zinc-200"
+                      className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-white/10 bg-transparent dark:bg-transparent text-slate-800 dark:text-zinc-200"
                       value={bankBatchFilter}
                       onChange={e => setBankBatchFilter(e.target.value)}
                     >
@@ -1236,7 +1236,7 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
 
               {/* List Cards */}
               {filteredTemplates.length === 0 ? (
-                <div className="py-16 text-center border border-dashed border-slate-200 dark:border-white/5 rounded-2xl bg-slate-50/50 dark:bg-[#070708]/40">
+                <div className="py-16 text-center border border-dashed border-slate-200 dark:border-white/10 rounded-2xl bg-transparent dark:bg-transparent">
                   <Database className="w-12 h-12 text-slate-300 dark:text-slate-700 mx-auto mb-3" />
                   <p className="text-xs text-slate-500 dark:text-slate-400 font-bold">No Templates Found</p>
                   <p className="text-[10px] text-slate-400 mt-1">Create a new reusable curriculum blueprint template to get started.</p>
@@ -1246,7 +1246,7 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                   {filteredTemplates.map(item => (
                     <div
                       key={item.id}
-                      className="p-5 bg-white dark:bg-[#151517] border border-slate-200/60 dark:border-white/5 rounded-2xl flex flex-col justify-between hover:border-amber-500/20 transition-all shadow-2xs group relative overflow-hidden"
+                      className="p-5 bg-transparent dark:bg-transparent border border-slate-200/80 dark:border-white/10 rounded-2xl flex flex-col justify-between hover:border-amber-500/30 transition-all group relative overflow-hidden"
                     >
                       {deletingTemplateId === item.id && (
                         <div className="absolute inset-0 bg-slate-950/98 flex flex-col justify-center items-center p-4 z-10 text-center animate-fadeIn">
@@ -1277,15 +1277,15 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                           <div className="space-y-2 min-w-0 flex-1">
                             {/* Meta Badges */}
                             <div className="flex flex-wrap gap-1.5">
-                              <span className="px-1.5 py-0.5 bg-slate-100 dark:bg-white/5 text-slate-500 dark:text-zinc-400 text-[9px] font-bold rounded uppercase">
+                              <span className="px-1.5 py-0.5 bg-transparent border border-slate-200 dark:border-white/10 text-slate-500 dark:text-zinc-400 text-[9px] font-bold rounded uppercase">
                                 {item.course}
                               </span>
                               {'batch' in item && item.batch && (
-                                <span className="px-1.5 py-0.5 bg-amber-500/15 text-amber-600 dark:text-amber-400 text-[9px] font-bold rounded uppercase">
+                                <span className="px-1.5 py-0.5 bg-transparent border border-amber-500/30 text-amber-600 dark:text-amber-400 text-[9px] font-bold rounded uppercase">
                                   {getBatchDisplayName(item.batch)}
                                 </span>
                               )}
-                              <span className="px-1.5 py-0.5 bg-blue-500/10 text-blue-600 dark:text-blue-400 text-[9px] font-bold rounded">
+                              <span className="px-1.5 py-0.5 bg-transparent border border-blue-500/30 text-blue-600 dark:text-blue-400 text-[9px] font-bold rounded">
                                 Month {item.month}
                               </span>
                             </div>
@@ -1298,14 +1298,14 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                           <div className="flex gap-1 shrink-0 opacity-100 md:opacity-0 group-hover:opacity-100 transition duration-150">
                             <button
                               onClick={() => selectedTrack === 'assignment' ? openAssignmentTemplateForm(item as AssignmentBankItem) : openEvoTemplateForm(item as EvolutionBankItem)}
-                              className="p-1.5 rounded bg-slate-50 dark:bg-white/5 hover:bg-slate-250 dark:hover:bg-white/10 text-slate-500"
+                              className="p-1.5 rounded bg-transparent border border-slate-200/70 dark:border-white/10 hover:bg-slate-200/40 dark:hover:bg-white/10 text-slate-500"
                               title="Edit blueprint"
                             >
                               <Pencil className="w-3.5 h-3.5" />
                             </button>
                             <button
                               onClick={() => setDeletingTemplateId(item.id)}
-                              className="p-1.5 rounded bg-slate-50 dark:bg-white/5 hover:bg-rose-500/10 text-rose-500"
+                              className="p-1.5 rounded bg-transparent border border-slate-200/70 dark:border-white/10 hover:bg-rose-500/10 text-rose-500"
                               title="Remove blueprint"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -1319,13 +1319,13 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
 
                         {/* Additional dynamic stats */}
                         {selectedTrack === 'assignment' ? (
-                          <div className="text-[10px] text-slate-400 flex items-center gap-3 bg-slate-50 dark:bg-zinc-900/60 p-2.5 rounded-xl">
+                          <div className="text-[10px] text-slate-400 flex items-center gap-3 bg-transparent border border-slate-200/70 dark:border-white/10 p-2.5 rounded-xl">
                             <span className="font-bold text-amber-600 dark:text-amber-400">Assignment Topic: { (item as AssignmentBankItem).syllabus || 'General Integration' }</span>
                             <span>•</span>
                             <span>Max Points: {(item as AssignmentBankItem).maxPoints}</span>
                           </div>
                         ) : (
-                          <div className="text-[10px] text-slate-400 bg-slate-50 dark:bg-zinc-900/60 p-2.5 rounded-xl space-y-1">
+                          <div className="text-[10px] text-slate-400 bg-transparent border border-slate-200/70 dark:border-white/10 p-2.5 rounded-xl space-y-1">
                             <div className="font-bold text-indigo-500 dark:text-indigo-400">Continuous Curriculum Checkpoints:</div>
                             <div className="grid grid-cols-2 gap-1 mt-1 text-[9px]">
                               <div className="truncate">W1: {(item as EvolutionBankItem).week1Title}</div>
@@ -1355,7 +1355,7 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
               exit={{ opacity: 0, y: -10 }}
               className="max-w-4xl mx-auto space-y-6"
             >
-              <div className="border border-slate-150 dark:border-white/10 rounded-2xl p-6 md:p-8 space-y-6">
+              <div className="bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 rounded-2xl p-6 md:p-8 space-y-6">
                 <div>
                   <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
                     <Send className="w-5 h-5 text-amber-500" />
@@ -1379,7 +1379,7 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                           setSelectedTrack(val);
                           setSelectedBankTemplateId('');
                         }}
-                        className="w-full bg-slate-50 dark:bg-zinc-900 border border-slate-205 dark:border-white/10 px-3 py-2.5 rounded-xl text-xs focus:ring-1 focus:ring-amber-500 font-bold text-amber-600 dark:text-amber-400"
+                        className="w-full bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 px-3 py-2.5 rounded-xl text-xs focus:ring-1 focus:ring-amber-500 font-bold text-amber-600 dark:text-amber-400"
                       >
                         <option value="assignment">📄 Syllabus Assignment</option>
                         <option value="evolution">📈 Continuous Evolution</option>
@@ -1392,7 +1392,7 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                       <select
                         value={selectedCourse}
                         onChange={e => handleCourseChangeInDeploy(e.target.value)}
-                        className="w-full bg-slate-50 dark:bg-zinc-900 border border-slate-205 dark:border-white/10 px-3 py-2.5 rounded-xl text-xs focus:ring-1 focus:ring-amber-500 font-medium text-slate-800 dark:text-zinc-200"
+                        className="w-full bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 px-3 py-2.5 rounded-xl text-xs focus:ring-1 focus:ring-amber-500 font-medium text-slate-800 dark:text-zinc-200"
                         required
                       >
                         <option value="">-- Choose Course --</option>
@@ -1406,7 +1406,7 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                       <select
                         value={selectedBatch}
                         onChange={e => setSelectedBatch(e.target.value)}
-                        className="w-full bg-slate-50 dark:bg-zinc-900 border border-slate-205 dark:border-white/10 px-3 py-2.5 rounded-xl text-xs focus:ring-1 focus:ring-amber-500 font-medium text-slate-800 dark:text-zinc-200"
+                        className="w-full bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 px-3 py-2.5 rounded-xl text-xs focus:ring-1 focus:ring-amber-500 font-medium text-slate-800 dark:text-zinc-200"
                         required
                         disabled={!selectedCourse}
                       >
@@ -1430,7 +1430,7 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                         <select
                           value={selectedMonthStr}
                           onChange={e => { setSelectedMonthStr(e.target.value); setSelectedBankTemplateId(''); }}
-                          className="w-full bg-slate-50 dark:bg-zinc-900 border border-slate-205 dark:border-white/10 px-3 py-2.5 rounded-xl text-xs focus:ring-1 focus:ring-amber-500 font-medium text-slate-800 dark:text-zinc-200"
+                          className="w-full bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 px-3 py-2.5 rounded-xl text-xs focus:ring-1 focus:ring-amber-500 font-medium text-slate-800 dark:text-zinc-200"
                         >
                           {['Month 1', 'Month 2', 'Month 3', 'Month 4', 'Month 5', 'Month 6'].map(m => <option key={m} value={m}>{m}</option>)}
                         </select>
@@ -1438,7 +1438,7 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                         <select
                           value={selectedMonthNum}
                           onChange={e => { setSelectedMonthNum(parseInt(e.target.value)); setSelectedBankTemplateId(''); }}
-                          className="w-full bg-slate-50 dark:bg-zinc-900 border border-slate-205 dark:border-white/10 px-3 py-2.5 rounded-xl text-xs focus:ring-1 focus:ring-amber-500 font-medium text-slate-800 dark:text-zinc-200"
+                          className="w-full bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 px-3 py-2.5 rounded-xl text-xs focus:ring-1 focus:ring-amber-500 font-medium text-slate-800 dark:text-zinc-200"
                         >
                           {[1, 2, 3, 4, 5, 6].map(num => <option key={num} value={num}>Month {num}</option>)}
                         </select>
@@ -1451,7 +1451,7 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                     <motion.div
                       initial={{ opacity: 0, y: -10 }}
                       animate={{ opacity: 1, y: 0 }}
-                      className="p-4 rounded-xl border bg-slate-50/50 dark:bg-zinc-950/40 border-slate-150 dark:border-white/5 space-y-2"
+                      className="p-4 rounded-xl border bg-transparent dark:bg-transparent border-slate-200 dark:border-white/10 space-y-2"
                     >
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
@@ -1465,7 +1465,7 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
-                        <div className={`p-3 rounded-xl border transition-all ${selectedTrack === 'assignment' ? 'bg-amber-500/10 border-amber-500/25 text-amber-900 dark:text-amber-400' : 'bg-slate-100/50 dark:bg-white/5 border-slate-200/50 dark:border-white/5 text-slate-400'}`}>
+                        <div className={`p-3 rounded-xl border bg-transparent dark:bg-transparent transition-all ${selectedTrack === 'assignment' ? 'border-amber-500/40 text-amber-700 dark:text-amber-400' : 'border-slate-200/70 dark:border-white/10 text-slate-400'}`}>
                           <div className="flex justify-between items-center">
                             <span className="text-[10px] font-bold uppercase tracking-wider">Assignment Task Count</span>
                             <ClipboardList className="w-4 h-4 opacity-75" />
@@ -1475,7 +1475,7 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                           </div>
                         </div>
 
-                        <div className={`p-3 rounded-xl border transition-all ${selectedTrack === 'evolution' ? 'bg-amber-500/10 border-amber-500/25 text-amber-900 dark:text-amber-400' : 'bg-slate-100/50 dark:bg-white/5 border-slate-200/50 dark:border-white/5 text-slate-400'}`}>
+                        <div className={`p-3 rounded-xl border bg-transparent dark:bg-transparent transition-all ${selectedTrack === 'evolution' ? 'border-amber-500/40 text-amber-700 dark:text-amber-400' : 'border-slate-200/70 dark:border-white/10 text-slate-400'}`}>
                           <div className="flex justify-between items-center">
                             <span className="text-[10px] font-bold uppercase tracking-wider">Evolution Checklist Count</span>
                             <TrendingUp className="w-4 h-4 opacity-75" />
@@ -1489,8 +1489,8 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                   )}
 
                   {/* Syllabus Source selection panel */}
-                  <div className="p-4 bg-slate-50/50 dark:bg-zinc-950/40 border border-slate-150 dark:border-white/5 rounded-2xl space-y-4">
-                    <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/5 pb-3">
+                  <div className="p-4 bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 rounded-2xl space-y-4">
+                    <div className="flex items-center justify-between border-b border-slate-200/70 dark:border-white/10 pb-3">
                       <p className="text-xs font-bold text-slate-800 dark:text-zinc-300">Syllabus Curriculum Source</p>
                       
                       <div className="flex gap-2">
@@ -1498,7 +1498,7 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                           type="button"
                           onClick={() => { setUseCustomAssignment(false); setUseCustomWeeks(false); }}
                           className={`px-3 py-1 rounded-lg text-[10px] font-bold cursor-pointer transition ${
-                            (!useCustomAssignment && !useCustomWeeks) ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'bg-slate-100 dark:bg-white/5 text-slate-500'
+                            (!useCustomAssignment && !useCustomWeeks) ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'bg-transparent border border-slate-200 dark:border-white/10 text-slate-500'
                           }`}
                         >
                           Use Reusable Bank Blueprint
@@ -1507,7 +1507,7 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                           type="button"
                           onClick={() => { setUseCustomAssignment(true); setUseCustomWeeks(true); }}
                           className={`px-3 py-1 rounded-lg text-[10px] font-bold cursor-pointer transition ${
-                            (useCustomAssignment || useCustomWeeks) ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'bg-slate-100 dark:bg-white/5 text-slate-500'
+                            (useCustomAssignment || useCustomWeeks) ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'bg-transparent border border-slate-200 dark:border-white/10 text-slate-500'
                           }`}
                         >
                           Configure Custom On-The-Fly Task
@@ -1522,7 +1522,7 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                         <select
                           value={selectedBankTemplateId}
                           onChange={e => setSelectedBankTemplateId(e.target.value)}
-                          className="w-full bg-white dark:bg-zinc-900 border border-slate-205 dark:border-white/10 px-3 py-2.5 rounded-xl text-xs text-slate-800 dark:text-zinc-200"
+                          className="w-full bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 px-3 py-2.5 rounded-xl text-xs text-slate-800 dark:text-zinc-200"
                           required
                           disabled={!selectedCourse}
                         >
@@ -1549,7 +1549,7 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                                 <input
                                   type="text"
                                   placeholder="e.g., Build a custom shopping cart"
-                                  className="w-full bg-white dark:bg-zinc-900 border border-slate-200 dark:border-white/10 px-3 py-2 text-xs rounded-lg text-slate-800 dark:text-zinc-200"
+                                  className="w-full bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 px-3 py-2 text-xs rounded-lg text-slate-800 dark:text-zinc-200"
                                   value={customTitle}
                                   onChange={e => setCustomTitle(e.target.value)}
                                 />
@@ -1557,13 +1557,13 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                               <div className="grid grid-cols-2 gap-2">
                                 <div className="space-y-1">
                                   <label className="text-[10px] font-bold text-slate-500">Target Week</label>
-                                  <select value={selectedWeek} onChange={e => setSelectedWeek(e.target.value)} className="w-full bg-white dark:bg-zinc-900 border border-slate-200 dark:border-white/10 px-2 py-2 text-xs rounded-lg">
+                                  <select value={selectedWeek} onChange={e => setSelectedWeek(e.target.value)} className="w-full bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 px-2 py-2 text-xs rounded-lg text-slate-800 dark:text-zinc-200">
                                     {['Week 1', 'Week 2', 'Week 3', 'Week 4'].map(w => <option key={w} value={w}>{w}</option>)}
                                   </select>
                                 </div>
                                 <div className="space-y-1">
                                   <label className="text-[10px] font-bold text-slate-500">Target Day</label>
-                                  <select value={selectedDay} onChange={e => setSelectedDay(e.target.value)} className="w-full bg-white dark:bg-zinc-900 border border-slate-200 dark:border-white/10 px-2 py-2 text-xs rounded-lg">
+                                  <select value={selectedDay} onChange={e => setSelectedDay(e.target.value)} className="w-full bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 px-2 py-2 text-xs rounded-lg text-slate-800 dark:text-zinc-200">
                                     {['Day 1', 'Day 2', 'Day 3', 'Day 4', 'Day 5', 'Day 6', 'Day 7'].map(d => <option key={d} value={d}>{d}</option>)}
                                   </select>
                                 </div>
@@ -1575,7 +1575,7 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                               <textarea
                                 placeholder="Detail what the student needs to build..."
                                 rows={6}
-                                className="w-full min-h-[150px] resize-y bg-white dark:bg-zinc-900 border border-slate-200 dark:border-white/10 px-3.5 py-2.5 text-xs leading-relaxed rounded-lg text-slate-800 dark:text-zinc-200"
+                                className="w-full min-h-[150px] resize-y bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 px-3.5 py-2.5 text-xs leading-relaxed rounded-lg text-slate-800 dark:text-zinc-200"
                                 value={customDesc}
                                 onChange={e => setCustomDesc(e.target.value)}
                               />
@@ -1587,7 +1587,7 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                                 <input
                                   type="text"
                                   placeholder="e.g. React hook forms"
-                                  className="w-full bg-white dark:bg-zinc-900 border border-slate-200 dark:border-white/10 px-3 py-2 text-xs rounded-lg text-slate-800 dark:text-zinc-200"
+                                  className="w-full bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 px-3 py-2 text-xs rounded-lg text-slate-800 dark:text-zinc-200"
                                   value={selectedSyllabus}
                                   onChange={e => setSelectedSyllabus(e.target.value)}
                                 />
@@ -1596,7 +1596,7 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                                 <label className="text-[10px] font-bold text-slate-500">Max Score Points</label>
                                 <input
                                   type="number"
-                                  className="w-full bg-white dark:bg-zinc-900 border border-slate-200 dark:border-white/10 px-3 py-2 text-xs rounded-lg text-slate-800 dark:text-zinc-200"
+                                  className="w-full bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 px-3 py-2 text-xs rounded-lg text-slate-800 dark:text-zinc-200"
                                   value={customMaxPoints || ''}
                                   onChange={e => setCustomMaxPoints(parseInt(e.target.value) || 0)}
                                 />
@@ -1604,7 +1604,7 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                             </div>
 
                             {/* Additional custom code question type properties */}
-                            <div className="space-y-2 border-t border-slate-100 dark:border-white/5 pt-3">
+                            <div className="space-y-2 border-t border-slate-200/70 dark:border-white/10 pt-3">
                               <div className="flex items-center justify-between">
                                 <label className="text-[10px] font-bold text-slate-500">Question Submission Type</label>
                                 <div className="flex gap-2">
@@ -1614,10 +1614,10 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                               </div>
                               {customQuestionType === 'dsa' && (
                                 <div className="space-y-4 border-l-2 border-amber-500/20 pl-3 animate-fadeIn">
-                                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end bg-amber-50 dark:bg-amber-500/5 p-3 rounded-xl border border-amber-500/10 dark:border-amber-500/5">
+                                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end bg-transparent dark:bg-transparent p-3 rounded-xl border border-amber-500/25">
                                     <div>
                                       <label className="text-[9px] font-bold text-slate-500">DSA Pool Difficulty</label>
-                                      <select value={customDsaGenDiff} onChange={e => setCustomDsaGenDiff(e.target.value as any)} className="w-full px-2 py-1.5 text-xs bg-white dark:bg-zinc-950 border border-slate-200 dark:border-white/5 rounded-lg text-slate-700 dark:text-zinc-300">
+                                      <select value={customDsaGenDiff} onChange={e => setCustomDsaGenDiff(e.target.value as any)} className="w-full px-2 py-1.5 text-xs bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 rounded-lg text-slate-700 dark:text-zinc-300">
                                         <option value="Easy">Easy Problems</option>
                                         <option value="Medium">Medium Problems</option>
                                         <option value="Hard">Hard Problems</option>
@@ -1625,7 +1625,7 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                                     </div>
                                     <div>
                                       <label className="text-[9px] font-bold text-slate-500">Challenges quantity</label>
-                                      <select value={customDsaGenCount} onChange={e => setCustomDsaGenCount(parseInt(e.target.value))} className="w-full px-2 py-1.5 text-xs bg-white dark:bg-zinc-950 border border-slate-200 dark:border-white/5 rounded-lg text-slate-700 dark:text-zinc-300">
+                                      <select value={customDsaGenCount} onChange={e => setCustomDsaGenCount(parseInt(e.target.value))} className="w-full px-2 py-1.5 text-xs bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 rounded-lg text-slate-700 dark:text-zinc-300">
                                         <option value={1}>1 Problem</option>
                                         <option value={2}>2 Nested Problems</option>
                                         <option value={3}>3 Combined Problems</option>
@@ -1634,17 +1634,17 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                                     <button
                                       type="button"
                                       onClick={() => handleAutoGenerateCustomDSA(customDsaGenDiff, customDsaGenCount)}
-                                      className="h-9 px-3.5 bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 text-xs font-bold rounded-lg border border-amber-500/30 font-sans cursor-pointer transition flex items-center justify-center gap-1.5"
+                                      className="h-9 px-3.5 bg-transparent hover:bg-amber-500/10 text-amber-600 dark:text-amber-400 text-xs font-bold rounded-lg border border-amber-500/30 font-sans cursor-pointer transition flex items-center justify-center gap-1.5"
                                     >
                                       Generate Challenge
                                     </button>
                                   </div>
                                   
                                   <div className="space-y-2">
-                                    <textarea placeholder="DSA Problem instruction detail..." rows={2} className="w-full bg-white dark:bg-zinc-900 border border-slate-200 dark:border-white/10 p-2 text-xs rounded text-slate-700 dark:text-zinc-300" value={customDsaQuestion} onChange={e => setCustomDsaQuestion(e.target.value)}/>
-                                    <input type="text" placeholder="Constraints (comma separated)" className="w-full bg-white dark:bg-zinc-900 border border-slate-200 dark:border-white/10 p-2 text-xs rounded text-slate-700 dark:text-zinc-300" value={customDsaConstraints} onChange={e => setCustomDsaConstraints(e.target.value)}/>
-                                    <textarea placeholder="Test cases format block..." rows={2} className="w-full bg-white dark:bg-zinc-900 border border-slate-200 dark:border-white/10 p-2 text-xs rounded text-slate-700 dark:text-zinc-300" value={customDsaTestCases} onChange={e => setCustomDsaTestCases(e.target.value)}/>
-                                    <textarea placeholder="Starter template workspace code..." rows={2} className="w-full bg-white dark:bg-zinc-900 border border-slate-200 dark:border-white/10 p-2 text-xs font-mono rounded text-slate-700 dark:text-zinc-300" value={customDsaTemplateCode} onChange={e => setCustomDsaTemplateCode(e.target.value)}/>
+                                    <textarea placeholder="DSA Problem instruction detail..." rows={2} className="w-full bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 p-2 text-xs rounded text-slate-700 dark:text-zinc-300" value={customDsaQuestion} onChange={e => setCustomDsaQuestion(e.target.value)}/>
+                                    <input type="text" placeholder="Constraints (comma separated)" className="w-full bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 p-2 text-xs rounded text-slate-700 dark:text-zinc-300" value={customDsaConstraints} onChange={e => setCustomDsaConstraints(e.target.value)}/>
+                                    <textarea placeholder="Test cases format block..." rows={2} className="w-full bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 p-2 text-xs rounded text-slate-700 dark:text-zinc-300" value={customDsaTestCases} onChange={e => setCustomDsaTestCases(e.target.value)}/>
+                                    <textarea placeholder="Starter template workspace code..." rows={2} className="w-full bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 p-2 text-xs font-mono rounded text-slate-700 dark:text-zinc-300" value={customDsaTemplateCode} onChange={e => setCustomDsaTemplateCode(e.target.value)}/>
                                   </div>
                                 </div>
                               )}
@@ -1657,7 +1657,7 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                               <label className="text-[10px] font-bold text-slate-500">Custom Evolution Blueprint Title</label>
                               <input
                                 type="text"
-                                className="w-full bg-white dark:bg-zinc-900 border border-slate-205 dark:border-white/10 px-3 py-2 text-xs rounded-xl"
+                                className="w-full bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 px-3 py-2 text-xs rounded-xl text-slate-800 dark:text-zinc-200"
                                 placeholder="..."
                                 value={customWeeksTitle}
                                 onChange={e => setCustomWeeksTitle(e.target.value)}
@@ -1689,23 +1689,23 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                               };
 
                               return (
-                                <div key={wk} className="p-4 bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-white/10 rounded-2xl space-y-3">
-                                  <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 border-b border-slate-100 dark:border-white/5 pb-2">
+                                <div key={wk} className="p-4 bg-transparent dark:bg-transparent border border-slate-200/80 dark:border-white/10 rounded-2xl space-y-3">
+                                  <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 border-b border-slate-200/70 dark:border-white/10 pb-2">
                                     <span className="text-xs font-black text-amber-500">Week {wk} Continuous Checkpoint</span>
                                     
                                     {/* Evaluation Subtype buttons */}
                                     <div className="flex gap-2">
-                                      <button type="button" onClick={() => setType('instruction')} className={`px-2 py-0.5 text-[9px] rounded font-bold ${typeVal === 'instruction' ? 'bg-slate-150 dark:bg-white/10 text-slate-800 dark:text-zinc-200' : 'text-slate-400'}`}>Manual Assignment</button>
-                                      <button type="button" onClick={() => setType('dsa')} className={`px-2 py-0.5 text-[9px] rounded font-bold ${typeVal === 'dsa' ? 'bg-slate-150 dark:bg-white/10 text-slate-800 dark:text-zinc-200' : 'text-slate-400'}`}>Interactive DSA Challenge</button>
+                                      <button type="button" onClick={() => setType('instruction')} className={`px-2 py-0.5 text-[9px] rounded font-bold ${typeVal === 'instruction' ? 'bg-slate-200 dark:bg-white/10 text-slate-800 dark:text-zinc-200' : 'text-slate-400'}`}>Manual Assignment</button>
+                                      <button type="button" onClick={() => setType('dsa')} className={`px-2 py-0.5 text-[9px] rounded font-bold ${typeVal === 'dsa' ? 'bg-slate-200 dark:bg-white/10 text-slate-800 dark:text-zinc-200' : 'text-slate-400'}`}>Interactive DSA Challenge</button>
                                     </div>
                                   </div>
 
                                   {typeVal === 'dsa' ? (
                                     /* Inline Generator for DSA Problem items */
-                                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end bg-amber-505/5 p-3 rounded-xl border border-amber-500/10 dark:border-amber-500/5">
+                                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end bg-transparent dark:bg-transparent p-3 rounded-xl border border-amber-500/25">
                                       <div>
                                         <label className="text-[9px] font-bold text-slate-500">DSA Pool Difficulty</label>
-                                        <select value={diffVal} onChange={e => setDiff(e.target.value as any)} className="w-full px-2 py-1.5 text-xs bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-white/5 rounded-lg">
+                                        <select value={diffVal} onChange={e => setDiff(e.target.value as any)} className="w-full px-2 py-1.5 text-xs bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 rounded-lg text-slate-800 dark:text-zinc-200">
                                           <option value="Easy">Easy Problems</option>
                                           <option value="Medium">Medium Problems</option>
                                           <option value="Hard">Hard Problems</option>
@@ -1713,7 +1713,7 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                                       </div>
                                       <div>
                                         <label className="text-[9px] font-bold text-slate-500">Challenges quantity</label>
-                                        <select value={countVal} onChange={e => setCount(parseInt(e.target.value))} className="w-full px-2 py-1.5 text-xs bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-white/5 rounded-lg">
+                                        <select value={countVal} onChange={e => setCount(parseInt(e.target.value))} className="w-full px-2 py-1.5 text-xs bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 rounded-lg text-slate-800 dark:text-zinc-200">
                                           <option value={1}>1 Problem</option>
                                           <option value={2}>2 Nested Problems</option>
                                           <option value={3}>3 Combined Problems</option>
@@ -1722,7 +1722,7 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                                       <button
                                         type="button"
                                         onClick={() => handleAutoGenerateDSA(wk, diffVal, countVal)}
-                                        className="h-9 px-3.5 bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 text-xs font-bold rounded-lg border border-amber-500/30 font-sans cursor-pointer transition flex items-center justify-center gap-1.5"
+                                        className="h-9 px-3.5 bg-transparent hover:bg-amber-500/10 text-amber-600 dark:text-amber-400 text-xs font-bold rounded-lg border border-amber-500/30 font-sans cursor-pointer transition flex items-center justify-center gap-1.5"
                                       >
                                         <Sparkles className="w-3.5 h-3.5 shrink-0" />
                                         Auto Run Builder
@@ -1733,14 +1733,14 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                     <input
                                       type="text"
-                                      className="w-full bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-white/5 px-3 py-2 text-xs rounded-lg"
+                                      className="w-full bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 px-3 py-2 text-xs rounded-lg text-slate-800 dark:text-zinc-200"
                                       placeholder="Checkpoint Title..."
                                       value={titleVal}
                                       onChange={e => setTitle(e.target.value)}
                                     />
                                     <input
                                       type="text"
-                                      className="w-full bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-white/5 px-3 py-2 text-xs rounded-lg"
+                                      className="w-full bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 px-3 py-2 text-xs rounded-lg text-slate-800 dark:text-zinc-200"
                                       placeholder="Checkpoint description..."
                                       value={descVal}
                                       onChange={e => setDesc(e.target.value)}
@@ -1769,7 +1769,7 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                           </label>
                           <input
                             type="date"
-                            className="w-full bg-slate-50 dark:bg-zinc-900 border border-slate-205 dark:border-white/10 px-3 py-2.5 rounded-xl text-xs text-slate-800 dark:text-zinc-200"
+                            className="w-full bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 px-3 py-2.5 rounded-xl text-xs text-slate-800 dark:text-zinc-200"
                             value={evolutionDate}
                             onChange={e => setEvolutionDate(e.target.value)}
                           />
@@ -1781,7 +1781,7 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                           </label>
                           <input
                             type="time"
-                            className="w-full bg-slate-50 dark:bg-zinc-900 border border-slate-205 dark:border-white/10 px-3 py-2.5 rounded-xl text-xs text-slate-800 dark:text-zinc-200"
+                            className="w-full bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 px-3 py-2.5 rounded-xl text-xs text-slate-800 dark:text-zinc-200"
                             value={evolutionTime}
                             onChange={e => setEvolutionTime(e.target.value)}
                           />
@@ -1794,7 +1794,7 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                           <input
                             type="text"
                             placeholder="e.g., 180 mins"
-                            className="w-full bg-slate-50 dark:bg-zinc-900 border border-slate-205 dark:border-white/10 px-3 py-2.5 rounded-xl text-xs text-slate-800 dark:text-zinc-200 font-medium"
+                            className="w-full bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 px-3 py-2.5 rounded-xl text-xs text-slate-800 dark:text-zinc-200 font-medium"
                             value={evolutionDuration}
                             onChange={e => setEvolutionDuration(e.target.value)}
                           />
@@ -1808,7 +1808,7 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                           <label className="text-[10px] font-bold text-slate-500 uppercase">Assignment Due Date</label>
                           <input
                             type="date"
-                            className="w-full bg-slate-50 dark:bg-zinc-900 border border-slate-205 dark:border-white/10 px-3 py-2.5 rounded-xl text-xs text-slate-800 dark:text-zinc-200"
+                            className="w-full bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 px-3 py-2.5 rounded-xl text-xs text-slate-800 dark:text-zinc-200"
                             value={pipelineDueDate}
                             onChange={e => setPipelineDueDate(e.target.value)}
                           />
@@ -1822,7 +1822,7 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                           <select
                             value={deployAssignmentStatus}
                             onChange={e => setDeployAssignmentStatus(e.target.value as any)}
-                            className="w-full bg-slate-50 dark:bg-zinc-900 border border-slate-205 dark:border-white/10 px-3 py-2.5 rounded-xl text-xs text-slate-800 dark:text-zinc-200 font-bold"
+                            className="w-full bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 px-3 py-2.5 rounded-xl text-xs text-slate-800 dark:text-zinc-200 font-bold"
                           >
                             <option value="published">Published (Instantly available to student homework tracks)</option>
                             <option value="closed">Closed (Saved inside logs as draft but invisible to students)</option>
@@ -1831,7 +1831,7 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                           <select
                             value={deployEvolutionStatus ? 'active' : 'draft'}
                             onChange={e => setDeployEvolutionStatus(e.target.value === 'active')}
-                            className="w-full bg-slate-50 dark:bg-zinc-900 border border-slate-205 dark:border-white/10 px-3 py-2.5 rounded-xl text-xs text-slate-800 dark:text-zinc-200 font-bold"
+                            className="w-full bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 px-3 py-2.5 rounded-xl text-xs text-slate-800 dark:text-zinc-200 font-bold"
                           >
                             <option value="active">Active (Instantly starts continuous weekly grade card updates)</option>
                             <option value="draft">Draft (Saved, but track parameters are temporarily inactive)</option>
@@ -1841,7 +1841,7 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                     </div>
 
                     {/* Proctoring and Security Telemetry Control Panel */}
-                    <div className="p-4 bg-rose-500/5 dark:bg-rose-950/10 border border-rose-500/15 rounded-2xl space-y-3">
+                    <div className="p-4 bg-transparent dark:bg-transparent border border-rose-500/20 rounded-2xl space-y-3">
                       <div className="flex items-center gap-2">
                         <h4 className="text-xs font-bold text-rose-700 dark:text-rose-400 uppercase tracking-wider">Proctoring & Cheating Prevention Telemetry</h4>
                       </div>
@@ -1850,7 +1850,7 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                       </p>
                       
                       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-1">
-                        <label className="flex items-center gap-2 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-white/5 p-3 rounded-xl cursor-pointer hover:bg-rose-500/5 dark:hover:bg-rose-500/5 transition select-none">
+                        <label className="flex items-center gap-2 bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 p-3 rounded-xl cursor-pointer hover:bg-rose-500/5 dark:hover:bg-rose-500/5 transition select-none">
                           <input
                             type="checkbox"
                             checked={pipelineRequireCamera}
@@ -1863,7 +1863,7 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                           </div>
                         </label>
 
-                        <label className="flex items-center gap-2 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-white/5 p-3 rounded-xl cursor-pointer hover:bg-rose-500/5 dark:hover:bg-rose-500/5 transition select-none">
+                        <label className="flex items-center gap-2 bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 p-3 rounded-xl cursor-pointer hover:bg-rose-500/5 dark:hover:bg-rose-500/5 transition select-none">
                           <input
                             type="checkbox"
                             checked={pipelineRequireMic}
@@ -1876,7 +1876,7 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                           </div>
                         </label>
 
-                        <label className="flex items-center gap-2 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-white/5 p-3 rounded-xl cursor-pointer hover:bg-rose-500/5 dark:hover:bg-rose-500/5 transition select-none">
+                        <label className="flex items-center gap-2 bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 p-3 rounded-xl cursor-pointer hover:bg-rose-500/5 dark:hover:bg-rose-500/5 transition select-none">
                           <input
                             type="checkbox"
                             checked={pipelineRequireScreenShare}
@@ -1889,7 +1889,7 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                           </div>
                         </label>
 
-                        <label className="flex items-center gap-2 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-white/5 p-3 rounded-xl cursor-pointer hover:bg-rose-500/5 dark:hover:bg-rose-500/5 transition select-none">
+                        <label className="flex items-center gap-2 bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 p-3 rounded-xl cursor-pointer hover:bg-rose-500/5 dark:hover:bg-rose-500/5 transition select-none">
                           <input
                             type="checkbox"
                             checked={pipelineRequireRecording}
@@ -1902,7 +1902,7 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                           </div>
                         </label>
 
-                        <label className="flex items-center gap-2 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-white/5 p-3 rounded-xl cursor-pointer hover:bg-rose-500/5 dark:hover:bg-rose-500/5 transition select-none">
+                        <label className="flex items-center gap-2 bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 p-3 rounded-xl cursor-pointer hover:bg-rose-500/5 dark:hover:bg-rose-500/5 transition select-none">
                           <input
                             type="checkbox"
                             checked={pipelineIsProctored}
@@ -1922,7 +1922,7 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                        <button
                          type="button"
                          onClick={() => setPipelineTab('bank')}
-                         className="px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-zinc-900 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-300 rounded-xl text-xs font-bold cursor-pointer"
+                         className="px-4 py-2 bg-transparent hover:bg-slate-200/40 dark:bg-transparent dark:hover:bg-white/5 border border-slate-200 dark:border-white/10 text-slate-700 dark:text-zinc-300 rounded-xl text-xs font-bold cursor-pointer"
                        >
                          Cancel
                        </button>
@@ -1953,10 +1953,10 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
               className="space-y-6"
             >
               {/* Toolbar filters */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 dark:bg-zinc-950 p-4 rounded-2xl border border-slate-205 dark:border-white/5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-transparent dark:bg-transparent p-4 rounded-2xl border border-slate-200 dark:border-white/10">
                 <div>
                   <select
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-zinc-900 text-slate-800 dark:text-zinc-200"
+                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-white/10 bg-transparent dark:bg-transparent text-slate-800 dark:text-zinc-200"
                     value={bankCourseFilter}
                     onChange={e => setBankCourseFilter(e.target.value)}
                   >
@@ -1966,7 +1966,7 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                 </div>
                 <div>
                   <select
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-zinc-900 text-slate-800 dark:text-zinc-200"
+                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-white/10 bg-transparent dark:bg-transparent text-slate-800 dark:text-zinc-200"
                     value={bankBatchFilter}
                     onChange={e => setBankBatchFilter(e.target.value)}
                   >
@@ -1978,7 +1978,7 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
 
               {/* Roster list */}
               <div className="space-y-4">
-                <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/5 pb-2">
+                <div className="flex items-center justify-between border-b border-slate-200/70 dark:border-white/10 pb-2">
                   <h3 className="text-sm font-bold text-slate-800 dark:text-zinc-300">
                     Currently Deployed {selectedTrack === 'assignment' ? 'Assignments' : 'Evolution Grids'} ({filteredActiveTasks.length})
                   </h3>
@@ -1986,8 +1986,8 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                 </div>
 
                 {filteredActiveTasks.length === 0 ? (
-                  <div className="py-12 text-center bg-slate-50/20 rounded-2xl border border-slate-100 dark:border-white/5">
-                    <Clock className="w-10 h-10 text-slate-350 dark:text-zinc-700 mx-auto mb-2" />
+                  <div className="py-12 text-center bg-transparent dark:bg-transparent rounded-2xl border border-slate-200/80 dark:border-white/10">
+                    <Clock className="w-10 h-10 text-slate-300 dark:text-zinc-700 mx-auto mb-2" />
                     <p className="text-xs text-slate-400">No live deployed task records matched.</p>
                   </div>
                 ) : (
@@ -1997,12 +1997,12 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                       (filteredActiveTasks as StudentAssignment[]).map(asg => (
                         <div
                           key={asg.id}
-                          className="p-4 bg-white dark:bg-zinc-900/60 border border-slate-200/80 dark:border-white/10 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition hover:bg-slate-50/40 relative"
+                          className="p-4 bg-transparent dark:bg-transparent border border-slate-200/80 dark:border-white/10 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition hover:border-slate-300 dark:hover:border-white/20 relative"
                         >
                           {deletingActiveId === asg.id && (
                             <div className="absolute inset-x-0 inset-y-0 bg-slate-900/98 rounded-2xl flex justify-center items-center z-10 px-4">
                               <p className="text-xs text-white font-bold mr-4">Permanently withdraw homework?</p>
-                              <button onClick={() => setDeletingActiveId(null)} className="px-2.5 py-1 text-[10px] bg-slate-850 text-slate-300 rounded mr-2">Cancel</button>
+                              <button onClick={() => setDeletingActiveId(null)} className="px-2.5 py-1 text-[10px] bg-slate-800 text-slate-300 rounded mr-2">Cancel</button>
                               <button
                                 onClick={() => {
                                   setAssignments(p => p.filter(it => it.id !== asg.id));
@@ -2023,7 +2023,7 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-slate-500 dark:text-zinc-400 font-medium">
                               <span>Course: <b className="text-slate-700 dark:text-zinc-300">{asg.course}</b></span>
                               <span>•</span>
-                              <span>Target Batch: <b className="text-slate-705 dark:text-zinc-300">{getBatchDisplayName(asg.batch)}</b></span>
+                              <span>Target Batch: <b className="text-slate-700 dark:text-zinc-300">{getBatchDisplayName(asg.batch)}</b></span>
                               <span>•</span>
                               <span>Due: {asg.dueDate}</span>
                               <span>•</span>
@@ -2041,10 +2041,10 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                                   const newVal = e.target.value as 'published' | 'closed';
                                   setAssignments(p => p.map(item => item.id === asg.id ? { ...item, status: newVal } : item));
                                 }}
-                                className={`px-2.5 py-1 text-[10px] rounded-lg font-bold border ${
+                                className={`px-2.5 py-1 text-[10px] rounded-lg font-bold border bg-transparent dark:bg-transparent ${
                                   asg.status === 'published' 
-                                    ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-600 dark:text-emerald-400' 
-                                    : 'bg-rose-500/10 border-rose-500/20 text-rose-500'
+                                    ? 'border-emerald-500/30 text-emerald-600 dark:text-emerald-400' 
+                                    : 'border-rose-500/30 text-rose-500'
                                 }`}
                               >
                                 <option value="published">🟢 Published</option>
@@ -2055,7 +2055,7 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                             <button
                               type="button"
                               onClick={() => openEditActiveAssignment(asg)}
-                              className="p-1.5 bg-slate-50 dark:bg-white/5 hover:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 rounded transition cursor-pointer"
+                              className="p-1.5 bg-transparent border border-slate-200/70 dark:border-white/10 hover:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 rounded transition cursor-pointer"
                               title="Edit Deployed Assignment"
                               aria-label={`Edit ${asg.title}`}
                             >
@@ -2065,7 +2065,7 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                             <button
                               type="button"
                               onClick={() => setDeletingActiveId(asg.id)}
-                              className="p-1.5 bg-slate-50 dark:bg-white/5 hover:bg-rose-500/10 text-rose-500 rounded transition cursor-pointer"
+                              className="p-1.5 bg-transparent border border-slate-200/70 dark:border-white/10 hover:bg-rose-500/10 text-rose-500 rounded transition cursor-pointer"
                               title="Delete Live Assignment"
                               aria-label={`Delete ${asg.title}`}
                             >
@@ -2081,24 +2081,24 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                         return (
                           <div
                             key={castObj.id}
-                            className="p-4 bg-white dark:bg-zinc-900/60 border border-slate-200/80 dark:border-white/10 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-slate-50/40 relative"
+                            className="p-4 bg-transparent dark:bg-transparent border border-slate-200/80 dark:border-white/10 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:border-slate-300 dark:hover:border-white/20 relative"
                           >
                             <div className="space-y-1">
                               <div className="flex items-center gap-2">
                                 <span className="font-bold text-xs text-slate-900 dark:text-zinc-100">Study Month {castObj.month} Continuous Evolution Cards</span>
-                                <span className="text-[10px] px-1.5 py-0.5 bg-indigo-500/10 text-indigo-500 dark:text-indigo-400 rounded-md font-bold uppercase">Active Grid</span>
+                                <span className="text-[10px] px-1.5 py-0.5 bg-transparent border border-indigo-500/30 text-indigo-500 dark:text-indigo-400 rounded-md font-bold uppercase">Active Grid</span>
                               </div>
                               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-slate-500 dark:text-zinc-400 font-medium">
-                                <span>Course: <b className="text-slate-705 dark:text-zinc-300">{castObj.course}</b></span>
+                                <span>Course: <b className="text-slate-700 dark:text-zinc-300">{castObj.course}</b></span>
                                 <span>•</span>
-                                <span>Target Cohort Batch: <b className="text-slate-705 dark:text-zinc-300">{getBatchDisplayName(castObj.batch)}</b></span>
+                                <span>Target Cohort Batch: <b className="text-slate-700 dark:text-zinc-300">{getBatchDisplayName(castObj.batch)}</b></span>
                                 <span>•</span>
                                 <span>Total Monitored student counts: <b className="text-slate-800 dark:text-zinc-100 font-black">{castObj.studentsCount}</b></span>
                               </div>
                             </div>
 
                             <div className="flex items-center gap-3">
-                              <span className="text-[9px] text-emerald-500 bg-emerald-500/10 border border-emerald-500/20 px-2 py-1 rounded font-bold uppercase">Status Check: Live tracking</span>
+                              <span className="text-[9px] text-emerald-500 bg-transparent border border-emerald-500/30 px-2 py-1 rounded font-bold uppercase">Status Check: Live tracking</span>
                               
                               <button
                                 onClick={() => {
@@ -2107,7 +2107,7 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                                     setStudentEvolutions(p => p.filter(it => !(it.course.toLowerCase() === castObj.course.toLowerCase() && it.batch === castObj.batch && it.month === castObj.month)));
                                   }
                                 }}
-                                className="p-1.5 bg-slate-50 dark:bg-white/5 hover:bg-rose-500/10 text-rose-500 rounded"
+                                className="p-1.5 bg-transparent border border-slate-200/70 dark:border-white/10 hover:bg-rose-500/10 text-rose-500 rounded"
                                 title="Delete live evolution trackers"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
@@ -2135,7 +2135,7 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
               exit={{ opacity: 0, y: -10 }}
               className="max-w-4xl mx-auto"
             >
-              <div className="border border-slate-150 dark:border-white/10 rounded-2xl p-6 md:p-8 space-y-5 shadow-inner">
+              <div className="bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 rounded-2xl p-6 md:p-8 space-y-5">
                 <div>
                   <h3 className="text-base font-bold text-slate-900 dark:text-white">
                     {selectedTrack === 'assignment' 
@@ -2160,11 +2160,11 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div className="space-y-1">
                           <label className="text-[10px] font-bold text-slate-500">Template Title</label>
-                          <input type="text" className="w-full bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-white/10 px-3 py-2 text-xs rounded-lg" value={templateTitle} onChange={e => setTemplateTitle(e.target.value)}/>
+                          <input type="text" className="w-full bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 px-3 py-2 text-xs rounded-lg text-slate-800 dark:text-zinc-200" value={templateTitle} onChange={e => setTemplateTitle(e.target.value)}/>
                         </div>
                         <div className="space-y-1">
                           <label className="text-[10px] font-bold text-slate-500">Associated Course Context</label>
-                          <select className="w-full bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-white/10 px-3 py-2 text-xs rounded-lg text-slate-800 dark:text-zinc-200" value={templateCourse} onChange={e => setTemplateCourse(e.target.value)}>
+                          <select className="w-full bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 px-3 py-2 text-xs rounded-lg text-slate-800 dark:text-zinc-200" value={templateCourse} onChange={e => setTemplateCourse(e.target.value)}>
                             {courses.map(c => <option key={c.id} value={c.name}>{c.name}</option>)}
                           </select>
                         </div>
@@ -2172,38 +2172,38 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
 
                       <div className="space-y-1">
                         <label className="text-[10px] font-bold text-slate-500">Template Description</label>
-                        <textarea rows={3} className="w-full bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-white/10 px-3 py-2 text-xs rounded-lg text-slate-800" value={templateDesc} onChange={e => setTemplateDesc(e.target.value)}/>
+                        <textarea rows={3} className="w-full bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 px-3 py-2 text-xs rounded-lg text-slate-800 dark:text-zinc-200" value={templateDesc} onChange={e => setTemplateDesc(e.target.value)}/>
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
                         <div>
                           <label className="text-[10px] font-bold text-slate-500">Month</label>
-                          <select value={templateMonth} onChange={e => setTemplateMonth(e.target.value)} className="w-full bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-white/10 p-2 text-xs rounded-lg">
+                          <select value={templateMonth} onChange={e => setTemplateMonth(e.target.value)} className="w-full bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 p-2 text-xs rounded-lg text-slate-800 dark:text-zinc-200">
                             {['Month 1', 'Month 2', 'Month 3', 'Month 4', 'Month 5', 'Month 6'].map(m => <option key={m} value={m}>{m}</option>)}
                           </select>
                         </div>
                         <div>
                           <label className="text-[10px] font-bold text-slate-500">Week</label>
-                          <select value={templateWeek} onChange={e => setTemplateWeek(e.target.value)} className="w-full bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-white/10 p-2 text-xs rounded-lg">
+                          <select value={templateWeek} onChange={e => setTemplateWeek(e.target.value)} className="w-full bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 p-2 text-xs rounded-lg text-slate-800 dark:text-zinc-200">
                             {['Week 1', 'Week 2', 'Week 3', 'Week 4'].map(w => <option key={w} value={w}>{w}</option>)}
                           </select>
                         </div>
                         <div>
                           <label className="text-[10px] font-bold text-slate-500">Day</label>
-                          <select value={templateDay} onChange={e => setTemplateDay(e.target.value)} className="w-full bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-white/10 p-2 text-xs rounded-lg">
+                          <select value={templateDay} onChange={e => setTemplateDay(e.target.value)} className="w-full bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 p-2 text-xs rounded-lg text-slate-800 dark:text-zinc-200">
                             {['Day 1', 'Day 2', 'Day 3', 'Day 4', 'Day 5', 'Day 6', 'Day 7'].map(d => <option key={d} value={d}>{d}</option>)}
                           </select>
                         </div>
                         <div className="col-span-2">
                           <label className="text-[10px] font-bold text-slate-500">Syllabus Tag</label>
-                          <input type="text" className="w-full bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-white/10 px-3 py-2 text-xs rounded-lg" value={templateSyllabus} onChange={e => setTemplateSyllabus(e.target.value)}/>
+                          <input type="text" className="w-full bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 px-3 py-2 text-xs rounded-lg text-slate-800 dark:text-zinc-200" value={templateSyllabus} onChange={e => setTemplateSyllabus(e.target.value)}/>
                         </div>
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
                           <label className="text-[10px] font-bold text-slate-500">Target Cohort Batch</label>
-                          <select className="w-full bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-white/10 px-3 py-2 text-xs rounded-lg" value={templateBatch} onChange={e => setTemplateBatch(e.target.value)}>
+                          <select className="w-full bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 px-3 py-2 text-xs rounded-lg text-slate-800 dark:text-zinc-200" value={templateBatch} onChange={e => setTemplateBatch(e.target.value)}>
                             <option value="stb_001">Batch A (stb_001)</option>
                             <option value="stb_002">Batch B (stb_002)</option>
                             <option value="stb_003">Batch C (stb_003)</option>
@@ -2212,12 +2212,12 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                         </div>
                         <div>
                           <label className="text-[10px] font-bold text-slate-500">Max Points</label>
-                          <input type="number" className="w-full bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-white/10 px-3 py-2 text-xs rounded-lg" value={templateMaxPoints || ''} onChange={e => setTemplateMaxPoints(parseInt(e.target.value) || 0)}/>
+                          <input type="number" className="w-full bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 px-3 py-2 text-xs rounded-lg text-slate-800 dark:text-zinc-200" value={templateMaxPoints || ''} onChange={e => setTemplateMaxPoints(parseInt(e.target.value) || 0)}/>
                         </div>
                       </div>
 
                       {/* Code workspace setups */}
-                      <div className="space-y-2 border-t border-slate-100 dark:border-white/5 pt-3">
+                      <div className="space-y-2 border-t border-slate-200/70 dark:border-white/10 pt-3">
                         <div className="flex items-center justify-between">
                           <label className="text-[10px] font-bold text-slate-500">Question Submission Method</label>
                           <div className="flex gap-2">
@@ -2228,10 +2228,10 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
 
                         {templateQuestionType === 'dsa' && (
                           <div className="space-y-4 border-l-2 border-amber-500/20 pl-3">
-                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end bg-amber-50 dark:bg-amber-500/5 p-3 rounded-xl border border-amber-500/10 dark:border-amber-500/5">
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end bg-transparent dark:bg-transparent p-3 rounded-xl border border-amber-500/25">
                               <div>
                                 <label className="text-[9px] font-bold text-slate-500">DSA Pool Difficulty</label>
-                                <select value={templateDsaGenDiff} onChange={e => setTemplateDsaGenDiff(e.target.value as any)} className="w-full px-2 py-1.5 text-xs bg-white dark:bg-zinc-950 border border-slate-200 dark:border-white/5 rounded-lg text-slate-700 dark:text-zinc-300">
+                                <select value={templateDsaGenDiff} onChange={e => setTemplateDsaGenDiff(e.target.value as any)} className="w-full px-2 py-1.5 text-xs bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 rounded-lg text-slate-700 dark:text-zinc-300">
                                   <option value="Easy">Easy Problems</option>
                                   <option value="Medium">Medium Problems</option>
                                   <option value="Hard">Hard Problems</option>
@@ -2239,7 +2239,7 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                               </div>
                               <div>
                                 <label className="text-[9px] font-bold text-slate-500">Challenges quantity</label>
-                                <select value={templateDsaGenCount} onChange={e => setTemplateDsaGenCount(parseInt(e.target.value))} className="w-full px-2 py-1.5 text-xs bg-white dark:bg-zinc-950 border border-slate-200 dark:border-white/5 rounded-lg text-slate-700 dark:text-zinc-300">
+                                <select value={templateDsaGenCount} onChange={e => setTemplateDsaGenCount(parseInt(e.target.value))} className="w-full px-2 py-1.5 text-xs bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 rounded-lg text-slate-700 dark:text-zinc-300">
                                   <option value={1}>1 Problem</option>
                                   <option value={2}>2 Nested Problems</option>
                                   <option value={3}>3 Combined Problems</option>
@@ -2248,17 +2248,17 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                               <button
                                 type="button"
                                 onClick={() => handleAutoGenerateTemplateDSA(templateDsaGenDiff, templateDsaGenCount)}
-                                className="h-9 px-3.5 bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 text-xs font-bold rounded-lg border border-amber-500/30 font-sans cursor-pointer transition flex items-center justify-center gap-1.5"
+                                className="h-9 px-3.5 bg-transparent hover:bg-amber-500/10 text-amber-600 dark:text-amber-400 text-xs font-bold rounded-lg border border-amber-500/30 font-sans cursor-pointer transition flex items-center justify-center gap-1.5"
                               >
                                 Generate Challenge
                               </button>
                             </div>
                             
                             <div className="space-y-2">
-                              <textarea placeholder="Detail the coding problem..." rows={2} className="w-full bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-white/5 p-2 text-xs rounded text-slate-700 dark:text-zinc-300" value={templateDsaQuestion} onChange={e => setTemplateDsaQuestion(e.target.value)}/>
-                              <input type="text" placeholder="Constraints..." className="w-full bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-white/5 p-2 text-xs rounded text-slate-700 dark:text-zinc-300" value={templateDsaConstraints} onChange={e => setTemplateDsaConstraints(e.target.value)}/>
-                              <textarea placeholder="Test Cases..." rows={2} className="w-full bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-white/5 p-2 text-xs rounded text-slate-700 dark:text-zinc-300" value={templateDsaTestCases} onChange={e => setTemplateDsaTestCases(e.target.value)}/>
-                              <textarea placeholder="Starter Code Template..." rows={3} className="w-full bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-white/5 p-2 text-xs font-mono rounded text-slate-700 dark:text-zinc-300" value={templateDsaTemplateCode} onChange={e => setTemplateDsaTemplateCode(e.target.value)}/>
+                              <textarea placeholder="Detail the coding problem..." rows={2} className="w-full bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 p-2 text-xs rounded text-slate-700 dark:text-zinc-300" value={templateDsaQuestion} onChange={e => setTemplateDsaQuestion(e.target.value)}/>
+                              <input type="text" placeholder="Constraints..." className="w-full bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 p-2 text-xs rounded text-slate-700 dark:text-zinc-300" value={templateDsaConstraints} onChange={e => setTemplateDsaConstraints(e.target.value)}/>
+                              <textarea placeholder="Test Cases..." rows={2} className="w-full bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 p-2 text-xs rounded text-slate-700 dark:text-zinc-300" value={templateDsaTestCases} onChange={e => setTemplateDsaTestCases(e.target.value)}/>
+                              <textarea placeholder="Starter Code Template..." rows={3} className="w-full bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 p-2 text-xs font-mono rounded text-slate-700 dark:text-zinc-300" value={templateDsaTemplateCode} onChange={e => setTemplateDsaTemplateCode(e.target.value)}/>
                             </div>
                           </div>
                         )}
@@ -2270,11 +2270,11 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                         <div className="sm:col-span-2 space-y-1">
                           <label className="text-[10px] font-bold text-slate-500">Blueprint Title</label>
-                          <input type="text" className="w-full bg-slate-50 dark:bg-zinc-900 border border-slate-205 dark:border-white/10 px-3 py-2 text-xs rounded-xl" value={evoTemplateTitle} onChange={e => setEvoTemplateTitle(e.target.value)} required/>
+                          <input type="text" className="w-full bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 px-3 py-2 text-xs rounded-xl text-slate-800 dark:text-zinc-200" value={evoTemplateTitle} onChange={e => setEvoTemplateTitle(e.target.value)} required/>
                         </div>
                         <div className="space-y-1">
                           <label className="text-[10px] font-bold text-slate-500">Associated Course roadmap</label>
-                          <select className="w-full bg-slate-50 dark:bg-zinc-900 border border-slate-205 dark:border-white/10 px-3 py-2 text-xs text-slate-800 dark:text-zinc-200 rounded-xl" value={evoTemplateCourse} onChange={e => setEvoTemplateCourse(e.target.value)}>
+                          <select className="w-full bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 px-3 py-2 text-xs text-slate-800 dark:text-zinc-200 rounded-xl" value={evoTemplateCourse} onChange={e => setEvoTemplateCourse(e.target.value)}>
                             {courses.map(c => <option key={c.id} value={c.name}>{c.name}</option>)}
                           </select>
                         </div>
@@ -2283,11 +2283,11 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                         <div className="sm:col-span-2 space-y-1">
                           <label className="text-[10px] font-bold text-slate-500">Blueprint description</label>
-                          <input type="text" className="w-full bg-slate-50 dark:bg-zinc-900 border border-slate-205 dark:border-white/10 px-3 py-2 text-xs rounded-xl" value={evoTemplateDesc} onChange={e => setEvoTemplateDesc(e.target.value)} required/>
+                          <input type="text" className="w-full bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 px-3 py-2 text-xs rounded-xl text-slate-800 dark:text-zinc-200" value={evoTemplateDesc} onChange={e => setEvoTemplateDesc(e.target.value)} required/>
                         </div>
                         <div className="space-y-1">
                           <label className="text-[10px] font-bold text-slate-500">Target Study Month (Numerical)</label>
-                          <select className="w-full bg-slate-50 dark:bg-zinc-900 border border-slate-205 dark:border-white/10 px-3 py-2 text-xs text-slate-800 dark:text-zinc-200 rounded-xl" value={evoTemplateMonth} onChange={e => setEvoTemplateMonth(parseInt(e.target.value))}>
+                          <select className="w-full bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 px-3 py-2 text-xs text-slate-800 dark:text-zinc-200 rounded-xl" value={evoTemplateMonth} onChange={e => setEvoTemplateMonth(parseInt(e.target.value))}>
                             {[1, 2, 3, 4, 5, 6].map(num => <option key={num} value={num}>Month {num}</option>)}
                           </select>
                         </div>
@@ -2319,21 +2319,21 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                           };
 
                           return (
-                            <div key={wk} className="p-4 bg-slate-50/50 dark:bg-zinc-900 border border-slate-200/60 dark:border-white/10 rounded-2xl space-y-3">
-                              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 border-b border-slate-100 dark:border-white/5 pb-2">
+                            <div key={wk} className="p-4 bg-transparent dark:bg-transparent border border-slate-200/80 dark:border-white/10 rounded-2xl space-y-3">
+                              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 border-b border-slate-200/70 dark:border-white/10 pb-2">
                                 <span className="text-xs font-black text-indigo-500">Week {wk} Checkpoint Target</span>
                                 
                                 <div className="flex gap-2">
-                                  <button type="button" onClick={() => setType('instruction')} className={`px-2 py-0.5 text-[9px] rounded font-bold ${typeVal === 'instruction' ? 'bg-slate-200 dark:bg-white/10 text-slate-800' : 'text-slate-400'}`}>Instruction</button>
-                                  <button type="button" onClick={() => setType('dsa')} className={`px-2 py-0.5 text-[9px] rounded font-bold ${typeVal === 'dsa' ? 'bg-slate-200 dark:bg-white/10 text-slate-800' : 'text-slate-400'}`}>DSA Challenge</button>
+                                  <button type="button" onClick={() => setType('instruction')} className={`px-2 py-0.5 text-[9px] rounded font-bold ${typeVal === 'instruction' ? 'bg-slate-200 dark:bg-white/10 text-slate-800 dark:text-white' : 'text-slate-400'}`}>Instruction</button>
+                                  <button type="button" onClick={() => setType('dsa')} className={`px-2 py-0.5 text-[9px] rounded font-bold ${typeVal === 'dsa' ? 'bg-slate-200 dark:bg-white/10 text-slate-800 dark:text-white' : 'text-slate-400'}`}>DSA Challenge</button>
                                 </div>
                               </div>
 
                               {typeVal === 'dsa' && (
-                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end bg-amber-500/5 p-3 rounded-lg border border-amber-500/10">
+                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end bg-transparent p-3 rounded-lg border border-amber-500/25">
                                   <div>
                                     <label className="text-[9px] font-bold text-slate-500">DSA Pool Difficulty</label>
-                                    <select value={diffVal} onChange={e => setDiff(e.target.value as any)} className="w-full px-2 py-1 bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-white/5 rounded">
+                                    <select value={diffVal} onChange={e => setDiff(e.target.value as any)} className="w-full px-2 py-1 bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 rounded text-slate-800 dark:text-zinc-200">
                                       <option value="Easy">Easy Problems</option>
                                       <option value="Medium">Medium Problems</option>
                                       <option value="Hard">Hard Problems</option>
@@ -2341,7 +2341,7 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                                   </div>
                                   <div>
                                     <label className="text-[9px] font-bold text-slate-500">Challenges Quantity</label>
-                                    <select value={countVal} onChange={e => setCount(parseInt(e.target.value))} className="w-full px-2 py-1 bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-white/5 rounded">
+                                    <select value={countVal} onChange={e => setCount(parseInt(e.target.value))} className="w-full px-2 py-1 bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 rounded text-slate-800 dark:text-zinc-200">
                                       <option value={1}>1 Problem</option>
                                       <option value={2}>2 Problems</option>
                                       <option value={3}>3 Problems</option>
@@ -2350,7 +2350,7 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                                   <button
                                     type="button"
                                     onClick={() => handleAutoGenerateDSA(wk, diffVal, countVal)}
-                                    className="h-8 px-3 bg-amber-500/15 hover:bg-amber-500/20 text-amber-600 text-xs font-bold rounded cursor-pointer transition flex items-center justify-center gap-1"
+                                    className="h-8 px-3 bg-transparent hover:bg-amber-500/10 text-amber-600 text-xs font-bold border border-amber-500/30 rounded cursor-pointer transition flex items-center justify-center gap-1"
                                   >
                                     <Sparkles className="w-3 h-3" />
                                     Run Builder State
@@ -2359,8 +2359,8 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                               )}
 
                               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                <input type="text" className="w-full bg-white dark:bg-zinc-950 border border-slate-200 dark:border-white/5 px-2.5 py-1.5 text-xs rounded-lg" placeholder="Title..." value={titleVal} onChange={e => setTitle(e.target.value)}/>
-                                <input type="text" className="w-full bg-white dark:bg-zinc-950 border border-slate-200 dark:border-white/5 px-2.5 py-1.5 text-xs rounded-lg" placeholder="Desc..." value={descVal} onChange={e => setDesc(e.target.value)}/>
+                                <input type="text" className="w-full bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 px-2.5 py-1.5 text-xs rounded-lg text-slate-800 dark:text-zinc-200" placeholder="Title..." value={titleVal} onChange={e => setTitle(e.target.value)}/>
+                                <input type="text" className="w-full bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 px-2.5 py-1.5 text-xs rounded-lg text-slate-800 dark:text-zinc-200" placeholder="Desc..." value={descVal} onChange={e => setDesc(e.target.value)}/>
                               </div>
                             </div>
                           );
@@ -2370,8 +2370,8 @@ export const AssignmentPipeline: React.FC<AssignmentPipelineProps> = ({
                   )}
 
                   {/* Form actions */}
-                  <div className="pt-3 border-t border-slate-100 dark:border-white/5 flex justify-end gap-3">
-                    <button type="button" onClick={() => setPipelineTab('bank')} className="px-4 py-2 bg-slate-100 dark:bg-zinc-900 rounded-xl text-xs font-bold cursor-pointer">Cancel</button>
+                  <div className="pt-3 border-t border-slate-200/70 dark:border-white/10 flex justify-end gap-3">
+                    <button type="button" onClick={() => setPipelineTab('bank')} className="px-4 py-2 bg-transparent border border-slate-200 dark:border-white/10 rounded-xl text-xs font-bold cursor-pointer">Cancel</button>
                     <button type="submit" className="px-5 py-2 bg-slate-900 text-white dark:bg-white dark:text-slate-900 rounded-xl text-xs font-bold cursor-pointer">Save Template to Bank</button>
                   </div>
                 </form>

@@ -130,6 +130,9 @@ export interface ClassSchedule {
   classNotesUpdatedAt?: string;
   classNotesUpdatedBy?: string;
   classNotesAttachments?: ClassNoteAttachment[];
+  createdById?: string;
+  createdAt?: string;
+  assignedAt?: string;
 }
 
 export interface ProgressRecord {

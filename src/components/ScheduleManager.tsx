@@ -4,6 +4,7 @@
  */
 
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { UserAccount, ClassSchedule, StudentBatch, Course, MasterCourse, ProgressRecord, PaymentMode, AdmissionExamConfig, CourseLevel } from '../types';
 import { Calendar, Clock, MapPin, Users, Plus, CheckCircle, Ban, Filter, Search, User, Trash2, GraduationCap, Sparkles, Pencil, Download, BookOpen, GitBranch, GitCommit, X, Image as ImageIcon, Upload, Video, ExternalLink, Settings, CreditCard, Repeat, FileText, Award, ShieldCheck, Check, UserCheck, ChevronDown } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
@@ -13,7 +14,7 @@ import ClassNotesModal from './ClassNotesModal';
 import AdmissionExamBuilderModal from './AdmissionExamBuilderModal';
 import CoursePrerequisiteEditor from './CoursePrerequisiteEditor';
 import { createMeetSpace, getMeetAccessToken, signInWithGoogleMeet, MeetAccessType } from '../googleMeet';
-import { isCourseAssignedToInstructor } from '../utils/courseAccess';
+import { isCourseAssignedToInstructor, isScheduleDateOnOrAfterJoinedDate, isScheduleVisibleToInstructor } from '../utils/courseAccess';
 
 interface ScheduleManagerProps {
   currentUser: UserAccount;
@@ -211,7 +212,7 @@ export default function ScheduleManager({
 
   const [subjectFilter, setSubjectFilter] = useState<'all' | string>('all');
   const [instructorFilter, setInstructorFilter] = useState<'all' | string>('all');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'scheduled' | 'completed' | 'cancelled'>('scheduled');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'completed' | 'cancelled'>('all');
   const [batchFilter, setBatchFilter] = useState<'all' | string>('all');
   const [courseFilter, setCourseFilter] = useState<'all' | string>('all');
   
@@ -538,7 +539,7 @@ export default function ScheduleManager({
   const [title, setTitle] = useState('');
   const [subject, setSubject] = useState('General');
   const [instructorId, setInstructorId] = useState('');
-  const [date, setDate] = useState('2026-06-01');
+  const [date, setDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [time, setTime] = useState('14:00');
   const [duration, setDuration] = useState('90');
   const [maxStudents, setMaxStudents] = useState('10');
@@ -628,6 +629,7 @@ export default function ScheduleManager({
     } else {
       setInstructorId('');
     }
+    setDate(new Date().toISOString().split('T')[0]);
     setDuration('90');
     setMaxStudents('10');
     setLocation('');
@@ -759,6 +761,7 @@ export default function ScheduleManager({
     } else {
       setInstructorId('');
     }
+    setDate(new Date().toISOString().split('T')[0]);
     setDuration('90');
     setMaxStudents('10');
     setLocation('');
@@ -1154,9 +1157,6 @@ export default function ScheduleManager({
     let matchesStatus = false;
     if (statusFilter === 'all') {
       matchesStatus = true;
-    } else if (statusFilter === 'scheduled') {
-      // In "Scheduled Lectures", only show classes with status 'scheduled' whose time is NOT yet over
-      matchesStatus = cl.status === 'scheduled' && !isTimeOver;
     } else if (statusFilter === 'completed') {
       // In "Completed Classes", show explicitly completed classes or classes with scheduled status whose time IS over
       matchesStatus = cl.status === 'completed' || (cl.status === 'scheduled' && isTimeOver);
@@ -1164,35 +1164,38 @@ export default function ScheduleManager({
       matchesStatus = cl.status === statusFilter;
     }
 
-    // Role specific display constraints (Students see only classes they are enrolled in or that are assigned to their course or Course 'All')
+    // Role specific display constraints: show only own classes conducted on or after joined date
     if (currentUser.role === 'student') {
+      if (!isScheduleDateOnOrAfterJoinedDate(cl.date, currentUser.joinedDate)) {
+        return false;
+      }
       const isExplicitlyEnrolled = cl.enrolledStudentIds.includes(currentUser.id);
-      
-      const isMyCourse = cl.course && currentUser.course && cl.course.toLowerCase() === currentUser.course.toLowerCase();
+      const attendedPresent = progressRecords.some(
+        r => r.classId === cl.id && r.studentId === currentUser.id && r.attendanceStatus === 'present'
+      );
+      const isMyCourse = Boolean(
+        cl.course &&
+        currentUser.course &&
+        cl.course.trim().toLowerCase() === currentUser.course.trim().toLowerCase()
+      );
+      const isMyBatch =
+        !cl.batch ||
+        cl.batch === 'All' ||
+        !currentUser.batch ||
+        cl.batch.trim().toLowerCase() === currentUser.batch.trim().toLowerCase();
       const isAllCourse = !cl.course || cl.course === 'All';
+      const isUpcomingSession = cl.status === 'scheduled' && !isTimeOver;
 
-      const matchesCourse = isMyCourse || isAllCourse || isExplicitlyEnrolled;
-
-      if (!matchesCourse) {
+      if (isUpcomingSession) {
+        if (!isExplicitlyEnrolled && !(isMyCourse && isMyBatch) && !isAllCourse) {
+          return false;
+        }
+      } else if (!isExplicitlyEnrolled && !attendedPresent) {
         return false;
       }
     } else if (currentUser.role === 'instructor') {
-      if (!cl.course || cl.course === 'All') {
-        if (cl.instructorId !== currentUser.id) return false;
-      } else {
-        const matchesAssignedCourse = visibleDashboardCourses.some(c => {
-          const clCourseClean = cl.course!.trim().replace(/\.+$/, '').toLowerCase();
-          const cName = c.name.trim().replace(/\.+$/, '').toLowerCase();
-          const cCode = c.code?.trim().toLowerCase() || '';
-          const cId = c.id?.trim().toLowerCase() || '';
-          const nameMatched = clCourseClean === cName || clCourseClean === cId || (Boolean(cCode) && clCourseClean === cCode);
-          if (!nameMatched) return false;
-          if (cl.batch && cl.batch !== 'All' && c.batchNumber) {
-            return cl.batch.trim().toLowerCase() === c.batchNumber.trim().toLowerCase();
-          }
-          return true;
-        });
-        if (!matchesAssignedCourse) return false;
+      if (!isScheduleVisibleToInstructor(cl, currentUser)) {
+        return false;
       }
     }
 
@@ -1704,7 +1707,7 @@ export default function ScheduleManager({
               ? 'Schedule New Live Class' 
               : showCourseDashboard 
                 ? 'Courses Publish Dashboard' 
-                : 'Scheduled Lectures & History'}
+                : 'Class Sessions & History'}
           </h1>
           <p className="text-sm text-slate-500 dark:text-gray-400 mt-0.5 leading-relaxed">
             {showAddForm 
@@ -3262,10 +3265,10 @@ export default function ScheduleManager({
             >
               <form
                 onSubmit={handleSubmit}
-                className="p-5 rounded-2xl bg-slate-50 dark:bg-[#0F0F11] border border-slate-100 dark:border-white/5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-end"
+                className="p-5 rounded-2xl bg-transparent dark:bg-transparent border border-slate-200/80 dark:border-white/10 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-end"
               >
                 {editingSchedule && (
-                  <div className="col-span-full flex items-center justify-between border-b border-slate-200/50 dark:border-white/5 pb-2.5 mb-2">
+                  <div className="col-span-full flex items-center justify-between border-b border-slate-200/50 dark:border-white/10 pb-2.5 mb-2">
                     <div className="flex items-center">
                       <h3 className="text-xs font-bold text-slate-800 dark:text-zinc-200">
                         Editing Scheduled Session: <span className="text-amber-600 dark:text-amber-400 font-mono text-[11.5px]">{editingSchedule.title}</span>
@@ -3274,7 +3277,7 @@ export default function ScheduleManager({
                     <button
                       type="button"
                       onClick={cancelEditSchedule}
-                      className="text-[10.5px] font-semibold text-slate-500 hover:text-slate-850 dark:text-zinc-400 dark:hover:text-white transition cursor-pointer"
+                      className="text-[10.5px] font-semibold text-slate-500 hover:text-slate-800 dark:text-zinc-400 dark:hover:text-white transition cursor-pointer"
                     >
                       Cancel Edit
                     </button>
@@ -3288,7 +3291,7 @@ export default function ScheduleManager({
                     placeholder="e.g. Einstein Theory of Relativity"
                     value={title}
                     onChange={e => setTitle(e.target.value)}
-                    className="w-full px-3 py-2 text-xs border border-slate-200 dark:border-white/5 rounded-xl bg-white dark:bg-[#0A0A0B] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+                    className="w-full px-3 py-2 text-xs border border-slate-200 dark:border-white/10 rounded-xl bg-transparent dark:bg-transparent text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500/20"
                   />
                 </div>
 
@@ -3299,7 +3302,7 @@ export default function ScheduleManager({
                     onChange={e => setInstructorId(e.target.value)}
                     required
                     disabled={currentUser.role === 'instructor'}
-                    className="w-full px-3 py-2 text-xs border border-slate-200 dark:border-white/5 rounded-xl bg-white dark:bg-[#0A0A0B] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500/20 disabled:opacity-70 disabled:cursor-not-allowed"
+                    className="w-full px-3 py-2 text-xs border border-slate-200 dark:border-white/10 rounded-xl bg-transparent dark:bg-transparent text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500/20 disabled:opacity-70 disabled:cursor-not-allowed"
                   >
                     <option value="">Select Instructor</option>
                     {instructors.map(ins => (
@@ -3317,7 +3320,7 @@ export default function ScheduleManager({
                     required
                     value={date}
                     onChange={e => setDate(e.target.value)}
-                    className="w-full px-3 py-2 text-xs border border-slate-200 dark:border-white/5 rounded-xl bg-white dark:bg-[#0A0A0B] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+                    className="w-full px-3 py-2 text-xs border border-slate-200 dark:border-white/10 rounded-xl bg-transparent dark:bg-transparent text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500/20"
                   />
                 </div>
 
@@ -3328,7 +3331,7 @@ export default function ScheduleManager({
                     required
                     value={time}
                     onChange={e => setTime(e.target.value)}
-                    className="w-full px-3 py-2 text-xs border border-slate-200 dark:border-white/5 rounded-xl bg-white dark:bg-[#0A0A0B] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+                    className="w-full px-3 py-2 text-xs border border-slate-200 dark:border-white/10 rounded-xl bg-transparent dark:bg-transparent text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500/20"
                   />
                 </div>
 
@@ -3340,7 +3343,7 @@ export default function ScheduleManager({
                     min={15}
                     value={duration}
                     onChange={e => setDuration(e.target.value)}
-                    className="w-full px-3 py-2 text-xs border border-slate-200 dark:border-white/5 rounded-xl bg-white dark:bg-[#0A0A0B] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+                    className="w-full px-3 py-2 text-xs border border-slate-200 dark:border-white/10 rounded-xl bg-transparent dark:bg-transparent text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500/20"
                   />
                 </div>
 
@@ -3352,7 +3355,7 @@ export default function ScheduleManager({
                     min={1}
                     value={maxStudents}
                     onChange={e => setMaxStudents(e.target.value)}
-                    className="w-full px-3 py-2 text-xs border border-slate-200 dark:border-white/5 rounded-xl bg-white dark:bg-[#0A0A0B] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+                    className="w-full px-3 py-2 text-xs border border-slate-200 dark:border-white/10 rounded-xl bg-transparent dark:bg-transparent text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500/20"
                   />
                 </div>
 
@@ -3365,7 +3368,7 @@ export default function ScheduleManager({
                       setClassCourse(val);
                       setClassBatch('All'); // Reset batch selection when class/course changes
                     }}
-                    className="w-full px-3 py-2 text-xs border border-slate-200 dark:border-white/5 rounded-xl bg-white dark:bg-[#0A0A0B] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+                    className="w-full px-3 py-2 text-xs border border-slate-200 dark:border-white/10 rounded-xl bg-transparent dark:bg-transparent text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500/20"
                   >
                     {currentUser.role === 'instructor' ? (
                       uniqueActiveCourseNames.length === 0 ? (
@@ -3385,7 +3388,7 @@ export default function ScheduleManager({
                   <select
                     value={classBatch}
                     onChange={e => setClassBatch(e.target.value)}
-                    className="w-full px-3 py-2 text-xs border border-slate-200 dark:border-white/5 rounded-xl bg-white dark:bg-[#0A0A0B] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+                    className="w-full px-3 py-2 text-xs border border-slate-200 dark:border-white/10 rounded-xl bg-transparent dark:bg-transparent text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500/20"
                   >
                     {classCourse === 'All' ? (
                       <>
@@ -3447,7 +3450,7 @@ export default function ScheduleManager({
                 </div>
 
                 {meetingType === 'google_meet' ? (
-                  <div className="space-y-3 lg:col-span-2 md:col-span-2 p-4 rounded-2xl border border-emerald-500/20 bg-emerald-500/[0.03]">
+                  <div className="space-y-3 lg:col-span-2 md:col-span-2 p-4 rounded-2xl border border-emerald-500/20 bg-transparent dark:bg-transparent">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <p className="text-xs font-bold text-slate-800 dark:text-white flex items-center gap-1.5">
@@ -3468,7 +3471,7 @@ export default function ScheduleManager({
                           <select
                             value={meetAccessType}
                             onChange={e => setMeetAccessType(e.target.value as MeetAccessType)}
-                            className="px-2.5 py-1.5 text-[11px] border border-slate-200 dark:border-white/10 rounded-lg bg-white dark:bg-[#0A0A0B] text-slate-800 dark:text-white"
+                            className="px-2.5 py-1.5 text-[11px] border border-slate-200 dark:border-white/10 rounded-lg bg-transparent dark:bg-transparent text-slate-800 dark:text-white"
                           >
                             <option value="OPEN">Access: Open</option>
                             <option value="TRUSTED">Access: Trusted</option>
@@ -3506,7 +3509,7 @@ export default function ScheduleManager({
                           setMeetingLink(e.target.value);
                           setLocation(e.target.value ? `Google Meet (${e.target.value.split('/').pop()})` : '');
                         }}
-                        className="w-full px-3 py-2 text-xs font-mono border border-slate-200 dark:border-white/10 rounded-xl bg-white dark:bg-[#0A0A0B] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                        className="w-full px-3 py-2 text-xs font-mono border border-slate-200 dark:border-white/10 rounded-xl bg-transparent dark:bg-transparent text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
                       />
                     </div>
                   </div>
@@ -3522,7 +3525,7 @@ export default function ScheduleManager({
                         setMeetingLink(e.target.value);
                         setLocation(e.target.value);
                       }}
-                      className="w-full px-3 py-2 text-xs border border-slate-200 dark:border-white/5 rounded-xl bg-white dark:bg-[#0A0A0B] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+                      className="w-full px-3 py-2 text-xs border border-slate-200 dark:border-white/10 rounded-xl bg-transparent dark:bg-transparent text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500/20"
                     />
                   </div>
                 ) : (
@@ -3548,7 +3551,7 @@ export default function ScheduleManager({
                     <button
                       type="button"
                       onClick={cancelEditSchedule}
-                      className="px-4 py-2 bg-slate-200 hover:bg-slate-300 dark:bg-white/10 dark:hover:bg-white/20 text-slate-800 dark:text-white rounded-xl text-xs font-bold transition cursor-pointer"
+                      className="px-4 py-2 bg-transparent hover:bg-slate-200/40 dark:bg-transparent dark:hover:bg-white/10 border border-slate-200 dark:border-white/10 text-slate-800 dark:text-white rounded-xl text-xs font-bold transition cursor-pointer"
                     >
                       Cancel Edit
                     </button>
@@ -3563,17 +3566,6 @@ export default function ScheduleManager({
           <>
             {/* Sending / Receiving Tab buttons mimicking Resend.com layout */}
             <div className="flex items-center gap-4 mb-5 border-b border-zinc-100 dark:border-white/5 pb-2.5 font-sans select-none animate-fade-in">
-          <button
-            type="button"
-            onClick={() => setStatusFilter('scheduled')}
-            className={`px-4 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
-              statusFilter === 'scheduled'
-                ? 'bg-[#f4f4f5] dark:bg-white/[0.08] text-slate-900 dark:text-zinc-100 font-bold'
-                : 'text-slate-500 hover:text-slate-850 dark:text-zinc-400 dark:hover:text-zinc-200'
-            }`}
-          >
-            Scheduled Lectures
-          </button>
           <button
             type="button"
             onClick={() => setStatusFilter('completed')}
@@ -3599,114 +3591,109 @@ export default function ScheduleManager({
         </div>
 
         {/* Universal Filter Toolbar mimicking Resend.com layout */}
-        <div className="flex flex-col md:flex-row items-stretch md:items-center gap-3 mb-6 font-sans">
-          <div className="relative flex-1">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-3.5" />
+        <div className="flex flex-nowrap items-center gap-2 mb-6 font-sans overflow-x-auto pb-1">
+          <div className="relative min-w-[140px] flex-1">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
-              placeholder="Search schedules by title or subject..."
+              placeholder="Search schedules..."
               value={searchTerm}
               onChange={e => setSearchTerm(e.target.value)}
-              className="w-full pl-9 pr-4 py-2.5 text-xs border border-slate-200/40 dark:border-white/5 bg-[#f4f4f5]/60 dark:bg-zinc-900/40 rounded-xl text-slate-900 dark:text-gray-150 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+              className="w-full pl-8 pr-3 py-2 text-xs border border-slate-200/40 dark:border-white/5 bg-[#f4f4f5]/60 dark:bg-zinc-900/40 rounded-xl text-slate-900 dark:text-gray-150 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Subject Filter */}
+          {/* Subject Filter */}
+          <select
+            value={subjectFilter}
+            onChange={e => setSubjectFilter(e.target.value)}
+            className="shrink-0 max-w-[130px] truncate px-2.5 py-2 text-xs bg-[#f4f4f5]/60 dark:bg-zinc-900/40 border border-slate-200/40 dark:border-white/5 rounded-xl text-slate-650 dark:text-zinc-300 focus:outline-none focus:ring-2 focus:ring-amber-500/20 cursor-pointer font-medium font-sans"
+          >
+            <option value="all">All Subjects</option>
+            <option value="Physics">Physics</option>
+            <option value="Mathematics">Mathematics</option>
+            <option value="Coding">Coding</option>
+            <option value="Logic">Logic</option>
+            <option value="Biology">Biology</option>
+          </select>
+
+          {/* Instructor Filter (Admins/Sub-Admins only) */}
+          {['admin', 'sub-admin'].includes(currentUser.role) && (
             <select
-              value={subjectFilter}
-              onChange={e => setSubjectFilter(e.target.value)}
-              className="px-3 py-2.5 text-xs bg-[#f4f4f5]/60 dark:bg-zinc-900/40 border border-slate-200/40 dark:border-white/5 rounded-xl text-slate-650 dark:text-zinc-300 focus:outline-none focus:ring-2 focus:ring-amber-500/20 cursor-pointer font-medium font-sans"
+              value={instructorFilter}
+              onChange={e => setInstructorFilter(e.target.value)}
+              className="shrink-0 max-w-[140px] truncate px-2.5 py-2 text-xs bg-[#f4f4f5]/60 dark:bg-zinc-900/40 border border-slate-200/40 dark:border-white/5 rounded-xl text-slate-650 dark:text-zinc-300 focus:outline-none focus:ring-2 focus:ring-amber-500/20 cursor-pointer font-medium font-sans"
             >
-              <option value="all">All Subjects</option>
-              <option value="Physics">Physics</option>
-              <option value="Mathematics">Mathematics</option>
-              <option value="Coding">Coding</option>
-              <option value="Logic">Logic</option>
-              <option value="Biology">Biology</option>
-            </select>
-
-            {/* Instructor Filter */}
-            {currentUser.role !== 'student' && (
-              <select
-                value={instructorFilter}
-                onChange={e => setInstructorFilter(e.target.value)}
-                className="px-3 py-2.5 text-xs bg-[#f4f4f5]/60 dark:bg-zinc-900/40 border border-slate-200/40 dark:border-white/5 rounded-xl text-slate-650 dark:text-zinc-300 focus:outline-none focus:ring-2 focus:ring-amber-500/20 cursor-pointer font-medium font-sans"
-              >
-                <option value="all">All Lecturers</option>
-                {instructors.map(ins => (
-                  <option key={ins.id} value={ins.id}>
-                    {ins.name}
-                  </option>
-                ))}
-              </select>
-            )}
-
-            {/* Fine status selection if needed (only visible if tab is 'all') */}
-            {statusFilter !== 'scheduled' && (
-              <select
-                value={statusFilter}
-                onChange={e => setStatusFilter(e.target.value)}
-                className="px-3 py-2.5 text-xs bg-[#f4f4f5]/60 dark:bg-zinc-900/40 border border-slate-200/40 dark:border-white/5 rounded-xl text-slate-650 dark:text-zinc-300 focus:outline-none focus:ring-2 focus:ring-amber-500/20 cursor-pointer font-medium font-sans"
-              >
-                <option value="all">Any Status</option>
-                <option value="scheduled">Scheduled</option>
-                <option value="completed">Completed</option>
-                <option value="cancelled">Cancelled</option>
-              </select>
-            )}
-
-             {/* Course Filter */}
-            <select
-              value={courseFilter}
-              onChange={e => {
-                setCourseFilter(e.target.value);
-                setBatchFilter('all'); // Reset batch filter when changing active course filters
-              }}
-              className="px-3 py-2.5 text-xs bg-[#f4f4f5]/60 dark:bg-zinc-900/40 border border-slate-200/40 dark:border-white/5 rounded-xl text-slate-650 dark:text-zinc-300 focus:outline-none focus:ring-2 focus:ring-amber-500/20 cursor-pointer font-medium font-sans"
-            >
-              <option value="all">All Active Courses</option>
-              {Array.from(new Set(visibleDashboardCourses.filter(c => c.status !== 'completed').map(c => c.name))).map(courseName => (
-                <option key={courseName} value={courseName}>{courseName}</option>
+              <option value="all">All Lecturers</option>
+              {instructors.map(ins => (
+                <option key={ins.id} value={ins.id}>
+                  {ins.name}
+                </option>
               ))}
             </select>
+          )}
 
-            {/* Batch Filter */}
-            <select
-              value={batchFilter}
-              onChange={e => setBatchFilter(e.target.value)}
-              className="px-3 py-2.5 text-xs bg-[#f4f4f5]/60 dark:bg-zinc-900/40 border border-slate-200/40 dark:border-white/5 rounded-xl text-slate-650 dark:text-zinc-300 focus:outline-none focus:ring-2 focus:ring-amber-500/20 cursor-pointer font-medium font-sans"
-            >
-              <option value="all">All Batches</option>
-              {courseFilter === 'all' ? (
-                Array.from(new Set(visibleDashboardCourses.map(c => c.batchNumber).filter(Boolean))).map(batchNumber => (
-                  <option key={batchNumber} value={batchNumber}>Batch {batchNumber}</option>
-                ))
-              ) : (
-                Array.from(new Set(visibleDashboardCourses.filter(c => c.name === courseFilter).map(c => c.batchNumber).filter(Boolean))).map(batchNumber => (
-                  <option key={batchNumber} value={batchNumber}>Batch {batchNumber}</option>
-                ))
-              )}
-            </select>
+          {/* Fine status selection */}
+          <select
+            value={statusFilter}
+            onChange={e => setStatusFilter(e.target.value as 'all' | 'completed' | 'cancelled')}
+            className="shrink-0 max-w-[125px] truncate px-2.5 py-2 text-xs bg-[#f4f4f5]/60 dark:bg-zinc-900/40 border border-slate-200/40 dark:border-white/5 rounded-xl text-slate-650 dark:text-zinc-300 focus:outline-none focus:ring-2 focus:ring-amber-500/20 cursor-pointer font-medium font-sans"
+          >
+            <option value="all">Any Status</option>
+            <option value="completed">Completed</option>
+            <option value="cancelled">Cancelled</option>
+          </select>
 
-            {/* Export data button replicating the download button */}
-            <button
-              type="button"
-              onClick={() => {
-                const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(filteredSchedules, null, 2));
-                const downloadAnchor = document.createElement('a');
-                downloadAnchor.setAttribute('href', dataStr);
-                downloadAnchor.setAttribute('download', 'class_schedule_export.json');
-                document.body.appendChild(downloadAnchor);
-                downloadAnchor.click();
-                downloadAnchor.remove();
-              }}
-              className="p-2.5 bg-[#f4f4f5]/60 dark:bg-zinc-900/40 border border-slate-200/40 dark:border-white/5 rounded-xl text-slate-500 hover:text-slate-800 dark:text-gray-400 dark:hover:text-white transition cursor-pointer flex items-center justify-center"
-              title="Export Current Timetable"
-            >
-              <Download className="w-4 h-4" />
-            </button>
-          </div>
+          {/* Course Filter */}
+          <select
+            value={courseFilter}
+            onChange={e => {
+              setCourseFilter(e.target.value);
+              setBatchFilter('all'); // Reset batch filter when changing active course filters
+            }}
+            className="shrink-0 max-w-[165px] truncate px-2.5 py-2 text-xs bg-[#f4f4f5]/60 dark:bg-zinc-900/40 border border-slate-200/40 dark:border-white/5 rounded-xl text-slate-650 dark:text-zinc-300 focus:outline-none focus:ring-2 focus:ring-amber-500/20 cursor-pointer font-medium font-sans"
+          >
+            <option value="all">All Active Courses</option>
+            {Array.from(new Set(visibleDashboardCourses.filter(c => c.status !== 'completed').map(c => c.name))).map(courseName => (
+              <option key={courseName} value={courseName}>{courseName}</option>
+            ))}
+          </select>
+
+          {/* Batch Filter */}
+          <select
+            value={batchFilter}
+            onChange={e => setBatchFilter(e.target.value)}
+            className="shrink-0 max-w-[125px] truncate px-2.5 py-2 text-xs bg-[#f4f4f5]/60 dark:bg-zinc-900/40 border border-slate-200/40 dark:border-white/5 rounded-xl text-slate-650 dark:text-zinc-300 focus:outline-none focus:ring-2 focus:ring-amber-500/20 cursor-pointer font-medium font-sans"
+          >
+            <option value="all">All Batches</option>
+            {courseFilter === 'all' ? (
+              Array.from(new Set(visibleDashboardCourses.map(c => c.batchNumber).filter(Boolean))).map(batchNumber => (
+                <option key={batchNumber} value={batchNumber}>Batch {batchNumber}</option>
+              ))
+            ) : (
+              Array.from(new Set(visibleDashboardCourses.filter(c => c.name === courseFilter).map(c => c.batchNumber).filter(Boolean))).map(batchNumber => (
+                <option key={batchNumber} value={batchNumber}>Batch {batchNumber}</option>
+              ))
+            )}
+          </select>
+
+          {/* Export data button replicating the download button */}
+          <button
+            type="button"
+            onClick={() => {
+              const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(filteredSchedules, null, 2));
+              const downloadAnchor = document.createElement('a');
+              downloadAnchor.setAttribute('href', dataStr);
+              downloadAnchor.setAttribute('download', 'class_schedule_export.json');
+              document.body.appendChild(downloadAnchor);
+              downloadAnchor.click();
+              downloadAnchor.remove();
+            }}
+            className="shrink-0 p-2 bg-[#f4f4f5]/60 dark:bg-zinc-900/40 border border-slate-200/40 dark:border-white/5 rounded-xl text-slate-500 hover:text-slate-800 dark:text-gray-400 dark:hover:text-white transition cursor-pointer flex items-center justify-center"
+            title="Export Current Timetable"
+          >
+            <Download className="w-4 h-4" />
+          </button>
         </div>
 
         {/* Schedules Grid / List styled like Vercel Deployments layout */}
@@ -3728,322 +3715,328 @@ export default function ScheduleManager({
                 return (
                   <div
                     key={cl.id}
-                    className="flex flex-col md:flex-row md:items-center justify-between gap-4 px-5 py-4 hover:bg-slate-50/50 dark:hover:bg-white/[0.01] transition duration-150 text-xs group"
+                    className="flex flex-col md:flex-row md:items-center justify-between gap-1.5 md:gap-4 px-3 py-2.5 md:px-5 md:py-4 hover:bg-slate-50/50 dark:hover:bg-white/[0.01] transition duration-150 text-xs group"
                   >
-                    {/* Left block: Title, status, and tag */}
-                    <div className="flex items-start md:items-center min-w-0 flex-1 md:mr-6">
-                      {/* Title & Status Metadata */}
-                      <div className="min-w-0 flex-1 flex flex-col md:flex-row md:flex-wrap md:items-center gap-2 md:gap-3">
-                        {(() => {
-                          const displayStatus = (cl.status === 'scheduled' && isTimeOver) ? 'completed' : cl.status;
-                          return (
-                            <>
-                              <span className={`font-bold text-slate-950 dark:text-white text-[14px] ${displayStatus === 'completed' ? 'opacity-65 line-through decoration-slate-400/55' : ''}`} title={cl.title}>
-                                {cl.title}
-                              </span>
+                    {/* Line 1 on mobile: Title, status, tags, instructor, and mobile avatars inline */}
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0 flex-1 md:mr-4">
+                      {(() => {
+                        const displayStatus = (cl.status === 'scheduled' && isTimeOver) ? 'completed' : cl.status;
+                        return (
+                          <>
+                            <span className={`font-bold text-slate-950 dark:text-white text-[13px] md:text-[14px] truncate max-w-full ${displayStatus === 'completed' ? 'opacity-65 line-through decoration-slate-400/55' : ''}`} title={cl.title}>
+                              {cl.title}
+                            </span>
 
-                              <span className={`text-[11px] font-semibold whitespace-nowrap px-2.5 py-0.5 rounded border ${
-                                displayStatus === 'scheduled'
-                                  ? 'bg-slate-100 text-slate-500 border-slate-200/60 dark:bg-white/5 dark:text-zinc-400 dark:border-white/5'
-                                  : displayStatus === 'completed'
-                                    ? 'bg-blue-50 text-blue-600 border-blue-100 dark:bg-blue-500/10 dark:text-blue-400 dark:border-blue-500/10'
-                                    : 'bg-rose-50 text-rose-600 border-rose-100 dark:bg-rose-500/10 dark:text-rose-455 dark:border-rose-500/10'
-                              }`}>
-                                {displayStatus === 'scheduled' ? 'Ready' : displayStatus === 'completed' ? 'Completed' : 'Cancelled'}
-                              </span>
-                            </>
-                          );
-                        })()}
+                            <span className={`text-[10.5px] md:text-[11px] font-semibold whitespace-nowrap py-0.5 bg-transparent ${
+                              displayStatus === 'scheduled'
+                                ? 'text-slate-500 dark:text-zinc-400'
+                                : displayStatus === 'completed'
+                                  ? 'text-blue-600 dark:text-blue-400'
+                                  : 'text-rose-600 dark:text-rose-400'
+                            }`}>
+                              {displayStatus === 'scheduled' ? 'Ready' : displayStatus === 'completed' ? 'Completed' : 'Cancelled'}
+                            </span>
+                          </>
+                        );
+                      })()}
 
-                        {cl.course && cl.course !== 'All' ? (
-                          <div className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold flex items-center border tracking-tight ${
-                            isUserEnrolledVal
-                              ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-200 dark:border-blue-500/10'
-                              : 'bg-slate-50 dark:bg-[#0c0c0e] text-slate-600 dark:text-zinc-300 border-slate-200 dark:border-white/10'
-                          }`}>
-                            {cl.course}
-                            {isUserEnrolledVal && (
-                              <span className="ml-1 text-[8.5px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">Enrolled</span>
-                            )}
-                          </div>
-                        ) : isUserEnrolledVal ? (
-                          <div className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold flex items-center border tracking-tight bg-blue-500/10 text-blue-650 dark:text-blue-400 border-blue-200 dark:border-blue-500/10">
-                            Enrolled
-                          </div>
-                        ) : null}
+                      {cl.course && cl.course !== 'All' ? (
+                        <div className={`px-2 py-0.5 rounded-full text-[10px] font-semibold flex items-center border tracking-tight whitespace-nowrap ${
+                          isUserEnrolledVal
+                            ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-200 dark:border-blue-500/10'
+                            : 'bg-slate-50 dark:bg-[#0c0c0e] text-slate-600 dark:text-zinc-300 border-slate-200 dark:border-white/10'
+                        }`}>
+                          {cl.course}
+                          {isUserEnrolledVal && (
+                            <span className="ml-1 text-[8.5px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">Enrolled</span>
+                          )}
+                        </div>
+                      ) : isUserEnrolledVal ? (
+                        <div className="px-2 py-0.5 rounded-full text-[10px] font-semibold flex items-center border tracking-tight whitespace-nowrap bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-200 dark:border-blue-500/10">
+                          Enrolled
+                        </div>
+                      ) : null}
 
-                        {cl.batch && cl.batch !== 'All' && (
-                          <div className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold flex items-center gap-1.5 border border-purple-200/50 bg-purple-500/10 text-purple-600 dark:text-purple-400 dark:border-purple-500/10 tracking-tight">
-                            Batch: {cl.batch}
-                          </div>
-                        )}
+                      {cl.batch && cl.batch !== 'All' && (
+                        <div className="px-2 py-0.5 rounded-full text-[10px] font-semibold flex items-center gap-1 border border-purple-200/50 bg-purple-500/10 text-purple-600 dark:text-purple-400 dark:border-purple-500/10 tracking-tight whitespace-nowrap">
+                          Batch: {cl.batch}
+                        </div>
+                      )}
 
-                        {(cl.classNotes?.trim() || (cl.classNotesAttachments && cl.classNotesAttachments.length > 0)) && (
-                          <div className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold flex items-center gap-1 border border-emerald-200 bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/20 tracking-tight">
-                            <FileText className="w-3 h-3" /> Notes Posted
-                          </div>
-                        )}
-                      </div>
-                    </div>
+                      {(cl.classNotes?.trim() || (cl.classNotesAttachments && cl.classNotesAttachments.length > 0)) && (
+                        <div className="py-0.5 bg-transparent text-[10px] font-semibold flex items-center gap-1 text-emerald-700 dark:text-emerald-400 tracking-tight whitespace-nowrap">
+                          <FileText className="w-3 h-3 shrink-0" /> Notes Posted
+                        </div>
+                      )}
 
-                    {/* Middle block: Instructor & Location details mapped as Git commit/branch */}
-                    <div className="flex flex-wrap items-center gap-y-1.5 gap-x-5 text-[11px] text-slate-500 dark:text-zinc-400 font-medium md:flex-shrink-0">
-                      <div className="flex items-center gap-1.5 hover:text-slate-800 dark:hover:text-zinc-200 transition">
-                        <GitCommit className="w-3.5 h-3.5 text-slate-400 dark:text-zinc-550" />
-                        <span className="text-[11.5px] text-slate-500 dark:text-zinc-400">{cl.instructorName || 'Unassigned'}</span>
+                      <div className="flex items-center gap-1 text-[10.5px] md:text-[11px] text-slate-500 dark:text-zinc-400 font-medium whitespace-nowrap md:ml-auto">
+                        <GitCommit className="w-3.5 h-3.5 text-slate-400 dark:text-zinc-500 shrink-0" />
+                        <span className="text-[10.5px] md:text-[11.5px]">{cl.instructorName || 'Unassigned'}</span>
                       </div>
 
-                      <div className="flex items-center gap-1.5 hover:text-slate-800 dark:hover:text-zinc-200 transition">
-                        <GitBranch className="w-3.5 h-3.5 text-slate-400 dark:text-zinc-555" />
-                        <span className="text-[11px]">{cl.location}</span>
-                      </div>
-                    </div>
-
-                    {/* Right block: Time relative, Avatars, Actions */}
-                    <div className="flex items-center justify-between md:justify-end gap-4 md:flex-shrink-0">
-                      {/* Date details */}
-                      <div className="text-left md:text-right flex flex-col">
-                        <span className="text-[11px] font-bold text-slate-700 dark:text-zinc-300">
-                          {cl.date}
-                        </span>
-                        <span className="text-[10px] text-slate-450 dark:text-zinc-455 font-sans mt-0.5 flex items-center justify-start md:justify-end gap-1">
-                          <Clock className="w-3 h-3" />
-                          {cl.time} ({cl.duration}m)
-                        </span>
-                      </div>
-
-                      {/* Instructor Avatar with letter initials + student counter bubble */}
-                      <div className="flex items-center -space-x-1.5">
-                        <div 
-                          className="w-6.5 h-6.5 rounded-full border border-white dark:border-[#070708] bg-amber-500 text-white flex items-center justify-center font-bold text-[10px] uppercase shadow-xs select-none"
+                      {/* Mobile compact avatars inline with Line 1 so Line 2 stays one clean horizontal row */}
+                      <div className="flex md:hidden items-center -space-x-1.5 ml-auto shrink-0">
+                        <div
+                          className="w-5 h-5 rounded-full border border-white dark:border-[#070708] bg-amber-500 text-white flex items-center justify-center font-bold text-[9px] uppercase shadow-xs select-none"
                           title={`Instructor: ${cl.instructorName}`}
                         >
                           {(cl.instructorName || 'U')[0]}
                         </div>
-                        <div 
-                          className="w-6.5 h-6.5 rounded-full border border-white dark:border-[#070708] bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-400 flex items-center justify-center text-[10px] font-bold shadow-xs select-none"
+                        <div
+                          className="w-5 h-5 rounded-full border border-white dark:border-[#070708] bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-400 flex items-center justify-center text-[9px] font-bold shadow-xs select-none"
                           title={`${cl.enrolledStudentIds.length} enrolled / max ${cl.maxStudents}`}
                         >
                           {cl.enrolledStudentIds.length}
                         </div>
                       </div>
+                    </div>
 
-                      {/* Vercel-style Actions */}
-                      <div className="flex items-center gap-2">
-                        {cl.status === 'scheduled' && !isTimeOver && (
-                          <div className="flex items-center gap-2">
-                            {((['admin', 'sub-admin'].includes(currentUser.role)) || (currentUser.role === 'instructor' && currentUser.id === cl.instructorId)) ? (
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                {cl.meetingType === 'own_classroom' ? (
-                                  <button
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      if (onJoinClassroom) onJoinClassroom(cl);
-                                    }}
-                                    className="px-2.5 py-1.5 bg-emerald-500 hover:bg-emerald-600 text-white rounded-lg text-[10.5px] font-bold transition flex items-center gap-1 cursor-pointer font-sans active:scale-95 shadow-sm"
-                                    title="Launch integrated video classroom"
-                                  >
-                                    <Video className="w-3.5 h-3.5" /> Host Class
-                                  </button>
-                                ) : cl.meetingLink ? (
-                                  <>
-                                    <a
-                                      href={cl.meetingLink.startsWith('http') ? cl.meetingLink : `https://${cl.meetingLink}`}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      onClick={(e) => e.stopPropagation()}
-                                      className={`px-2.5 py-1.5 ${
-                                        cl.meetingType === 'google_meet' || cl.meetingLink.includes('meet.google.com')
-                                          ? 'bg-emerald-600 hover:bg-emerald-700'
-                                          : 'bg-blue-500 hover:bg-blue-600'
-                                      } text-white rounded-lg text-[10.5px] font-bold transition flex items-center gap-1 cursor-pointer font-sans active:scale-95 shadow-sm`}
-                                      title={cl.meetingType === 'google_meet' ? 'Start Google Meet conference' : 'Start external video conference link'}
+                    {/* Line 2 on mobile: Date/Time on left, Actions on right */}
+                    <div className="flex flex-wrap items-center justify-between md:justify-end gap-x-2 gap-y-1.5 w-full md:w-auto md:flex-shrink-0">
+                      <div className="flex items-center gap-1.5 md:flex-col md:items-end md:gap-0 text-left md:text-right whitespace-nowrap shrink-0">
+                        <span className="text-[10.5px] md:text-[11px] font-bold text-slate-700 dark:text-zinc-300 whitespace-nowrap">
+                          {cl.date}
+                        </span>
+                        <span className="text-[10px] text-slate-500 dark:text-zinc-400 font-sans md:mt-0.5 flex items-center gap-0.5 md:gap-1 whitespace-nowrap">
+                          <Clock className="w-2.5 h-2.5 md:w-3 md:h-3 shrink-0" />
+                          {cl.time} ({cl.duration}m)
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        {/* Desktop Instructor Avatar with letter initials + student counter bubble */}
+                        <div className="hidden md:flex items-center -space-x-1.5 shrink-0">
+                          <div 
+                            className="w-6.5 h-6.5 rounded-full border border-white dark:border-[#070708] bg-amber-500 text-white flex items-center justify-center font-bold text-[10px] uppercase shadow-xs select-none"
+                            title={`Instructor: ${cl.instructorName}`}
+                          >
+                            {(cl.instructorName || 'U')[0]}
+                          </div>
+                          <div 
+                            className="w-6.5 h-6.5 rounded-full border border-white dark:border-[#070708] bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-400 flex items-center justify-center text-[10px] font-bold shadow-xs select-none"
+                            title={`${cl.enrolledStudentIds.length} enrolled / max ${cl.maxStudents}`}
+                          >
+                            {cl.enrolledStudentIds.length}
+                          </div>
+                        </div>
+
+                        {/* Vercel-style Actions */}
+                        <div className="flex items-center gap-1.5 md:gap-2">
+                          {cl.status === 'scheduled' && !isTimeOver && (
+                            <div className="flex items-center gap-1.5 md:gap-2">
+                              {((['admin', 'sub-admin'].includes(currentUser.role)) || (currentUser.role === 'instructor' && currentUser.id === cl.instructorId)) ? (
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  {cl.meetingType === 'own_classroom' ? (
+                                    <button
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        if (onJoinClassroom) onJoinClassroom(cl);
+                                      }}
+                                      className="px-2.5 py-1.5 bg-emerald-500 hover:bg-emerald-600 text-white rounded-lg text-[10.5px] font-bold transition flex items-center gap-1 cursor-pointer font-sans active:scale-95 shadow-sm whitespace-nowrap"
+                                      title="Launch integrated video classroom"
                                     >
-                                      <ExternalLink className="w-3.5 h-3.5" /> {cl.meetingType === 'google_meet' || cl.meetingLink.includes('meet.google.com') ? 'Start Meet' : 'Start Link'}
-                                    </a>
-                                    {onInspectGoogleMeet && (cl.meetingType === 'google_meet' || cl.meetingLink.includes('meet.google.com')) && (
-                                      <button
-                                        type="button"
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          onInspectGoogleMeet(cl.meetSpaceName || cl.meetCode || cl.meetingLink || '');
-                                        }}
-                                        className="px-2 py-1.5 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 rounded-lg text-[10.5px] font-bold transition flex items-center gap-1 cursor-pointer font-sans"
-                                        title="Manage Google Meet Space Settings"
-                                      >
-                                        <Settings className="w-3 h-3" /> Meet Settings
-                                      </button>
-                                    )}
-                                  </>
-                                ) : null}
-
-                                <button
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    startEditSchedule(cl);
-                                  }}
-                                  className="px-2.5 py-1.5 bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 rounded-lg text-[10.5px] font-bold transition flex items-center gap-1 cursor-pointer font-sans"
-                                  title="Edit session details"
-                                >
-                                  <Pencil className="w-3 h-3" /> Edit
-                                </button>
-                                <button
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    onUpdateStatus(cl.id, 'completed');
-                                  }}
-                                  className="px-2.5 py-1.5 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 rounded-lg text-[10.5px] font-bold transition flex items-center gap-0.5 cursor-pointer font-sans"
-                                  title="Mark completed"
-                                >
-                                  ✓ Done
-                                </button>
-                                <button
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    onUpdateStatus(cl.id, 'cancelled');
-                                  }}
-                                  className="px-2.5 py-1.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 rounded-lg text-[10.5px] font-bold transition flex items-center gap-0.5 cursor-pointer font-sans"
-                                  title="Cancel session"
-                                >
-                                  ✕ Cancel
-                                </button>
-                              </div>
-                            ) : currentUser.role === 'student' ? (
-                              isTimeOver ? null : (
-                                <div className="flex items-center gap-1.5">
-                                  {isUserEnrolledVal && (
-                                    cl.meetingType === 'own_classroom' ? (
-                                      <button
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          if (onJoinClassroom) onJoinClassroom(cl);
-                                        }}
-                                        className="px-3 py-1.5 bg-emerald-500 hover:bg-emerald-600 text-white rounded-lg text-[11px] font-bold transition active:scale-95 cursor-pointer flex items-center gap-1 shadow-sm"
-                                      >
-                                        <Video className="w-3.5 h-3.5 animate-pulse" /> Join Live Classroom
-                                      </button>
-                                    ) : cl.meetingLink ? (
+                                      <Video className="w-3.5 h-3.5" /> Host Class
+                                    </button>
+                                  ) : cl.meetingLink ? (
+                                    <>
                                       <a
                                         href={cl.meetingLink.startsWith('http') ? cl.meetingLink : `https://${cl.meetingLink}`}
                                         target="_blank"
                                         rel="noopener noreferrer"
                                         onClick={(e) => e.stopPropagation()}
-                                        className={`px-3 py-1.5 ${
+                                        className={`px-2.5 py-1.5 ${
                                           cl.meetingType === 'google_meet' || cl.meetingLink.includes('meet.google.com')
                                             ? 'bg-emerald-600 hover:bg-emerald-700'
                                             : 'bg-blue-500 hover:bg-blue-600'
-                                        } text-white rounded-lg text-[11px] font-bold transition active:scale-95 cursor-pointer flex items-center gap-1 shadow-sm`}
+                                        } text-white rounded-lg text-[10.5px] font-bold transition flex items-center gap-1 cursor-pointer font-sans active:scale-95 shadow-sm whitespace-nowrap`}
+                                        title={cl.meetingType === 'google_meet' ? 'Start Google Meet conference' : 'Start external video conference link'}
                                       >
-                                        <ExternalLink className="w-3.5 h-3.5" /> {cl.meetingType === 'google_meet' || cl.meetingLink.includes('meet.google.com') ? 'Join Google Meet' : 'Open Class Link'}
+                                        <ExternalLink className="w-3.5 h-3.5" /> {cl.meetingType === 'google_meet' || cl.meetingLink.includes('meet.google.com') ? 'Start Meet' : 'Start Link'}
                                       </a>
-                                    ) : null
-                                  )}
+                                      {onInspectGoogleMeet && (cl.meetingType === 'google_meet' || cl.meetingLink.includes('meet.google.com')) && (
+                                        <button
+                                          type="button"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            onInspectGoogleMeet(cl.meetSpaceName || cl.meetCode || cl.meetingLink || '');
+                                          }}
+                                          className="px-2 py-1.5 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 rounded-lg text-[10.5px] font-bold transition flex items-center gap-1 cursor-pointer font-sans whitespace-nowrap"
+                                          title="Manage Google Meet Space Settings"
+                                        >
+                                          <Settings className="w-3 h-3" /> Meet Settings
+                                        </button>
+                                      )}
+                                    </>
+                                  ) : null}
 
                                   <button
                                     onClick={(e) => {
-                                      if (isUserEnrolledVal) return;
                                       e.stopPropagation();
-                                      onSelfEnroll(cl.id);
+                                      startEditSchedule(cl);
                                     }}
-                                    disabled={isUserEnrolledVal || fullCapacity}
-                                    className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                                      isUserEnrolledVal
-                                        ? 'bg-slate-100 dark:bg-white/5 text-slate-400 dark:text-zinc-650 cursor-default'
-                                        : fullCapacity
-                                          ? 'bg-slate-150 text-slate-400 cursor-not-allowed dark:bg-white/5'
-                                          : 'bg-amber-500 hover:bg-amber-600 text-amber-950 active:scale-95'
-                                    }`}
+                                    className="px-2 py-1 bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 rounded-lg text-[10.5px] font-bold transition flex items-center gap-1 cursor-pointer font-sans whitespace-nowrap"
+                                    title="Edit session details"
                                   >
-                                    {isUserEnrolledVal ? 'Enrolled ✓' : fullCapacity ? 'Full' : 'Enroll & Join'}
+                                    <Pencil className="w-3 h-3" /> Edit
+                                  </button>
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      onUpdateStatus(cl.id, 'completed');
+                                    }}
+                                    className="px-2 py-1 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 rounded-lg text-[10.5px] font-bold transition flex items-center gap-0.5 cursor-pointer font-sans whitespace-nowrap"
+                                    title="Mark completed"
+                                  >
+                                    ✓ Done
+                                  </button>
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      onUpdateStatus(cl.id, 'cancelled');
+                                    }}
+                                    className="px-2 py-1 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 rounded-lg text-[10.5px] font-bold transition flex items-center gap-0.5 cursor-pointer font-sans whitespace-nowrap"
+                                    title="Cancel session"
+                                  >
+                                    ✕ Cancel
                                   </button>
                                 </div>
-                              )
-                            ) : null}
-                          </div>
-                        )}
+                              ) : currentUser.role === 'student' ? (
+                                isTimeOver ? null : (
+                                  <div className="flex items-center gap-1.5">
+                                    {isUserEnrolledVal && (
+                                      cl.meetingType === 'own_classroom' ? (
+                                        <button
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            if (onJoinClassroom) onJoinClassroom(cl);
+                                          }}
+                                          className="px-3 py-1.5 bg-emerald-500 hover:bg-emerald-600 text-white rounded-lg text-[11px] font-bold transition active:scale-95 cursor-pointer flex items-center gap-1 shadow-sm whitespace-nowrap"
+                                        >
+                                          <Video className="w-3.5 h-3.5 animate-pulse" /> Join Live Classroom
+                                        </button>
+                                      ) : cl.meetingLink ? (
+                                        <a
+                                          href={cl.meetingLink.startsWith('http') ? cl.meetingLink : `https://${cl.meetingLink}`}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          onClick={(e) => e.stopPropagation()}
+                                          className={`px-3 py-1.5 ${
+                                            cl.meetingType === 'google_meet' || cl.meetingLink.includes('meet.google.com')
+                                              ? 'bg-emerald-600 hover:bg-emerald-700'
+                                              : 'bg-blue-500 hover:bg-blue-600'
+                                          } text-white rounded-lg text-[11px] font-bold transition active:scale-95 cursor-pointer flex items-center gap-1 shadow-sm whitespace-nowrap`}
+                                        >
+                                          <ExternalLink className="w-3.5 h-3.5" /> {cl.meetingType === 'google_meet' || cl.meetingLink.includes('meet.google.com') ? 'Join Google Meet' : 'Open Class Link'}
+                                        </a>
+                                      ) : null
+                                    )}
 
-                        {(cl.status === 'completed' || (cl.status === 'scheduled' && isTimeOver)) && (
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="px-2.5 py-1 bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400 rounded-md text-[10px] font-bold border border-blue-100 dark:border-blue-500/10 uppercase tracking-wider select-none">
-                              Completed
-                            </span>
+                                    <button
+                                      onClick={(e) => {
+                                        if (isUserEnrolledVal) return;
+                                        e.stopPropagation();
+                                        onSelfEnroll(cl.id);
+                                      }}
+                                      disabled={isUserEnrolledVal || fullCapacity}
+                                      className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap ${
+                                        isUserEnrolledVal
+                                          ? 'bg-slate-100 dark:bg-white/5 text-slate-400 dark:text-zinc-500 cursor-default'
+                                          : fullCapacity
+                                            ? 'bg-slate-100 text-slate-400 cursor-not-allowed dark:bg-white/5'
+                                            : 'bg-amber-500 hover:bg-amber-600 text-amber-950 active:scale-95'
+                                      }`}
+                                    >
+                                      {isUserEnrolledVal ? 'Enrolled ✓' : fullCapacity ? 'Full' : 'Enroll & Join'}
+                                    </button>
+                                  </div>
+                                )
+                              ) : null}
+                            </div>
+                          )}
 
-                            {['admin', 'sub-admin'].includes(currentUser.role) || (currentUser.role === 'instructor' && currentUser.id === cl.instructorId) ? (
-                              <>
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setNotesModalClass(cl);
-                                  }}
-                                  className={`px-2.5 py-1.5 rounded-lg text-[10.5px] font-bold transition flex items-center gap-1 cursor-pointer font-sans ${
-                                    cl.classNotes?.trim() || (cl.classNotesAttachments && cl.classNotesAttachments.length > 0)
-                                      ? 'bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20'
-                                      : 'bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100'
-                                  }`}
-                                  title="Add or edit post-class notes for students"
-                                >
-                                  <FileText className="w-3.5 h-3.5" />
-                                  {cl.classNotes?.trim() || (cl.classNotesAttachments && cl.classNotesAttachments.length > 0) ? 'Edit Notes' : 'Add Notes'}
-                                </button>
-                                <button
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setSelectedAttendanceClassId(cl.id);
-                                  }}
-                                  className="px-2.5 py-1.5 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 rounded-lg text-[10.5px] font-bold transition flex items-center gap-1 cursor-pointer font-sans"
-                                  title="Manage attendance records for this completed session"
-                                >
-                                  <Users className="w-3.5 h-3.5" /> Attendance Sheet
-                                </button>
-                              </>
-                            ) : currentUser.role === 'student' ? (
-                              <>
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setNotesModalClass(cl);
-                                  }}
-                                  className="px-2.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100 rounded-lg text-[10.5px] font-bold transition flex items-center gap-1 cursor-pointer font-sans"
-                                  title="Open class workspace and instructor notes"
-                                >
-                                  <BookOpen className="w-3.5 h-3.5" /> View Notes
-                                </button>
-                                {(() => {
-                                  const record = (progressRecords || []).find(r => r.studentId === currentUser.id && r.classId === cl.id);
-                                  if (record) {
-                                    if (record.attendanceStatus === 'present') {
+                          {(cl.status === 'completed' || (cl.status === 'scheduled' && isTimeOver)) && (
+                            <div className="flex items-center gap-1.5 md:gap-2 whitespace-nowrap">
+                              <span className="hidden md:inline-block px-1.5 py-1 bg-transparent text-blue-600 dark:text-blue-400 text-[10px] font-bold uppercase tracking-wider select-none whitespace-nowrap">
+                                Completed
+                              </span>
+
+                              {['admin', 'sub-admin'].includes(currentUser.role) || (currentUser.role === 'instructor' && currentUser.id === cl.instructorId) ? (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setNotesModalClass(cl);
+                                    }}
+                                    className={`px-1 md:px-1.5 py-1 bg-transparent rounded-lg text-[10px] md:text-[10.5px] font-bold transition flex items-center gap-1 cursor-pointer font-sans whitespace-nowrap shrink-0 ${
+                                      cl.classNotes?.trim() || (cl.classNotesAttachments && cl.classNotesAttachments.length > 0)
+                                        ? 'text-emerald-700 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-300'
+                                        : 'text-slate-900 hover:text-slate-700 dark:text-white dark:hover:text-slate-200'
+                                    }`}
+                                    title="Add or edit post-class notes for students"
+                                  >
+                                    <FileText className="w-3 h-3 md:w-3.5 md:h-3.5 shrink-0" />
+                                    {cl.classNotes?.trim() || (cl.classNotesAttachments && cl.classNotesAttachments.length > 0) ? 'Edit Notes' : 'Add Notes'}
+                                  </button>
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setSelectedAttendanceClassId(cl.id);
+                                    }}
+                                    className="px-1 md:px-1.5 py-1 bg-transparent text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300 rounded-lg text-[10px] md:text-[10.5px] font-bold transition flex items-center gap-1 cursor-pointer font-sans whitespace-nowrap shrink-0"
+                                    title="Manage attendance records for this completed session"
+                                  >
+                                    <Users className="w-3 h-3 md:w-3.5 md:h-3.5 shrink-0" /> Attendance Sheet
+                                  </button>
+                                </>
+                              ) : currentUser.role === 'student' ? (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setNotesModalClass(cl);
+                                    }}
+                                    className="px-2 py-1 bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100 rounded-lg text-[10px] md:text-[10.5px] font-bold transition flex items-center gap-1 cursor-pointer font-sans whitespace-nowrap shrink-0"
+                                    title="Open class workspace and instructor notes"
+                                  >
+                                    <BookOpen className="w-3 h-3 md:w-3.5 md:h-3.5 shrink-0" /> View Notes
+                                  </button>
+                                  {(() => {
+                                    const record = (progressRecords || []).find(r => r.studentId === currentUser.id && r.classId === cl.id);
+                                    if (record) {
+                                      if (record.attendanceStatus === 'present') {
+                                        return (
+                                          <span className="px-1.5 py-1 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 rounded-md text-[10px] font-bold border border-emerald-500/15 dark:border-emerald-500/10 uppercase tracking-wider whitespace-nowrap">
+                                            ✓ Present
+                                          </span>
+                                        );
+                                      } else if (record.attendanceStatus === 'absent') {
+                                        return (
+                                          <span className="px-1.5 py-1 bg-rose-500/10 text-rose-600 dark:text-rose-400 rounded-md text-[10px] font-bold border border-rose-500/15 dark:border-rose-500/10 uppercase tracking-wider whitespace-nowrap">
+                                            ❌ Absent
+                                          </span>
+                                        );
+                                      } else {
+                                        return (
+                                          <span className="px-1.5 py-1 bg-amber-500/10 text-amber-600 dark:text-amber-400 rounded-md text-[10px] font-bold border border-amber-500/15 dark:border-amber-500/10 uppercase tracking-wider whitespace-nowrap">
+                                            ⚪ Excused
+                                          </span>
+                                        );
+                                      }
+                                    } else {
                                       return (
-                                        <span className="px-2 py-1 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 rounded-md text-[10px] font-bold border border-emerald-500/15 dark:border-emerald-500/10 uppercase tracking-wider">
-                                          ✓ Present
-                                        </span>
-                                      );
-                                    } else if (record.attendanceStatus === 'absent') {
-                                      return (
-                                        <span className="px-2 py-1 bg-rose-500/10 text-rose-600 dark:text-rose-400 rounded-md text-[10px] font-bold border border-rose-500/15 dark:border-rose-500/10 uppercase tracking-wider">
+                                        <span className="px-1.5 py-1 bg-rose-500/10 text-rose-600 dark:text-rose-400 rounded-md text-[10px] font-bold border border-rose-500/15 dark:border-rose-500/10 uppercase tracking-wider whitespace-nowrap">
                                           ❌ Absent
                                         </span>
                                       );
-                                    } else {
-                                      return (
-                                        <span className="px-2 py-1 bg-amber-500/10 text-amber-600 dark:text-amber-400 rounded-md text-[10px] font-bold border border-amber-500/15 dark:border-amber-500/10 uppercase tracking-wider">
-                                          ⚪ Excused
-                                        </span>
-                                      );
                                     }
-                                  } else {
-                                    return (
-                                      <span className="px-2 py-1 bg-rose-500/10 text-rose-600 dark:text-rose-400 rounded-md text-[10px] font-bold border border-rose-500/15 dark:border-rose-500/10 uppercase tracking-wider">
-                                        ❌ Absent
-                                      </span>
-                                    );
-                                  }
-                                })()}
-                              </>
-                            ) : null}
-                          </div>
-                        )}
+                                  })()}
+                                </>
+                              ) : null}
+                            </div>
+                          )}
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -4172,6 +4165,7 @@ export default function ScheduleManager({
       </AnimatePresence>
 
       {/* Attendance Management Modal */}
+      {typeof document !== 'undefined' && createPortal(
       <AnimatePresence>
         {selectedAttendanceClassId && (() => {
           const cl = schedules.find(s => s.id === selectedAttendanceClassId);
@@ -4205,58 +4199,55 @@ export default function ScheduleManager({
             <motion.div
               key={cl.id}
               {...MODAL_BACKDROP_MOTION}
-              className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs env-modal-container overflow-y-auto"
+              className="fixed inset-0 z-[120] flex items-center justify-center p-2.5 sm:p-4 bg-black/60 backdrop-blur-xs env-modal-container overflow-y-auto font-sans"
             >
               <motion.div
                 {...MODAL_SPRING_MOTION}
-                className="w-full max-w-2xl bg-white dark:bg-[#070708] border border-slate-200/80 dark:border-white/10 rounded-3xl shadow-2xl overflow-hidden flex flex-col my-8 max-h-[85vh]"
+                className="w-full max-w-2xl bg-white dark:bg-[#070708] border border-slate-200/80 dark:border-white/10 rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col my-auto max-h-[88dvh] sm:max-h-[85vh]"
               >
               {/* Modal Header */}
-              <div className="p-6 border-b border-slate-100 dark:border-white/5 bg-slate-50/50 dark:bg-zinc-950/20">
-                <div className="flex items-start justify-between gap-4">
-                  <div>
-                    <span className="text-[10px] font-bold text-indigo-500 uppercase tracking-widest font-mono">Roll Call Attendance</span>
-                    <h3 className="text-lg font-sans font-extrabold text-slate-900 dark:text-white mt-1">
+              <div className="p-3.5 sm:p-6 border-b border-slate-100 dark:border-white/5 bg-transparent">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <span className="text-[11px] font-medium text-indigo-600 dark:text-indigo-400">Roll Call Attendance</span>
+                    <h3 className="text-base sm:text-lg font-semibold text-slate-900 dark:text-white mt-0.5 truncate">
                       {cl.title}
                     </h3>
-                    <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1 font-medium italic">
-                      Syllabus Topic: <span className="font-semibold text-slate-700 dark:text-zinc-300">{cl.subject}</span> | Target Course: <span className="font-semibold text-slate-700 dark:text-zinc-300">{cl.course || 'All'}</span> | Batch: <span className="font-semibold text-slate-700 dark:text-zinc-300">{cl.batch || 'All'}</span>
+                    <p className="text-[11px] sm:text-xs text-slate-500 dark:text-zinc-400 mt-1 font-normal not-italic leading-relaxed">
+                      Syllabus Topic: <span className="font-medium text-slate-700 dark:text-zinc-300">{cl.subject}</span> • Target Course: <span className="font-medium text-slate-700 dark:text-zinc-300">{cl.course || 'All'}</span> • Batch: <span className="font-medium text-slate-700 dark:text-zinc-300">{cl.batch || 'All'}</span>
                     </p>
                   </div>
                   <button 
                     onClick={() => setSelectedAttendanceClassId(null)}
-                    className="p-1.5 hover:bg-slate-100 dark:hover:bg-white/5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200 transition"
+                    className="p-1.5 bg-transparent hover:bg-transparent rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200 transition shrink-0 cursor-pointer"
                   >
                     <X className="w-4 h-4" />
                   </button>
                 </div>
 
                 {/* Stats row */}
-                <div className="flex gap-4 mt-4 bg-white dark:bg-zinc-900/40 p-3 rounded-2xl border border-slate-200/40 dark:border-white/5 shadow-xs">
-                  <div className="flex-1 text-center font-sans">
-                    <p className="text-[10px] uppercase font-bold text-slate-400 dark:text-zinc-550">Total Students</p>
-                    <p className="text-sm font-extrabold text-slate-800 dark:text-zinc-200 mt-0.5">{attendanceStudentsList.length}</p>
+                <div className="grid grid-cols-4 divide-x divide-slate-100 dark:divide-white/5 mt-3 sm:mt-4 bg-transparent py-2 px-1 sm:p-3 rounded-xl sm:rounded-2xl border border-slate-200/50 dark:border-white/5">
+                  <div className="text-center px-1">
+                    <p className="text-[11px] font-medium text-slate-500 dark:text-zinc-400">Total</p>
+                    <p className="text-sm font-semibold text-slate-800 dark:text-zinc-200 mt-0.5">{attendanceStudentsList.length}</p>
                   </div>
-                  <div className="w-px bg-slate-100 dark:bg-white/5 self-stretch"></div>
-                  <div className="flex-1 text-center font-sans">
-                    <p className="text-[10px] uppercase font-bold text-emerald-500">Present</p>
-                    <p className="text-sm font-extrabold text-emerald-600 dark:text-emerald-400 mt-0.5">{totalPresent}</p>
+                  <div className="text-center px-1">
+                    <p className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">Present</p>
+                    <p className="text-sm font-semibold text-emerald-600 dark:text-emerald-400 mt-0.5">{totalPresent}</p>
                   </div>
-                  <div className="w-px bg-slate-100 dark:bg-white/5 self-stretch"></div>
-                  <div className="flex-1 text-center font-sans">
-                    <p className="text-[10px] uppercase font-bold text-rose-500">Absent</p>
-                    <p className="text-sm font-extrabold text-rose-600 dark:text-rose-400 mt-0.5">{totalAbsent}</p>
+                  <div className="text-center px-1">
+                    <p className="text-[11px] font-medium text-rose-600 dark:text-rose-400">Absent</p>
+                    <p className="text-sm font-semibold text-rose-600 dark:text-rose-400 mt-0.5">{totalAbsent}</p>
                   </div>
-                  <div className="w-px bg-slate-100 dark:bg-white/5 self-stretch"></div>
-                  <div className="flex-1 text-center font-sans">
-                    <p className="text-[10px] uppercase font-bold text-amber-500">Excused</p>
-                    <p className="text-sm font-extrabold text-amber-600 dark:text-amber-400 mt-0.5">{totalExcused}</p>
+                  <div className="text-center px-1">
+                    <p className="text-[11px] font-medium text-amber-600 dark:text-amber-400">Excused</p>
+                    <p className="text-sm font-semibold text-amber-600 dark:text-amber-400 mt-0.5">{totalExcused}</p>
                   </div>
                 </div>
               </div>
 
               {/* Attendance Search bar */}
-              <div className="px-6 py-3 border-b border-slate-100 dark:border-white/5 bg-slate-50/20">
+              <div className="px-3.5 py-2.5 sm:px-6 sm:py-3 border-b border-slate-100 dark:border-white/5 bg-transparent">
                 <div className="relative">
                   <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
                     <Search className="w-3.5 h-3.5" />
@@ -4266,17 +4257,17 @@ export default function ScheduleManager({
                     value={attendanceSearchQuery}
                     onChange={(e) => setAttendanceSearchQuery(e.target.value)}
                     placeholder="Search enrolled students..."
-                    className="w-full pl-9 pr-4 py-1.5 text-xs text-slate-900 bg-slate-50 hover:bg-slate-100/50 focus:bg-white dark:text-white dark:bg-zinc-900 border border-slate-250 dark:border-zinc-800 focus:ring-1 focus:ring-indigo-500 rounded-xl transition duration-155"
+                    className="w-full pl-9 pr-4 py-1.5 text-xs font-normal text-slate-900 bg-transparent focus:bg-transparent dark:text-white dark:bg-transparent border border-slate-200 dark:border-zinc-800 focus:outline-none focus:ring-1 focus:ring-indigo-500 rounded-xl transition duration-150"
                   />
                 </div>
               </div>
 
               {/* Student Roster List */}
-              <div className="flex-1 overflow-y-auto p-6 space-y-3">
+              <div className="flex-1 overflow-y-auto p-3.5 sm:p-6 space-y-2.5 sm:space-y-3 bg-transparent">
                 {filteredAttendanceStudents.length === 0 ? (
                   <div className="text-center py-8 text-slate-400">
                     <Users className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-                    <p className="text-xs">No active students found matching search filters.</p>
+                    <p className="text-xs font-normal">No active students found matching search filters.</p>
                   </div>
                 ) : (
                   filteredAttendanceStudents.map((st) => {
@@ -4288,63 +4279,60 @@ export default function ScheduleManager({
                     return (
                       <div 
                         key={st.id} 
-                        className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-3 bg-slate-50 hover:bg-slate-100/40 dark:bg-zinc-900/30 dark:hover:bg-zinc-900/60 rounded-2xl border border-slate-200/50 dark:border-zinc-800/40 transition duration-150 animate-fadeIn"
+                        className="flex items-start justify-between gap-2.5 sm:gap-4 p-3 bg-transparent rounded-xl sm:rounded-2xl border border-slate-200/60 dark:border-zinc-800/60 transition duration-150 animate-fadeIn"
                       >
                         {/* Student metadata */}
-                        <div className="flex items-center gap-3">
-                          <div className="w-8 h-8 rounded-full bg-[#1e1e24] dark:bg-zinc-800 border border-slate-200 dark:border-white/10 flex items-center justify-center font-extrabold text-xs text-white uppercase shadow-xs">
+                        <div className="flex items-start gap-2.5 sm:gap-3 min-w-0 flex-1">
+                          <div className="w-8 h-8 shrink-0 rounded-full bg-[#1e1e24] dark:bg-zinc-800 border border-slate-200 dark:border-white/10 flex items-center justify-center font-semibold text-xs text-white uppercase shadow-xs">
                             {st.name[0]}
                           </div>
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <span className="text-xs font-bold text-slate-800 dark:text-zinc-200">{st.name}</span>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center flex-wrap gap-x-1.5 gap-y-0.5">
+                              <span className="text-[13px] font-medium text-slate-900 dark:text-zinc-100 truncate">{st.name}</span>
                               {hasJoinedActiveSession && (
-                                <span className="px-1.5 py-0.5 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 rounded-sm text-[8.5px] font-bold uppercase tracking-wider">
+                                <span className="px-1 py-0.5 bg-transparent text-emerald-600 dark:text-emerald-400 rounded-md text-[10px] font-medium whitespace-nowrap">
                                   Joined Live Link
                                 </span>
                               )}
                             </div>
-                            <p className="text-[10px] text-slate-500 dark:text-zinc-500">
-                              Batch: <span className="font-medium text-slate-700 dark:text-zinc-300">{st.batch || 'N/A'}</span> • Course: <span className="font-medium text-slate-700 dark:text-zinc-300">{st.course || 'N/A'}</span>
+                            <p className="text-[11px] text-slate-500 dark:text-zinc-400 font-normal leading-snug mt-0.5">
+                              Batch: <span className="text-slate-700 dark:text-zinc-300">{st.batch || 'N/A'}</span> • Course: <span className="text-slate-700 dark:text-zinc-300">{st.course || 'N/A'}</span>
                             </p>
                           </div>
                         </div>
 
-                        {/* Status Toggle buttons */}
-                        <div className="flex items-center gap-1 bg-white dark:bg-zinc-900/80 p-1 rounded-xl border border-slate-200/50 dark:border-zinc-850 shadow-2xs self-end sm:self-auto">
-                          <button
-                            type="button"
-                            onClick={() => setLocalAttendance(prev => ({ ...prev, [st.id]: 'present' }))}
-                            className={`px-3 py-1 text-[10.5px] font-bold rounded-lg transition-all cursor-pointer ${
+                        {/* Top-right dynamic status selector */}
+                        <div className="relative shrink-0 self-start">
+                          <select
+                            aria-label={`Attendance status for ${st.name}`}
+                            value={currentStatus}
+                            onChange={(e) =>
+                              setLocalAttendance(prev => ({
+                                ...prev,
+                                [st.id]: e.target.value as 'present' | 'absent' | 'excused',
+                              }))
+                            }
+                            className={`appearance-none bg-transparent pr-4 pl-1 py-0.5 text-xs font-medium rounded-md cursor-pointer focus:outline-none text-right ${
                               currentStatus === 'present'
-                                ? 'bg-emerald-500 text-white shadow-sm'
-                                : 'text-slate-500 hover:text-slate-800 dark:text-zinc-400 dark:hover:text-zinc-200 hover:bg-slate-50 dark:hover:bg-white/5'
+                                ? 'text-emerald-600 dark:text-emerald-400'
+                                : currentStatus === 'absent'
+                                  ? 'text-rose-600 dark:text-rose-400'
+                                  : 'text-amber-600 dark:text-amber-400'
                             }`}
                           >
-                            Present
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setLocalAttendance(prev => ({ ...prev, [st.id]: 'absent' }))}
-                            className={`px-3 py-1 text-[10.5px] font-bold rounded-lg transition-all cursor-pointer ${
-                              currentStatus === 'absent'
-                                ? 'bg-rose-500 text-white shadow-sm'
-                                : 'text-slate-500 hover:text-slate-800 dark:text-zinc-400 dark:hover:text-zinc-200 hover:bg-slate-50 dark:hover:bg-white/5'
+                            <option value="present" className="text-emerald-600 bg-white dark:bg-zinc-900">Present</option>
+                            <option value="absent" className="text-rose-600 bg-white dark:bg-zinc-900">Absent</option>
+                            <option value="excused" className="text-amber-600 bg-white dark:bg-zinc-900">Excused</option>
+                          </select>
+                          <ChevronDown
+                            className={`w-3 h-3 pointer-events-none absolute right-0 top-1/2 -translate-y-1/2 ${
+                              currentStatus === 'present'
+                                ? 'text-emerald-600 dark:text-emerald-400'
+                                : currentStatus === 'absent'
+                                  ? 'text-rose-600 dark:text-rose-400'
+                                  : 'text-amber-600 dark:text-amber-400'
                             }`}
-                          >
-                            Absent
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setLocalAttendance(prev => ({ ...prev, [st.id]: 'excused' }))}
-                            className={`px-3 py-1 text-[10.5px] font-bold rounded-lg transition-all cursor-pointer ${
-                              currentStatus === 'excused'
-                                ? 'bg-amber-500 text-black shadow-sm'
-                                : 'text-slate-500 hover:text-slate-800 dark:text-zinc-400 dark:hover:text-zinc-200 hover:bg-slate-50 dark:hover:bg-white/5'
-                            }`}
-                          >
-                            Excused
-                          </button>
+                          />
                         </div>
                       </div>
                     );
@@ -4353,11 +4341,11 @@ export default function ScheduleManager({
               </div>
 
               {/* Modal footer */}
-              <div className="p-6 border-t border-slate-100 dark:border-white/5 bg-slate-50/50 dark:bg-zinc-950/20 flex items-center justify-end gap-3 font-sans">
+              <div className="px-3.5 py-3 sm:px-6 sm:py-4 border-t border-slate-100 dark:border-white/5 bg-transparent flex items-center justify-end gap-2.5 sm:gap-3 font-sans">
                 <button
                   type="button"
                   onClick={() => setSelectedAttendanceClassId(null)}
-                  className="px-4 py-2 text-xs font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-150/40 dark:hover:bg-white/5 rounded-xl transition cursor-pointer"
+                  className="px-4 py-2 text-xs font-medium text-slate-600 dark:text-slate-400 bg-transparent hover:text-slate-900 dark:hover:text-white rounded-xl transition cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -4372,7 +4360,7 @@ export default function ScheduleManager({
                     }
                     setSelectedAttendanceClassId(null);
                   }}
-                  className="px-5 py-2 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 active:scale-95 shadow-md shadow-indigo-600/10 rounded-xl transition cursor-pointer"
+                  className="flex-1 sm:flex-initial px-4 sm:px-5 py-2 text-xs font-medium text-white bg-indigo-600 hover:bg-indigo-700 active:scale-95 shadow-md shadow-indigo-600/10 rounded-xl transition cursor-pointer whitespace-nowrap"
                 >
                   Save Attendance Sheet
                 </button>
@@ -4381,7 +4369,9 @@ export default function ScheduleManager({
           </motion.div>
         );
       })()}
-      </AnimatePresence>
+      </AnimatePresence>,
+      document.body
+      )}
 
       <AnimatePresence>
         {notesModalClass && (() => {
