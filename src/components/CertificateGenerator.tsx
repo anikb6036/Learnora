@@ -45,6 +45,7 @@ import {
   CERTIFICATE_PALETTES,
   downloadCertificatePdf,
   downloadCertificatePng,
+  isPortraitCertificateStyle,
   printCertificate,
   renderCertificateToCanvas,
 } from '../utils/certificateRenderer';
@@ -71,9 +72,11 @@ interface CertificateGeneratorProps {
 const CertificateCanvasPreview: React.FC<{
   certificate: CourseCertificate;
   templateStyle: CertificateTemplateStyle;
-}> = ({ certificate, templateStyle }) => {
+  compactCard?: boolean;
+}> = ({ certificate, templateStyle, compactCard = false }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [rendering, setRendering] = useState(true);
+  const isPortrait = isPortraitCertificateStyle(templateStyle);
 
   useEffect(() => {
     let cancelled = false;
@@ -91,8 +94,16 @@ const CertificateCanvasPreview: React.FC<{
     };
   }, [certificate, templateStyle]);
 
+  const frameClass = isPortrait
+    ? compactCard
+      ? 'aspect-[1/1.414] h-[340px] w-auto mx-auto'
+      : 'aspect-[1/1.414] max-h-[64vh] w-auto mx-auto'
+    : 'aspect-[1.414/1] w-full';
+
   return (
-    <div className="relative w-full aspect-[1.414/1] rounded-xl overflow-hidden border border-slate-200 dark:border-white/10 bg-slate-100/50 dark:bg-white/[0.02]">
+    <div
+      className={`relative ${frameClass} rounded-xl overflow-hidden border border-slate-200 dark:border-white/10 bg-slate-100/50 dark:bg-white/[0.02]`}
+    >
       <canvas
         ref={canvasRef}
         className="w-full h-full block object-contain"
@@ -659,6 +670,7 @@ export const CertificateGenerator: React.FC<CertificateGeneratorProps> = ({
                             <CertificateCanvasPreview
                               certificate={certificate}
                               templateStyle={certificate.templateStyle || 'classic-ivory'}
+                              compactCard
                             />
                           </div>
                         </button>
@@ -1142,6 +1154,8 @@ export const CertificateGenerator: React.FC<CertificateGeneratorProps> = ({
                   <FileText className="w-4 h-4" />
                   {busyAction === `pdf-${previewCert.certificateNumber}`
                     ? 'Generating A4 PDF...'
+                    : isPortraitCertificateStyle(previewStyle)
+                    ? 'Download PDF (A4 Portrait)'
                     : 'Download PDF (A4 Landscape)'}
                 </button>
 
@@ -1154,6 +1168,8 @@ export const CertificateGenerator: React.FC<CertificateGeneratorProps> = ({
                   <Download className="w-4 h-4" />
                   {busyAction === `png-${previewCert.certificateNumber}`
                     ? 'Rendering High-Res PNG...'
+                    : isPortraitCertificateStyle(previewStyle)
+                    ? 'Download PNG (1697×2400)'
                     : 'Download PNG (2400×1697)'}
                 </button>
 

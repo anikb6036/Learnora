@@ -493,7 +493,11 @@ export interface EvolutionBankItem {
   isProctored?: boolean;
 }
 
-export type CertificateTemplateStyle = 'classic-ivory' | 'academic-navy' | 'obsidian-gold';
+export type CertificateTemplateStyle =
+  | 'classic-ivory'
+  | 'academic-navy'
+  | 'obsidian-gold'
+  | 'royal-ribbon';
 
 export interface CourseCertificate {
   id: string;

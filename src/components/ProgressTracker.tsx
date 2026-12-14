@@ -3,13 +3,55 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
-import { UserAccount, ClassSchedule, ProgressRecord, StudentAssignment, StudentEvolution, Course, CourseCertificate } from '../types';
+import React, { useEffect, useRef, useState } from 'react';
+import { UserAccount, ClassSchedule, ProgressRecord, StudentAssignment, StudentEvolution, Course, CourseCertificate, CertificateTemplateStyle } from '../types';
 import { Award, BookOpen, Clock, Calendar, Plus, CornerDownRight, CheckCircle, Search, Sparkles, Filter, Download, Printer, X, FileCode, Check, Send, ChevronRight, AlertCircle, TrendingUp, Sparkle, Terminal, Code, Copy, History, Play, Flame, RotateCcw, BookOpenText, ChevronLeft, HelpCircle, Maximize2, Settings, ShieldCheck, Layers, Trophy, FileText } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { MODAL_BACKDROP_MOTION, MODAL_SPRING_MOTION } from '../utils/modalMotion';
 import { evaluateStudentCourseCertificates } from '../utils/certificateUtils';
-import { downloadCertificatePdf, downloadCertificatePng, printCertificate } from '../utils/certificateRenderer';
+import { CERTIFICATE_PALETTES, downloadCertificatePdf, downloadCertificatePng, isPortraitCertificateStyle, printCertificate, renderCertificateToCanvas } from '../utils/certificateRenderer';
+
+const ProgressCertificatePreviewCanvas: React.FC<{
+  certificate: CourseCertificate;
+  templateStyle: CertificateTemplateStyle;
+}> = ({ certificate, templateStyle }) => {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [rendering, setRendering] = useState(true);
+  const isPortrait = isPortraitCertificateStyle(templateStyle);
+
+  useEffect(() => {
+    let cancelled = false;
+    const draw = async () => {
+      if (!canvasRef.current) return;
+      setRendering(true);
+      await renderCertificateToCanvas(canvasRef.current, certificate, templateStyle);
+      if (!cancelled) setRendering(false);
+    };
+    draw();
+    return () => {
+      cancelled = true;
+    };
+  }, [certificate, templateStyle]);
+
+  return (
+    <div
+      className={`relative ${
+        isPortrait ? 'aspect-[1/1.414] max-h-[60vh] w-auto mx-auto' : 'aspect-[1.414/1] w-full max-w-3xl mx-auto'
+      } rounded-xl overflow-hidden border border-slate-200 dark:border-white/10 shadow-sm`}
+    >
+      <canvas
+        ref={canvasRef}
+        className="w-full h-full block object-contain"
+        aria-label={`Certificate preview for ${certificate.studentName} - ${certificate.courseName}`}
+      />
+      {rendering && (
+        <div className="absolute inset-0 flex items-center justify-center bg-white/60 dark:bg-black/50 backdrop-blur-[1px] text-xs font-medium text-slate-600 dark:text-zinc-300">
+          Rendering certificate...
+        </div>
+      )}
+    </div>
+  );
+};
 
 const cleanMilestoneTitle = (title: string): string => {
   return (title || '').replace(/^(Month|Week|Day|Study)\s*\d+\s*[:\-]\s*/i, '').trim();
@@ -52,6 +94,7 @@ export default function ProgressTracker({
   const [subjectFilter, setSubjectFilter] = useState<'all' | string>('all');
   const [showAddForm, setShowAddForm] = useState(false);
   const [showCertificateModal, setShowCertificateModal] = useState(false);
+  const [selectedCertStyle, setSelectedCertStyle] = useState<CertificateTemplateStyle>('classic-ivory');
   const [isGenerating, setIsGenerating] = useState(false);
 
   // Active student workspace modal states
@@ -540,17 +583,10 @@ export default function ProgressTracker({
       issuedAt: new Date().toISOString(),
     };
 
-    const certNo = resolvedCertRecord.certificateNumber;
-    const studentIdNo = currentUser.universalId
-      ? `STU-${currentUser.universalId}`
-      : `STU-${currentUser.id.slice(0, 6).toUpperCase()}`;
-    const directorDisplay = resolvedCertRecord.directorName || 'Anik Baidya';
-    const instructorDisplay = resolvedCertRecord.instructorName || 'Academic Faculty Lead';
-
     const downloadCertificateAsPNG = async () => {
       setIsGenerating(true);
       try {
-        await downloadCertificatePng(resolvedCertRecord);
+        await downloadCertificatePng(resolvedCertRecord, selectedCertStyle);
       } catch (err) {
         console.error('PNG download failure', err);
       } finally {
@@ -561,7 +597,7 @@ export default function ProgressTracker({
     const downloadCertificateAsPDF = async () => {
       setIsGenerating(true);
       try {
-        await downloadCertificatePdf(resolvedCertRecord);
+        await downloadCertificatePdf(resolvedCertRecord, selectedCertStyle);
       } catch (err) {
         console.error('PDF download failure', err);
       } finally {
@@ -1799,75 +1835,33 @@ export default function ProgressTracker({
                   </p>
                 </div>
 
-                {/* Certificate Realistic Visual Box */}
-                <div className="border border-amber-500/30 rounded-2xl p-4 bg-amber-50/10 dark:bg-[#090a0f] relative overflow-hidden flex items-center justify-center shadow-inner">
-                  <div className="w-full aspect-[1.414/1] max-w-3xl border-8 double border-amber-500/80 bg-stone-50 text-stone-900 p-6 md:p-10 flex flex-col justify-between text-center relative select-none">
-                    {/* Corner Embellishments */}
-                    <div className="absolute top-2 left-2 w-6 h-6 border-t-2 border-l-2 border-amber-600/60"></div>
-                    <div className="absolute top-2 right-2 w-6 h-6 border-t-2 border-r-2 border-amber-600/60"></div>
-                    <div className="absolute bottom-2 left-2 w-6 h-6 border-b-2 border-l-2 border-amber-600/60"></div>
-                    <div className="absolute bottom-2 right-2 w-6 h-6 border-b-2 border-r-2 border-amber-600/60"></div>
+                {/* Template Style Selector */}
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-semibold text-slate-500 dark:text-zinc-400">
+                    Format:
+                  </span>
+                  {(Object.keys(CERTIFICATE_PALETTES) as CertificateTemplateStyle[]).map((styleKey) => (
+                    <button
+                      key={styleKey}
+                      type="button"
+                      onClick={() => setSelectedCertStyle(styleKey)}
+                      className={`px-3 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
+                        selectedCertStyle === styleKey
+                          ? 'border-amber-500 text-amber-700 dark:text-amber-300 ring-1 ring-amber-500/40 bg-transparent'
+                          : 'border-slate-200 dark:border-white/10 text-slate-600 dark:text-zinc-400 bg-transparent hover:border-slate-300'
+                      }`}
+                    >
+                      {CERTIFICATE_PALETTES[styleKey].label}
+                    </button>
+                  ))}
+                </div>
 
-                    <div className="space-y-2 md:space-y-4">
-                      <h4 className="font-serif text-amber-950 text-base md:text-xl font-bold tracking-[0.25em]">
-                        LEARNORA INSTITUTE
-                      </h4>
-                      <div className="w-20 h-0.5 bg-amber-500 mx-auto"></div>
-                      <h1 className="font-serif text-amber-700 text-lg md:text-2xl font-black italic tracking-wide">
-                        Certificate of Achievement
-                      </h1>
-                    </div>
-
-                    <div className="space-y-2 md:space-y-4">
-                      <p className="text-xs md:text-sm text-stone-550 italic font-serif">This is proudly presented to</p>
-                      <h2 className="text-xl md:text-3.5xl font-serif font-extrabold text-stone-900 border-b-2 border-stone-800 display: inline-block px-4 pb-1">
-                        {currentUser.name}
-                      </h2>
-                    </div>
-
-                    <div className="space-y-2 max-w-lg mx-auto">
-                      <p className="text-[11px] md:text-xs text-stone-750 font-serif leading-relaxed">
-                        for successfully fulfilling all course curriculum directives and passing all required evaluations for the
-                        <br />
-                        <span className="font-serif font-extrabold text-indigo-750 text-xs md:text-sm">
-                          &ldquo;{courseName}&rdquo;
-                        </span>
-                      </p>
-                      <p className="text-[9px] text-stone-600 font-serif font-semibold uppercase tracking-wider">
-                        CERTIFICATE ID: {certNo} &bull; STUDENT ID NO: {studentIdNo}
-                      </p>
-                    </div>
-
-                    {/* Bottom Signature Line & Ribbon Seal */}
-                    <div className="grid grid-cols-3 items-end pt-4">
-                      {/* Signature left */}
-                      <div className="text-center flex flex-col justify-end">
-                        <span className="font-serif text-indigo-800 text-xs md:text-sm italic font-medium translate-y-2">{directorDisplay}</span>
-                        <div className="border-t border-stone-400 mt-2 pt-1">
-                          <p className="text-[9px] md:text-[10px] font-bold text-stone-800">{directorDisplay}</p>
-                          <p className="text-[7.5px] md:text-[8.5px] text-stone-500">Head Administrator, Learnora</p>
-                        </div>
-                      </div>
-
-                      {/* Seal middle */}
-                      <div className="flex flex-col items-center justify-center relative translate-y-1 md:translate-y-2">
-                        <div className="w-12 h-12 md:w-16 md:h-16 rounded-full bg-slate-900 border-2 border-rose-500 shadow-md flex items-center justify-center text-white relative">
-                          <span className="text-[6.5px] md:text-[8.5px] font-extrabold tracking-widest text-slate-100 font-sans text-center">
-                            OFFICIAL<br />SEAL
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Signature right */}
-                      <div className="text-center flex flex-col justify-end">
-                        <span className="font-serif text-rose-600 text-xs md:text-sm italic font-medium translate-y-2">{instructorDisplay}</span>
-                        <div className="border-t border-stone-400 mt-2 pt-1">
-                          <p className="text-[9px] md:text-[10px] font-bold text-stone-800">{instructorDisplay}</p>
-                          <p className="text-[7.5px] md:text-[8.5px] text-stone-500">Lead Academic Instructor</p>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
+                {/* Live Certificate Preview Canvas */}
+                <div className="border border-slate-200/80 dark:border-white/10 rounded-2xl p-4 bg-slate-50/40 dark:bg-[#090a0f] relative overflow-hidden flex items-center justify-center">
+                  <ProgressCertificatePreviewCanvas
+                    certificate={resolvedCertRecord}
+                    templateStyle={selectedCertStyle}
+                  />
                 </div>
 
                 {/* Exporters and download actions bar */}
@@ -1895,7 +1889,7 @@ export default function ProgressTracker({
                     onClick={async () => {
                       setIsGenerating(true);
                       try {
-                        await printCertificate(resolvedCertRecord);
+                        await printCertificate(resolvedCertRecord, selectedCertStyle);
                       } finally {
                         setIsGenerating(false);
                       }
