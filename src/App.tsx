@@ -5,7 +5,7 @@
  */
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { UserAccount, UserRole, ClassSchedule, ProgressRecord, AppNotification, BackupHistory, RegistrationRequest, SimulatedEmail, StudentBatch, Course, MasterCourse, StudentAssignment, StudentSubmission, AssignmentBankItem, StudentEvolution, EvolutionBankItem, AdmissionExamConfig } from './types';
+import { UserAccount, UserRole, ClassSchedule, ProgressRecord, AppNotification, BackupHistory, RegistrationRequest, SimulatedEmail, StudentBatch, Course, MasterCourse, StudentAssignment, StudentSubmission, AssignmentBankItem, StudentEvolution, EvolutionBankItem, AdmissionExamConfig, CourseCertificate } from './types';
 import {
   INITIAL_USERS,
   INITIAL_SCHEDULES,
@@ -74,6 +74,7 @@ import TermsOfService from './components/TermsOfService';
 import CookiePolicy from './components/CookiePolicy';
 import CourseDetailsPage from './components/CourseDetailsPage';
 import { AllCoursesPage } from './components/AllCoursesPage';
+import { CertificateGenerator } from './components/CertificateGenerator';
 import Logo from './components/Logo';
 import AdmissionsExamModal from './components/AdmissionsExamModal';
 import { DEFAULT_ADMISSION_EXAM_CONFIG } from './components/AdmissionExamBuilderModal';
@@ -255,7 +256,7 @@ const getSubjectIconObj = (subject?: string) => {
   return { icon: Calendar, color: 'text-slate-500 dark:text-slate-400', bg: 'bg-slate-500/10 dark:bg-slate-500/20' };
 };
 
-type AppTab = 'dashboard' | 'enrollments' | 'schedule' | 'lectures' | 'courses-directory' | 'progress' | 'reports' | 'backup' | 'inbox' | 'profile' | 'assignment-pipeline' | 'assignment-tracker' | 'evolution-pipeline' | 'voice-notes' | 'google-meet' | 'google-classroom';
+type AppTab = 'dashboard' | 'enrollments' | 'schedule' | 'lectures' | 'courses-directory' | 'progress' | 'certificates' | 'reports' | 'backup' | 'inbox' | 'profile' | 'assignment-pipeline' | 'assignment-tracker' | 'evolution-pipeline' | 'voice-notes' | 'google-meet' | 'google-classroom';
 
 const PATH_TO_TAB_MAP: Record<string, AppTab> = {
   '/dashboard': 'dashboard',
@@ -265,6 +266,7 @@ const PATH_TO_TAB_MAP: Record<string, AppTab> = {
   '/courses': 'courses-directory',
   '/courses-directory': 'courses-directory',
   '/progress': 'progress',
+  '/certificates': 'certificates',
   '/reports': 'reports',
   '/inbox': 'inbox',
   '/messages': 'inbox',
@@ -283,6 +285,7 @@ const TAB_TO_PATH_MAP: Partial<Record<AppTab, string>> = {
   'lectures': '/lectures',
   'courses-directory': '/courses',
   'progress': '/progress',
+  'certificates': '/certificates',
   'reports': '/reports',
   'inbox': '/inbox',
   'backup': '/backup',
@@ -449,6 +452,7 @@ function AppContent() {
 
   // Student evolution months and scores (four evolutions system)
   const [studentEvolutions, setStudentEvolutions, studentEvolutionsLoaded] = useFirebaseState<StudentEvolution[]>('db-student-evolutions', []);
+  const [certificates, setCertificates, certificatesLoaded] = useFirebaseState<CourseCertificate[]>('db-certificates', []);
 
   const instructorScopedEvolutions = useMemo(
     () => filterEvolutionsForUser(studentEvolutions, instructorScopedStudents, courses, currentUser),
@@ -456,7 +460,7 @@ function AppContent() {
   );
 
   const isDataLoaded = usersLoaded && schedulesLoaded && progressLoaded && notificationsLoaded && 
-                       backupsLoaded && registrationLoaded && emailsLoaded && batchesLoaded && coursesLoaded && masterCoursesLoaded && assignmentsLoaded && studentEvolutionsLoaded && evolutionBankLoaded;
+                       backupsLoaded && registrationLoaded && emailsLoaded && batchesLoaded && coursesLoaded && masterCoursesLoaded && assignmentsLoaded && studentEvolutionsLoaded && evolutionBankLoaded && certificatesLoaded;
 
   // Navigation tab state
   const [activeTab, setActiveTab] = useState<AppTab>(() => {
@@ -464,6 +468,12 @@ function AppContent() {
       return PATH_TO_TAB_MAP[window.location.pathname] || 'dashboard';
     }
     return 'dashboard';
+  });
+  const [initialVerifyCode, setInitialVerifyCode] = useState<string | null>(() => {
+    if (typeof window !== 'undefined') {
+      return new URLSearchParams(window.location.search).get('verify');
+    }
+    return null;
   });
   const [meetInspectTarget, setMeetInspectTarget] = useState<string | null>(null);
 
@@ -5416,6 +5426,23 @@ function AppContent() {
                               <BookOpen className="w-4 h-4 flex-shrink-0" />
                               {!isActuallyCollapsed && <span className="truncate">Google Classroom</span>}
                             </button>
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setActiveTab('certificates');
+                                if (window.innerWidth < 768) setIsSidebarCollapsed(true);
+                              }}
+                              className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none ${
+                                activeTab === 'certificates'
+                                  ? 'text-slate-900 dark:text-white font-bold bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 shadow-xs'
+                                  : 'text-slate-500 dark:text-gray-400 border border-transparent hover:bg-slate-100/80 dark:hover:bg-white/[0.04] hover:text-slate-900 dark:hover:text-white hover:border-slate-200/70 dark:hover:border-white/5 transition-all duration-150'
+                              }`}
+                              title={isActuallyCollapsed ? "Certificates" : undefined}
+                            >
+                              <Award className="w-4 h-4 flex-shrink-0" />
+                              {!isActuallyCollapsed && <span className="truncate">Certificates</span>}
+                            </button>
                           </div>
                         </div>
                       ) : (
@@ -5653,6 +5680,27 @@ function AppContent() {
                                 >
                                   <CheckCircle className="w-4 h-4 flex-shrink-0" />
                                   {!isActuallyCollapsed && <span className="truncate">Assignment Status Tracker</span>}
+                                </button>
+
+                                {/* First-level: Course Certificates */}
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setActiveTab('certificates');
+                                    setScheduleShowAddForm(false);
+                                    setScheduleShowCourseDashboard(false);
+                                    setScheduleShowBatchManager(false);
+                                    if (window.innerWidth < 768) setIsSidebarCollapsed(true);
+                                  }}
+                                  className={`w-full flex items-center ${isActuallyCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs relative cursor-pointer select-none ${
+                                    activeTab === 'certificates'
+                                      ? 'text-slate-900 dark:text-white font-bold bg-slate-200/55 dark:bg-white/[0.06] border border-slate-300/40 dark:border-white/10 shadow-xs'
+                                      : 'text-slate-500 dark:text-gray-400 border border-transparent hover:bg-slate-100/80 dark:hover:bg-white/[0.04] hover:text-slate-900 dark:hover:text-white hover:border-slate-200/70 dark:hover:border-white/5 transition-all duration-150'
+                                  }`}
+                                  title={isActuallyCollapsed ? "Certificates" : undefined}
+                                >
+                                  <Award className="w-4 h-4 flex-shrink-0" />
+                                  {!isActuallyCollapsed && <span className="truncate">Certificates</span>}
                                 </button>
                               </>
                             )}
@@ -7226,15 +7274,42 @@ function AppContent() {
               <ProgressTracker
                 currentUser={currentUser}
                 students={instructorScopedStudents}
+                users={users}
                 courses={instructorScopedCourses}
                 schedules={instructorScopedSchedules}
                 progressRecords={instructorScopedProgressRecords}
                 assignments={instructorScopedAssignments}
+                certificates={certificates}
                 onAddProgressRecord={handleAddProgressRecord}
                 studentEvolutions={instructorScopedEvolutions}
                 onUpdateStudentEvolutions={setStudentEvolutions}
                 onSendEmail={handleSendEmail}
                 onUpdateUsers={setUsers}
+              />
+            )}
+
+            {activeTab === 'certificates' && currentUser && (
+              <CertificateGenerator
+                currentUser={currentUser}
+                users={users}
+                students={instructorScopedStudents}
+                courses={instructorScopedCourses}
+                masterCourses={instructorScopedMasterCourses}
+                schedules={instructorScopedSchedules}
+                progressRecords={instructorScopedProgressRecords}
+                assignments={instructorScopedAssignments}
+                studentEvolutions={instructorScopedEvolutions}
+                certificates={certificates}
+                onSaveCertificates={setCertificates}
+                onUpdateUsers={setUsers}
+                onSendEmail={handleSendEmail}
+                initialVerifyCode={initialVerifyCode}
+                onClearVerifyCode={() => {
+                  setInitialVerifyCode(null);
+                  if (typeof window !== 'undefined' && window.location.search.includes('verify=')) {
+                    window.history.replaceState(null, '', window.location.pathname);
+                  }
+                }}
               />
             )}
 
@@ -7465,6 +7540,22 @@ function AppContent() {
                     <button
                       type="button"
                       onClick={() => {
+                        setActiveTab('certificates');
+                        setIsMobileMoreOpen(false);
+                      }}
+                      className={`flex items-center gap-2.5 p-3 rounded-2xl border text-left text-xs font-semibold transition-colors cursor-pointer ${
+                        activeTab === 'certificates'
+                          ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900'
+                          : 'bg-slate-50/80 dark:bg-white/[0.04] border-slate-200/70 dark:border-white/5 text-slate-700 dark:text-zinc-200'
+                      }`}
+                    >
+                      <Award className="w-4 h-4 shrink-0" />
+                      <span className="truncate">Certificates</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
                         setActiveTab('reports');
                         setIsMobileMoreOpen(false);
                       }}
@@ -7619,6 +7710,25 @@ function AppContent() {
                     >
                       <CheckCircle className="w-4 h-4 shrink-0" />
                       <span className="truncate">Assignment Tracker</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('certificates');
+                        setScheduleShowAddForm(false);
+                        setScheduleShowCourseDashboard(false);
+                        setScheduleShowBatchManager(false);
+                        setIsMobileMoreOpen(false);
+                      }}
+                      className={`flex items-center gap-2.5 p-3 rounded-2xl border text-left text-xs font-semibold transition-colors cursor-pointer ${
+                        activeTab === 'certificates'
+                          ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900'
+                          : 'bg-slate-50/80 dark:bg-white/[0.04] border-slate-200/70 dark:border-white/5 text-slate-700 dark:text-zinc-200'
+                      }`}
+                    >
+                      <Award className="w-4 h-4 shrink-0" />
+                      <span className="truncate">Certificates</span>
                     </button>
 
                     <button
@@ -7781,7 +7891,7 @@ function AppContent() {
                     active:
                       isMobileMoreOpen ||
                       (activeTab === 'dashboard' && studentScheduleTab === 'tasks') ||
-                      ['voice-notes', 'google-classroom', 'reports', 'inbox'].includes(activeTab),
+                      ['voice-notes', 'google-classroom', 'certificates', 'progress', 'reports', 'inbox'].includes(activeTab),
                     onClick: () => setIsMobileMoreOpen(prev => !prev),
                   },
                 ]
@@ -7846,7 +7956,7 @@ function AppContent() {
                     active:
                       isMobileMoreOpen ||
                       (activeTab === 'schedule' && !scheduleShowAddForm) ||
-                      ['enrollments', 'profile', 'google-meet', 'google-classroom', 'assignment-tracker', 'courses-directory', 'reports', 'inbox', 'backup'].includes(activeTab),
+                      ['enrollments', 'profile', 'google-meet', 'google-classroom', 'assignment-tracker', 'certificates', 'progress', 'courses-directory', 'reports', 'inbox', 'backup'].includes(activeTab),
                     onClick: () => setIsMobileMoreOpen(prev => !prev),
                   },
                 ];

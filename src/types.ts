@@ -493,5 +493,28 @@ export interface EvolutionBankItem {
   isProctored?: boolean;
 }
 
+export type CertificateTemplateStyle = 'classic-ivory' | 'academic-navy' | 'obsidian-gold';
 
-
+export interface CourseCertificate {
+  id: string;
+  certificateNumber: string;
+  studentId: string;
+  studentName: string;
+  studentEmail?: string;
+  studentUniversalId?: string;
+  courseName: string;
+  courseCode?: string;
+  batchName?: string;
+  durationLabel?: string;
+  instructorName: string;
+  directorName?: string;
+  completionDate: string; // YYYY-MM-DD
+  finalScore?: number;
+  gradeLabel?: string;
+  templateStyle?: CertificateTemplateStyle;
+  completionSource: 'evolutions' | 'course-status' | 'manual';
+  revoked?: boolean;
+  issuedAt: string;
+  issuedById?: string;
+  issuedByName?: string;
+}

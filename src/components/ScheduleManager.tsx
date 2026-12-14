@@ -1727,10 +1727,10 @@ export default function ScheduleManager({
               exit={{ height: 0, opacity: 0 }}
               className="overflow-hidden mb-6"
             >
-               <div className="p-6 rounded-lg bg-white dark:bg-[#08080a] border border-slate-200 dark:border-white/10 space-y-6">
+               <div className="p-6 rounded-lg bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 space-y-6">
                 
                 {/* Dashboard Header */}
-                <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 border-b border-slate-100 dark:border-white/10 pb-4">
+                <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 border-b border-slate-200/70 dark:border-white/10 pb-4">
                   <div className="flex items-center gap-2">
                     <div>
                       <h3 className="text-base font-bold text-slate-900 dark:text-zinc-100 font-sans mb-1">
@@ -1758,7 +1758,7 @@ export default function ScheduleManager({
                 </div>
 
                 {/* Sub Tab selection between Define Base Course and Publish Batch */}
-                <div className="flex border-b border-react-tabs border-slate-100 dark:border-white/10 pb-0">
+                <div className="flex border-b border-react-tabs border-slate-200/70 dark:border-white/10 pb-0">
                   <button
                     type="button"
                     onClick={() => {
@@ -1768,7 +1768,7 @@ export default function ScheduleManager({
                     className={`px-4 py-2 font-medium text-sm border-b-2 transition-all flex items-center gap-2 cursor-pointer ${
                       courseDashboardSubTab === 'master'
                         ? 'border-amber-500 text-slate-900 dark:text-white font-semibold'
-                        : 'border-transparent text-slate-500 dark:text-zinc-400 hover:text-slate-850 dark:hover:text-white'
+                        : 'border-transparent text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-white'
                     }`}
                   >
                     <BookOpen className="w-4 h-4" />
@@ -1787,7 +1787,7 @@ export default function ScheduleManager({
                     className={`px-4 py-2 font-medium text-sm border-b-2 transition-all flex items-center gap-2 cursor-pointer ${
                       courseDashboardSubTab === 'publish'
                         ? 'border-amber-500 text-slate-900 dark:text-white font-semibold'
-                        : 'border-transparent text-slate-500 dark:text-zinc-400 hover:text-slate-850 dark:hover:text-white'
+                        : 'border-transparent text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-white'
                     }`}
                   >
                     <GraduationCap className="w-4 h-4" />
@@ -1801,8 +1801,8 @@ export default function ScheduleManager({
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
                       
                       {/* Left Column: Core Definition details */}
-                      <div className="p-5 bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-lg space-y-3.5">
-                        <div className="border-b border-slate-250 dark:border-white/10 pb-2 mb-1.55">
+                      <div className="p-5 bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 rounded-lg space-y-3.5">
+                        <div className="border-b border-slate-200 dark:border-white/10 pb-2 mb-1.5">
                           <h4 className="text-sm font-bold text-slate-800 dark:text-zinc-200 flex items-center gap-1.5 font-sans">
                             {editingMasterCourse ? 'Edit Master Definition' : 'Add New Curriculum Template'}
                           </h4>
@@ -1816,10 +1816,10 @@ export default function ScheduleManager({
                                 type="button"
                                 onClick={handleAiGenerateCourse}
                                 disabled={isAiGenerating}
-                                className={`text-[10px] font-bold flex items-center gap-1 px-2 py-0.5 rounded border transition-all cursor-pointer ${
+                                className={`text-[10px] font-bold flex items-center gap-1 px-2 py-0.5 rounded border transition-all cursor-pointer bg-transparent ${
                                   isAiGenerating
-                                    ? "bg-slate-100 dark:bg-white/5 border-slate-200 dark:border-white/5 text-slate-400 cursor-not-allowed"
-                                    : "bg-amber-500/10 hover:bg-amber-500/25 border-amber-500/20 text-amber-700 dark:text-amber-400 hover:border-amber-500/40"
+                                    ? "border-slate-200 dark:border-white/10 text-slate-400 cursor-not-allowed"
+                                    : "hover:bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-400 hover:border-amber-500/50"
                                 }`}
                                 title="Generate description and syllabus milestone roadmap using Gemini"
                               >
@@ -1833,15 +1833,15 @@ export default function ScheduleManager({
                               placeholder="e.g. Mechanical Engineering fundamentals"
                               value={newMasterName}
                               onChange={e => setNewMasterName(e.target.value)}
-                              className="w-full px-3 py-1.5 text-xs border border-slate-300 dark:border-white/15 rounded-md bg-white dark:bg-[#050507] text-slate-850 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500/30"
+                              className="w-full px-3 py-1.5 text-xs border border-slate-300 dark:border-white/15 rounded-md bg-transparent dark:bg-transparent text-slate-800 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500/30"
                             />
                             {aiError && (
-                              <p className="text-[11px] text-red-500 font-semibold font-sans mt-1 flex items-center gap-1 bg-red-500/5 px-2 py-0.5 rounded border border-red-500/10">
+                              <p className="text-[11px] text-red-500 font-semibold font-sans mt-1 flex items-center gap-1 bg-transparent px-2 py-0.5 rounded border border-red-500/20">
                                 <span>⚠️ {aiError}</span>
                               </p>
                             )}
                             {aiInfo && (
-                              <p className="text-[11px] text-amber-600 dark:text-amber-400 font-semibold font-sans mt-1 flex items-start gap-1 bg-amber-500/5 px-2 py-0.5 rounded border border-amber-500/10">
+                              <p className="text-[11px] text-amber-600 dark:text-amber-400 font-semibold font-sans mt-1 flex items-start gap-1 bg-transparent px-2 py-0.5 rounded border border-amber-500/20">
                                 <span>{aiInfo}</span>
                               </p>
                             )}
@@ -1852,13 +1852,13 @@ export default function ScheduleManager({
                               <label className="text-xs font-semibold text-slate-600 dark:text-zinc-400 block">
                                 Course Duration ({newMasterDurationUnit === 'weeks' ? 'Weeks' : 'Months'})
                               </label>
-                              <div className="inline-flex rounded-md bg-slate-100 dark:bg-[#0f0f11] p-0.5 text-[9px]">
+                              <div className="inline-flex rounded-md bg-transparent border border-slate-200 dark:border-white/10 p-0.5 text-[9px]">
                                 <button
                                   type="button"
                                   onClick={() => setNewMasterDurationUnit('months')}
                                   className={`px-1.5 py-0.5 rounded-md font-semibold transition-all ${
                                     newMasterDurationUnit === 'months'
-                                      ? 'bg-white dark:bg-[#1c1c1f] text-amber-600 dark:text-amber-400 shadow-sm'
+                                      ? 'bg-transparent border border-amber-500/40 text-amber-600 dark:text-amber-400'
                                       : 'text-slate-500 hover:text-slate-700'
                                   }`}
                                 >
@@ -1869,7 +1869,7 @@ export default function ScheduleManager({
                                   onClick={() => setNewMasterDurationUnit('weeks')}
                                   className={`px-1.5 py-0.5 rounded-md font-semibold transition-all ${
                                     newMasterDurationUnit === 'weeks'
-                                      ? 'bg-white dark:bg-[#1c1c1f] text-amber-600 dark:text-amber-400 shadow-sm'
+                                      ? 'bg-transparent border border-amber-500/40 text-amber-600 dark:text-amber-400'
                                       : 'text-slate-500 hover:text-slate-700'
                                   }`}
                                 >
@@ -1885,7 +1885,7 @@ export default function ScheduleManager({
                               placeholder={newMasterDurationUnit === 'weeks' ? 'e.g. 24' : 'e.g. 6'}
                               value={newMasterDuration}
                               onChange={e => setNewMasterDuration(e.target.value)}
-                              className="w-full px-3 py-1.5 text-xs border border-slate-300 dark:border-white/15 rounded-md bg-white dark:bg-[#050507] text-slate-855 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500/30"
+                              className="w-full px-3 py-1.5 text-xs border border-slate-300 dark:border-white/15 rounded-md bg-transparent dark:bg-transparent text-slate-800 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500/30"
                             />
                           </div>
 
@@ -1900,7 +1900,7 @@ export default function ScheduleManager({
                               placeholder="e.g. 14999"
                               value={newMasterFee}
                               onChange={e => setNewMasterFee(e.target.value)}
-                              className="w-full px-3 py-1.5 text-xs border border-slate-300 dark:border-white/15 rounded-md bg-white dark:bg-[#050507] text-slate-850 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500/30 font-semibold text-emerald-600 dark:text-emerald-400"
+                              className="w-full px-3 py-1.5 text-xs border border-slate-300 dark:border-white/15 rounded-md bg-transparent dark:bg-transparent focus:outline-none focus:ring-1 focus:ring-amber-500/30 font-semibold text-emerald-600 dark:text-emerald-400"
                             />
                           </div>
 
@@ -1910,10 +1910,10 @@ export default function ScheduleManager({
                               <button
                                 type="button"
                                 onClick={() => setNewMasterPaymentMode('one-shot')}
-                                className={`p-2.5 rounded-lg border text-left transition cursor-pointer ${
+                                className={`p-2.5 rounded-lg border text-left transition cursor-pointer bg-transparent dark:bg-transparent ${
                                   newMasterPaymentMode === 'one-shot'
-                                    ? 'border-amber-500 bg-amber-500/10 text-slate-900 dark:text-white ring-1 ring-amber-500/30'
-                                    : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#050507] text-slate-600 dark:text-zinc-400 hover:border-slate-300'
+                                    ? 'border-amber-500 text-slate-900 dark:text-white ring-1 ring-amber-500/40'
+                                    : 'border-slate-200 dark:border-white/10 text-slate-600 dark:text-zinc-400 hover:border-slate-300 dark:hover:border-white/20'
                                 }`}
                               >
                                 <div className="flex items-center gap-1.5 text-xs font-bold">
@@ -1925,10 +1925,10 @@ export default function ScheduleManager({
                               <button
                                 type="button"
                                 onClick={() => setNewMasterPaymentMode('monthly')}
-                                className={`p-2.5 rounded-lg border text-left transition cursor-pointer ${
+                                className={`p-2.5 rounded-lg border text-left transition cursor-pointer bg-transparent dark:bg-transparent ${
                                   newMasterPaymentMode === 'monthly'
-                                    ? 'border-emerald-500 bg-emerald-500/10 text-slate-900 dark:text-white ring-1 ring-emerald-500/30'
-                                    : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#050507] text-slate-600 dark:text-zinc-400 hover:border-slate-300'
+                                    ? 'border-emerald-500 text-slate-900 dark:text-white ring-1 ring-emerald-500/40'
+                                    : 'border-slate-200 dark:border-white/10 text-slate-600 dark:text-zinc-400 hover:border-slate-300 dark:hover:border-white/20'
                                 }`}
                               >
                                 <div className="flex items-center gap-1.5 text-xs font-bold">
@@ -1940,7 +1940,7 @@ export default function ScheduleManager({
                             </div>
                           </div>
 
-                          <div className="md:col-span-2 border-t border-slate-100 dark:border-white/5 pt-3 mt-1 space-y-3">
+                          <div className="md:col-span-2 border-t border-slate-200/70 dark:border-white/10 pt-3 mt-1 space-y-3">
                             <div className="flex items-center gap-2">
                               <input
                                 id="newMasterTrialEnabled"
@@ -1963,7 +1963,7 @@ export default function ScheduleManager({
                                     required
                                     value={newMasterTrialDays}
                                     onChange={e => setNewMasterTrialDays(e.target.value)}
-                                    className="w-full px-3 py-1.5 text-xs border border-slate-300 dark:border-white/15 rounded-md bg-white dark:bg-[#050507] text-slate-850 dark:text-white focus:outline-none"
+                                    className="w-full px-3 py-1.5 text-xs border border-slate-300 dark:border-white/15 rounded-md bg-transparent dark:bg-transparent text-slate-800 dark:text-white focus:outline-none"
                                   />
                                 </div>
                               </div>
@@ -1971,7 +1971,7 @@ export default function ScheduleManager({
                           </div>
 
                           {/* Master Course Admission Exam Setting */}
-                          <div className="md:col-span-2 border-t border-slate-100 dark:border-white/5 pt-3 mt-1 space-y-2.5">
+                          <div className="md:col-span-2 border-t border-slate-200/70 dark:border-white/10 pt-3 mt-1 space-y-2.5">
                             <label className="text-xs font-bold text-slate-700 dark:text-zinc-300 flex items-center gap-1.5">
                               <FileText className="w-3.5 h-3.5 text-amber-500" />
                               Admission Exam Requirement
@@ -1980,36 +1980,36 @@ export default function ScheduleManager({
                               <button
                                 type="button"
                                 onClick={() => setNewMasterRequiresExam(true)}
-                                className={`p-2.5 rounded-lg border text-left transition cursor-pointer ${
+                                className={`p-2.5 rounded-lg border text-left transition cursor-pointer bg-transparent dark:bg-transparent ${
                                   newMasterRequiresExam
-                                    ? 'border-amber-500 bg-amber-500/10 text-slate-900 dark:text-white ring-1 ring-amber-500/30'
-                                    : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#050507] text-slate-600 dark:text-zinc-400 hover:border-slate-300'
+                                    ? 'border-amber-500 text-slate-900 dark:text-white ring-1 ring-amber-500/40'
+                                    : 'border-slate-200 dark:border-white/10 text-slate-600 dark:text-zinc-400 hover:border-slate-300 dark:hover:border-white/20'
                                 }`}
                               >
                                 <div className="text-xs font-bold flex items-center justify-between">
                                   <span>Exam Required</span>
-                                  {newMasterRequiresExam && <span className="text-[10px] text-amber-700 dark:text-amber-300 bg-amber-500/15 px-1.5 py-0.5 rounded">Selected</span>}
+                                  {newMasterRequiresExam && <span className="text-[10px] text-amber-700 dark:text-amber-300 bg-transparent border border-amber-500/30 px-1.5 py-0.5 rounded">Selected</span>}
                                 </div>
                                 <p className="text-[10px] text-slate-500 dark:text-zinc-400 mt-0.5">Applicants take this course's admission exam</p>
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setNewMasterRequiresExam(false)}
-                                className={`p-2.5 rounded-lg border text-left transition cursor-pointer ${
+                                className={`p-2.5 rounded-lg border text-left transition cursor-pointer bg-transparent dark:bg-transparent ${
                                   !newMasterRequiresExam
-                                    ? 'border-emerald-500 bg-emerald-500/10 text-slate-900 dark:text-white ring-1 ring-emerald-500/30'
-                                    : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#050507] text-slate-600 dark:text-zinc-400 hover:border-slate-300'
+                                    ? 'border-emerald-500 text-slate-900 dark:text-white ring-1 ring-emerald-500/40'
+                                    : 'border-slate-200 dark:border-white/10 text-slate-600 dark:text-zinc-400 hover:border-slate-300 dark:hover:border-white/20'
                                 }`}
                               >
                                 <div className="text-xs font-bold flex items-center justify-between">
                                   <span>No Exam Needed</span>
-                                  {!newMasterRequiresExam && <span className="text-[10px] text-emerald-700 dark:text-emerald-300 bg-emerald-500/15 px-1.5 py-0.5 rounded">Selected</span>}
+                                  {!newMasterRequiresExam && <span className="text-[10px] text-emerald-700 dark:text-emerald-300 bg-transparent border border-emerald-500/30 px-1.5 py-0.5 rounded">Selected</span>}
                                 </div>
                                 <p className="text-[10px] text-slate-500 dark:text-zinc-400 mt-0.5">No entrance exam required for this course</p>
                               </button>
                             </div>
                             {newMasterRequiresExam && (
-                              <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-white dark:bg-[#050507] border border-slate-200 dark:border-white/10">
+                              <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10">
                                 <span className="text-[11px] text-slate-600 dark:text-zinc-300 font-medium">
                                   {newMasterAdmissionExam?.questions?.length
                                     ? `${newMasterAdmissionExam.examTitle || 'Custom Exam'} • ${newMasterAdmissionExam.questions.length} Qs (${newMasterAdmissionExam.passingScore ?? 25}% pass)`
@@ -2044,7 +2044,7 @@ export default function ScheduleManager({
                           </div>
 
                           {/* Master Course Instructor Assignment */}
-                          <div className="md:col-span-2 border-t border-slate-100 dark:border-white/5 pt-3 mt-1 space-y-2">
+                          <div className="md:col-span-2 border-t border-slate-200/70 dark:border-white/10 pt-3 mt-1 space-y-2">
                             <div className="flex items-center justify-between">
                               <label className="text-xs font-bold text-slate-700 dark:text-zinc-300 flex items-center gap-1.5">
                                 <UserCheck className="w-3.5 h-3.5 text-amber-500" />
@@ -2076,10 +2076,10 @@ export default function ScheduleManager({
                                             prev.includes(ins.id) ? prev.filter(id => id !== ins.id) : [...prev, ins.id]
                                           )
                                         }
-                                        className={`px-2.5 py-1 rounded-md text-[11px] font-semibold border flex items-center gap-1 transition cursor-pointer ${
+                                        className={`px-2.5 py-1 rounded-md text-[11px] font-semibold border flex items-center gap-1 transition cursor-pointer bg-transparent dark:bg-transparent ${
                                           selected
-                                            ? 'border-amber-500 bg-amber-500/15 text-amber-800 dark:text-amber-300'
-                                            : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#050507] text-slate-600 dark:text-zinc-400 hover:border-slate-300'
+                                            ? 'border-amber-500 text-amber-800 dark:text-amber-300 ring-1 ring-amber-500/30'
+                                            : 'border-slate-200 dark:border-white/10 text-slate-600 dark:text-zinc-400 hover:border-slate-300 dark:hover:border-white/20'
                                         }`}
                                       >
                                         {selected && <Check className="w-3 h-3 text-amber-600 dark:text-amber-400" />}
@@ -2090,7 +2090,7 @@ export default function ScheduleManager({
                                 </div>
                               )
                             ) : (
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 text-[11px] font-semibold">
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-transparent text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 text-[11px] font-semibold">
                                 <UserCheck className="w-3.5 h-3.5" />
                                 Automatically assigned to you ({currentUser.name})
                               </span>
@@ -2105,34 +2105,34 @@ export default function ScheduleManager({
                               rows={2}
                               required
                               onChange={e => setNewMasterDesc(e.target.value)}
-                              className="w-full px-3 py-1.5 text-xs border border-slate-300 dark:border-white/15 rounded-md bg-white dark:bg-[#050507] text-slate-850 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500/30 resize-y min-h-[64px]"
+                              className="w-full px-3 py-1.5 text-xs border border-slate-300 dark:border-white/15 rounded-md bg-transparent dark:bg-transparent text-slate-800 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500/30 resize-y min-h-[64px]"
                             />
                           </div>
                         </div>
                       </div>
 
                       {/* Right Column: Roadmap Progression Track */}
-                      <div className="space-y-3.5 bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 p-5 rounded-lg">
+                      <div className="space-y-3.5 bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 p-5 rounded-lg">
                         <div className="flex items-center justify-between border-b border-slate-200 dark:border-white/10 pb-2 mb-1.5 font-sans">
                           <span className="text-sm font-semibold text-slate-800 dark:text-zinc-200">
                             {masterRoadmap.length || 0}-{newMasterDurationUnit === 'weeks' ? 'Week' : 'Month'} Course Roadmap
                           </span>
-                          <span className="text-xs bg-amber-500/10 text-amber-700 dark:text-amber-400 px-3.5 py-0.5 rounded font-semibold">
+                          <span className="text-xs bg-transparent border border-amber-500/30 text-amber-700 dark:text-amber-400 px-3.5 py-0.5 rounded font-semibold">
                             Active Preview
                           </span>
                         </div>
 
                         {masterRoadmap.length === 0 ? (
-                          <div className="flex flex-col items-center justify-center py-12 px-4 text-center border border-dashed border-slate-300 dark:border-white/10 rounded-lg bg-white dark:bg-[#08080a]">
-                            <GitBranch className="w-8 h-8 text-slate-300 dark:text-zinc-650 mb-2" />
+                          <div className="flex flex-col items-center justify-center py-12 px-4 text-center border border-dashed border-slate-300 dark:border-white/15 rounded-lg bg-transparent dark:bg-transparent">
+                            <GitBranch className="w-8 h-8 text-slate-300 dark:text-zinc-600 mb-2" />
                             <p className="text-sm text-slate-500 dark:text-zinc-400 max-w-xs font-normal leading-relaxed font-sans">
                               Syllabus milestones generate automatically. Specify Course Name and Duration, or use Gemini to outline high-quality targets.
                             </p>
                           </div>
                         ) : (
-                          <div className="space-y-4 max-h-[320px] overflow-y-auto pl-1 pr-3 py-1.5 bg-white dark:bg-black/20 border border-slate-200 dark:border-white/10 rounded-md scrollbar-thin">
+                          <div className="space-y-4 max-h-[320px] overflow-y-auto pl-1 pr-3 py-1.5 bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 rounded-md scrollbar-thin">
                             {masterRoadmap.map((milestone) => (
-                              <div key={milestone.month} className="p-4 bg-slate-50 dark:bg-[#08080a]/60 border border-slate-200 dark:border-white/10 rounded-md space-y-2.5 font-sans">
+                              <div key={milestone.month} className="p-4 bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 rounded-md space-y-2.5 font-sans">
                                 <div className="flex items-center justify-between">
                                   <span className="text-xs font-semibold text-slate-700 dark:text-zinc-300">
                                     {newMasterDurationUnit === 'weeks' ? 'Week' : 'Month'} {milestone.month} Course Theme
@@ -2146,7 +2146,7 @@ export default function ScheduleManager({
                                     const newVal = e.target.value;
                                     setMasterRoadmap(prev => prev.map(p => p.month === milestone.month ? { ...p, title: newVal } : p));
                                   }}
-                                  className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-white/15 rounded-md bg-white dark:bg-[#050507] text-slate-855 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500/30 font-medium"
+                                  className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-white/15 rounded-md bg-transparent dark:bg-transparent text-slate-800 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500/30 font-medium"
                                 />
                                 <textarea
                                   placeholder={`Milestone Objectives for ${newMasterDurationUnit === 'weeks' ? 'Week' : 'Month'} ${milestone.month}`}
@@ -2156,7 +2156,7 @@ export default function ScheduleManager({
                                     const newVal = e.target.value;
                                     setMasterRoadmap(prev => prev.map(p => p.month === milestone.month ? { ...p, description: newVal } : p));
                                   }}
-                                  className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-white/15 rounded-md bg-white dark:bg-[#050507] text-slate-705 dark:text-zinc-300 focus:outline-none focus:ring-1 focus:ring-amber-500/30 leading-relaxed resize-y min-h-[50px]"
+                                  className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-white/15 rounded-md bg-transparent dark:bg-transparent text-slate-700 dark:text-zinc-300 focus:outline-none focus:ring-1 focus:ring-amber-500/30 leading-relaxed resize-y min-h-[50px]"
                                 />
                               </div>
                             ))}
@@ -2166,12 +2166,12 @@ export default function ScheduleManager({
                     </div>
 
                     {/* Unified Footer Controls */}
-                    <div className="flex justify-end gap-2.5 border-t border-slate-100 dark:border-white/10 pt-4 font-sans">
+                    <div className="flex justify-end gap-2.5 border-t border-slate-200/70 dark:border-white/10 pt-4 font-sans">
                       {editingMasterCourse && (
                         <button
                           type="button"
                           onClick={cancelEditMasterCourse}
-                          className="px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-slate-705 dark:text-zinc-300 rounded-md text-sm font-medium transition cursor-pointer"
+                          className="px-4 py-2 bg-transparent hover:bg-slate-200/40 dark:bg-transparent dark:hover:bg-white/10 border border-slate-200 dark:border-white/15 text-slate-700 dark:text-zinc-300 rounded-md text-sm font-medium transition cursor-pointer"
                         >
                           Cancel Edit
                         </button>
@@ -2190,9 +2190,9 @@ export default function ScheduleManager({
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
                       
                       {/* Left Column: Select Master Course & write batch */}
-                      <div className="p-5 bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-lg animate-fade-in space-y-3.5">
-                        <div className="border-b border-slate-250 dark:border-white/10 pb-2 mb-1.5">
-                          <h4 className="text-sm font-bold text-slate-850 dark:text-zinc-200 flex items-center gap-1.5 font-sans">
+                      <div className="p-5 bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 rounded-lg animate-fade-in space-y-3.5">
+                        <div className="border-b border-slate-200 dark:border-white/10 pb-2 mb-1.5">
+                          <h4 className="text-sm font-bold text-slate-800 dark:text-zinc-200 flex items-center gap-1.5 font-sans">
                             Publish Custom Batch
                           </h4>
                         </div>
@@ -2204,7 +2204,7 @@ export default function ScheduleManager({
                               required
                               value={selectedMasterId}
                               onChange={e => setSelectedMasterId(e.target.value)}
-                              className="w-full px-3 py-1.5 text-xs border border-slate-300 dark:border-white/15 rounded-md bg-white dark:bg-[#050507] text-slate-855 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500/30 font-medium"
+                              className="w-full px-3 py-1.5 text-xs border border-slate-300 dark:border-white/15 rounded-md bg-transparent dark:bg-transparent text-slate-800 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500/30 font-medium"
                             >
                               <option value="">-- Choose Curriculum --</option>
                               {visibleDashboardMasters.map(m => (
@@ -2214,7 +2214,7 @@ export default function ScheduleManager({
                               ))}
                             </select>
                             {visibleDashboardMasters.length === 0 && (
-                              <p className="text-xs text-red-500 font-semibold mt-1 bg-red-500/5 p-2 rounded">
+                              <p className="text-xs text-red-500 font-semibold mt-1 bg-transparent border border-red-500/20 p-2 rounded">
                                 {currentUser.role === 'instructor'
                                   ? 'No curriculum templates assigned to you yet. Define a new curriculum in Tab 1 (auto-assigned to you) or ask an admin to assign one.'
                                   : 'No course templates in curriculum bank. Define one in Tab 1 first!'}
@@ -2230,7 +2230,7 @@ export default function ScheduleManager({
                               placeholder="e.g. Batch A, stb_02, Evening March"
                               value={customBatchName}
                               onChange={e => setCustomBatchName(e.target.value)}
-                              className="w-full px-3 py-1.5 text-xs border border-slate-300 dark:border-white/15 rounded-md bg-white dark:bg-[#050507] text-slate-855 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500/30 font-mono"
+                              className="w-full px-3 py-1.5 text-xs border border-slate-300 dark:border-white/15 rounded-md bg-transparent dark:bg-transparent text-slate-800 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500/30 font-mono"
                             />
                           </div>
 
@@ -2241,7 +2241,7 @@ export default function ScheduleManager({
                               required
                               value={publishBatchDate}
                               onChange={e => setPublishBatchDate(e.target.value)}
-                              className="w-full px-3 py-1.5 text-xs border border-slate-300 dark:border-white/15 rounded-md bg-white dark:bg-[#050507] text-slate-855 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500/30"
+                              className="w-full px-3 py-1.5 text-xs border border-slate-300 dark:border-white/15 rounded-md bg-transparent dark:bg-transparent text-slate-800 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500/30"
                             />
                           </div>
 
@@ -2252,7 +2252,7 @@ export default function ScheduleManager({
                               required
                               value={publishAdmissionLastDate}
                               onChange={e => setPublishAdmissionLastDate(e.target.value)}
-                              className="w-full px-3 py-1.5 text-xs border border-slate-300 dark:border-white/15 rounded-md bg-white dark:bg-[#050507] text-slate-855 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500/30"
+                              className="w-full px-3 py-1.5 text-xs border border-slate-300 dark:border-white/15 rounded-md bg-transparent dark:bg-transparent text-slate-800 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500/30"
                             />
                           </div>
 
@@ -2264,10 +2264,10 @@ export default function ScheduleManager({
                               <button
                                 type="button"
                                 onClick={() => setPublishPaymentMode('one-shot')}
-                                className={`p-3 rounded-lg border text-left transition cursor-pointer ${
+                                className={`p-3 rounded-lg border text-left transition cursor-pointer bg-transparent dark:bg-transparent ${
                                   publishPaymentMode === 'one-shot'
-                                    ? 'border-amber-500 bg-amber-500/10 text-slate-900 dark:text-white ring-1 ring-amber-500/30'
-                                    : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#050507] text-slate-600 dark:text-zinc-400 hover:border-slate-300 dark:hover:border-white/20'
+                                    ? 'border-amber-500 text-slate-900 dark:text-white ring-1 ring-amber-500/40'
+                                    : 'border-slate-200 dark:border-white/10 text-slate-600 dark:text-zinc-400 hover:border-slate-300 dark:hover:border-white/20'
                                 }`}
                               >
                                 <div className="flex items-center justify-between gap-2">
@@ -2276,7 +2276,7 @@ export default function ScheduleManager({
                                     One-Shot Payment
                                   </span>
                                   {publishPaymentMode === 'one-shot' && (
-                                    <span className="text-[10px] font-bold text-amber-700 dark:text-amber-300 bg-amber-500/15 px-1.5 py-0.5 rounded">Selected</span>
+                                    <span className="text-[10px] font-bold text-amber-700 dark:text-amber-300 bg-transparent border border-amber-500/30 px-1.5 py-0.5 rounded">Selected</span>
                                   )}
                                 </div>
                                 <p className="text-[10.5px] text-slate-500 dark:text-zinc-400 mt-1 leading-snug">
@@ -2287,10 +2287,10 @@ export default function ScheduleManager({
                               <button
                                 type="button"
                                 onClick={() => setPublishPaymentMode('monthly')}
-                                className={`p-3 rounded-lg border text-left transition cursor-pointer ${
+                                className={`p-3 rounded-lg border text-left transition cursor-pointer bg-transparent dark:bg-transparent ${
                                   publishPaymentMode === 'monthly'
-                                    ? 'border-emerald-500 bg-emerald-500/10 text-slate-900 dark:text-white ring-1 ring-emerald-500/30'
-                                    : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#050507] text-slate-600 dark:text-zinc-400 hover:border-slate-300 dark:hover:border-white/20'
+                                    ? 'border-emerald-500 text-slate-900 dark:text-white ring-1 ring-emerald-500/40'
+                                    : 'border-slate-200 dark:border-white/10 text-slate-600 dark:text-zinc-400 hover:border-slate-300 dark:hover:border-white/20'
                                 }`}
                               >
                                 <div className="flex items-center justify-between gap-2">
@@ -2299,7 +2299,7 @@ export default function ScheduleManager({
                                     Monthly Payout
                                   </span>
                                   {publishPaymentMode === 'monthly' && (
-                                    <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-500/15 px-1.5 py-0.5 rounded">Selected</span>
+                                    <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-transparent border border-emerald-500/30 px-1.5 py-0.5 rounded">Selected</span>
                                   )}
                                 </div>
                                 <p className="text-[10.5px] text-slate-500 dark:text-zinc-400 mt-1 leading-snug">
@@ -2320,9 +2320,9 @@ export default function ScheduleManager({
                               placeholder={publishPaymentMode === 'monthly' ? 'e.g. 1999' : 'e.g. 14999'}
                               value={publishFee}
                               onChange={e => setPublishFee(e.target.value)}
-                              className="w-full px-3 py-1.5 text-xs border border-slate-300 dark:border-white/15 rounded-md bg-white dark:bg-[#050507] text-slate-855 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500/30 font-semibold text-emerald-600 dark:text-emerald-400"
+                              className="w-full px-3 py-1.5 text-xs border border-slate-300 dark:border-white/15 rounded-md bg-transparent dark:bg-transparent focus:outline-none focus:ring-1 focus:ring-amber-500/30 font-semibold text-emerald-600 dark:text-emerald-400"
                             />
-                            <p className="text-[10px] text-slate-450 dark:text-zinc-500">
+                            <p className="text-[10px] text-slate-400 dark:text-zinc-500">
                               {publishPaymentMode === 'monthly'
                                 ? 'Charged every month; student panel auto-locks on due date.'
                                 : 'One-time enrollment fee; permanent access once paid.'}
@@ -2334,7 +2334,7 @@ export default function ScheduleManager({
                             <select
                               value={publishStatus}
                               onChange={e => setPublishStatus(e.target.value as any)}
-                              className="w-full px-3 py-1.5 text-xs border border-slate-300 dark:border-white/15 rounded-md bg-white dark:bg-[#050507] text-slate-855 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500/30"
+                              className="w-full px-3 py-1.5 text-xs border border-slate-300 dark:border-white/15 rounded-md bg-transparent dark:bg-transparent text-slate-800 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500/30"
                             >
                               <option value="upcoming">Upcoming (Accepting Applications)</option>
                               <option value="ongoing">Ongoing (Current Active Class)</option>
@@ -2342,7 +2342,7 @@ export default function ScheduleManager({
                             </select>
                           </div>
 
-                          <div className="md:col-span-2 border-t border-slate-100 dark:border-white/5 pt-3 mt-1 space-y-3">
+                          <div className="md:col-span-2 border-t border-slate-200/70 dark:border-white/10 pt-3 mt-1 space-y-3">
                             <div className="flex items-center gap-2">
                               <input
                                 id="publishTrialEnabled"
@@ -2365,7 +2365,7 @@ export default function ScheduleManager({
                                     required
                                     value={publishTrialDays}
                                     onChange={e => setPublishTrialDays(e.target.value)}
-                                    className="w-full px-3 py-1.5 text-xs border border-slate-300 dark:border-white/15 rounded-md bg-white dark:bg-[#050507] text-slate-855 dark:text-white focus:outline-none"
+                                    className="w-full px-3 py-1.5 text-xs border border-slate-300 dark:border-white/15 rounded-md bg-transparent dark:bg-transparent text-slate-800 dark:text-white focus:outline-none"
                                   />
                                 </div>
                               </div>
@@ -2373,16 +2373,16 @@ export default function ScheduleManager({
                           </div>
 
                           {/* Publish Custom Batch: Admission Exam Option & Custom Question Editor */}
-                          <div className="md:col-span-2 border-t border-slate-100 dark:border-white/5 pt-3 mt-1 space-y-2.5">
+                          <div className="md:col-span-2 border-t border-slate-200/70 dark:border-white/10 pt-3 mt-1 space-y-2.5">
                             <div className="flex items-center justify-between">
                               <label className="text-xs font-bold text-slate-700 dark:text-zinc-300 flex items-center gap-1.5">
                                 <FileText className="w-3.5 h-3.5 text-amber-500" />
                                 Admission Exam Option
                               </label>
-                              <span className={`text-[10px] font-bold px-2 py-0.5 rounded ${
+                              <span className={`text-[10px] font-bold px-2 py-0.5 rounded bg-transparent border ${
                                 publishRequiresExam
-                                  ? 'bg-amber-500/10 text-amber-700 dark:text-amber-300'
-                                  : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                                  ? 'border-amber-500/30 text-amber-700 dark:text-amber-300'
+                                  : 'border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
                               }`}>
                                 {publishRequiresExam ? 'Exam Enabled' : 'No Exam Required'}
                               </span>
@@ -2392,10 +2392,10 @@ export default function ScheduleManager({
                               <button
                                 type="button"
                                 onClick={() => setPublishRequiresExam(true)}
-                                className={`p-3 rounded-lg border text-left transition cursor-pointer ${
+                                className={`p-3 rounded-lg border text-left transition cursor-pointer bg-transparent dark:bg-transparent ${
                                   publishRequiresExam
-                                    ? 'border-amber-500 bg-amber-500/10 text-slate-900 dark:text-white ring-1 ring-amber-500/30'
-                                    : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#050507] text-slate-600 dark:text-zinc-400 hover:border-slate-300 dark:hover:border-white/20'
+                                    ? 'border-amber-500 text-slate-900 dark:text-white ring-1 ring-amber-500/40'
+                                    : 'border-slate-200 dark:border-white/10 text-slate-600 dark:text-zinc-400 hover:border-slate-300 dark:hover:border-white/20'
                                 }`}
                               >
                                 <div className="flex items-center justify-between gap-2">
@@ -2404,7 +2404,7 @@ export default function ScheduleManager({
                                     Exam Required
                                   </span>
                                   {publishRequiresExam && (
-                                    <span className="text-[10px] font-bold text-amber-700 dark:text-amber-300 bg-amber-500/15 px-1.5 py-0.5 rounded">Selected</span>
+                                    <span className="text-[10px] font-bold text-amber-700 dark:text-amber-300 bg-transparent border border-amber-500/30 px-1.5 py-0.5 rounded">Selected</span>
                                   )}
                                 </div>
                                 <p className="text-[10.5px] text-slate-500 dark:text-zinc-400 mt-1 leading-snug">
@@ -2415,10 +2415,10 @@ export default function ScheduleManager({
                               <button
                                 type="button"
                                 onClick={() => setPublishRequiresExam(false)}
-                                className={`p-3 rounded-lg border text-left transition cursor-pointer ${
+                                className={`p-3 rounded-lg border text-left transition cursor-pointer bg-transparent dark:bg-transparent ${
                                   !publishRequiresExam
-                                    ? 'border-emerald-500 bg-emerald-500/10 text-slate-900 dark:text-white ring-1 ring-emerald-500/30'
-                                    : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#050507] text-slate-600 dark:text-zinc-400 hover:border-slate-300 dark:hover:border-white/20'
+                                    ? 'border-emerald-500 text-slate-900 dark:text-white ring-1 ring-emerald-500/40'
+                                    : 'border-slate-200 dark:border-white/10 text-slate-600 dark:text-zinc-400 hover:border-slate-300 dark:hover:border-white/20'
                                 }`}
                               >
                                 <div className="flex items-center justify-between gap-2">
@@ -2427,7 +2427,7 @@ export default function ScheduleManager({
                                     No Exam Needed
                                   </span>
                                   {!publishRequiresExam && (
-                                    <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-500/15 px-1.5 py-0.5 rounded">Selected</span>
+                                    <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-transparent border border-emerald-500/30 px-1.5 py-0.5 rounded">Selected</span>
                                   )}
                                 </div>
                                 <p className="text-[10.5px] text-slate-500 dark:text-zinc-400 mt-1 leading-snug">
@@ -2437,7 +2437,7 @@ export default function ScheduleManager({
                             </div>
 
                             {publishRequiresExam && (
-                              <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-lg bg-white dark:bg-[#050507] border border-slate-200 dark:border-white/10">
+                              <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-lg bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10">
                                 <div className="text-xs">
                                   <span className="font-bold text-slate-800 dark:text-zinc-200 block">
                                     {publishAdmissionExam?.questions?.length
@@ -2479,7 +2479,7 @@ export default function ScheduleManager({
                           </div>
 
                           {/* Assign Instructors to Published Batch */}
-                          <div className="md:col-span-2 border-t border-slate-100 dark:border-white/5 pt-3 mt-1 space-y-2">
+                          <div className="md:col-span-2 border-t border-slate-200/70 dark:border-white/10 pt-3 mt-1 space-y-2">
                             <div className="flex items-center justify-between gap-2">
                               <label className="text-xs font-bold text-slate-700 dark:text-zinc-300 flex items-center gap-1.5">
                                 <UserCheck className="w-3.5 h-3.5 text-amber-500" />
@@ -2511,10 +2511,10 @@ export default function ScheduleManager({
                                             prev.includes(ins.id) ? prev.filter(id => id !== ins.id) : [...prev, ins.id]
                                           )
                                         }
-                                        className={`px-2.5 py-1 rounded-md text-[11px] font-semibold border flex items-center gap-1 transition cursor-pointer ${
+                                        className={`px-2.5 py-1 rounded-md text-[11px] font-semibold border flex items-center gap-1 transition cursor-pointer bg-transparent dark:bg-transparent ${
                                           selected
-                                            ? 'border-amber-500 bg-amber-500/15 text-amber-800 dark:text-amber-300'
-                                            : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#050507] text-slate-600 dark:text-zinc-400 hover:border-slate-300'
+                                            ? 'border-amber-500 text-amber-800 dark:text-amber-300 ring-1 ring-amber-500/30'
+                                            : 'border-slate-200 dark:border-white/10 text-slate-600 dark:text-zinc-400 hover:border-slate-300 dark:hover:border-white/20'
                                         }`}
                                       >
                                         {selected && <Check className="w-3 h-3 text-amber-600 dark:text-amber-400" />}
@@ -2525,7 +2525,7 @@ export default function ScheduleManager({
                                 </div>
                               )
                             ) : (
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 text-[11px] font-semibold">
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-transparent text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 text-[11px] font-semibold">
                                 <UserCheck className="w-3.5 h-3.5" />
                                 Automatically assigned to you ({currentUser.name}) upon publishing
                               </span>
@@ -2533,7 +2533,7 @@ export default function ScheduleManager({
                           </div>
 
                           {/* Cover Image Upload & Selection for New Published Batch */}
-                          <div className="space-y-2.5 col-span-1 md:col-span-2 bg-slate-100/50 dark:bg-white/5 p-4 rounded-xl border border-slate-200/60 dark:border-white/5 mt-2">
+                          <div className="space-y-2.5 col-span-1 md:col-span-2 bg-transparent dark:bg-transparent p-4 rounded-xl border border-slate-200/80 dark:border-white/10 mt-2">
                             <label className="text-xs font-bold text-slate-700 dark:text-zinc-300 flex items-center gap-1.5">
                               <ImageIcon className="w-4 h-4 text-emerald-500" /> Course Cover Image Showcase
                             </label>
@@ -2541,7 +2541,7 @@ export default function ScheduleManager({
                             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-start">
                               <div className="md:col-span-2 space-y-2.5">
                                 {/* Local file selector */}
-                                <div className="border border-dashed border-slate-300 dark:border-white/15 rounded-xl p-2.5 bg-white dark:bg-[#050507] text-center hover:bg-slate-50 dark:hover:bg-white/5 transition relative group">
+                                <div className="border border-dashed border-slate-300 dark:border-white/15 rounded-xl p-2.5 bg-transparent dark:bg-transparent text-center hover:border-slate-400 dark:hover:border-white/25 transition relative group">
                                   <input 
                                     type="file" 
                                     accept="image/*"
@@ -2575,7 +2575,7 @@ export default function ScheduleManager({
                                     placeholder="https://images.unsplash.com/... or base64"
                                     value={publishImageUrl}
                                     onChange={(e) => setPublishImageUrl(e.target.value)}
-                                    className="w-full px-2 py-1 text-xs border border-slate-200 dark:border-white/10 rounded bg-white dark:bg-[#050507] text-slate-800 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500/30"
+                                    className="w-full px-2 py-1 text-xs border border-slate-200 dark:border-white/10 rounded bg-transparent dark:bg-transparent text-slate-800 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500/30"
                                   />
                                 </div>
                               </div>
@@ -2583,7 +2583,7 @@ export default function ScheduleManager({
                               {/* Realtime Image preview */}
                               <div className="space-y-1">
                                 <span className="text-[9px] font-semibold text-slate-500 dark:text-zinc-400 block">Cover Preview</span>
-                                <div className="relative aspect-video rounded-lg overflow-hidden border border-slate-200 dark:border-white/10 bg-white dark:bg-zinc-950 flex items-center justify-center">
+                                <div className="relative aspect-video rounded-lg overflow-hidden border border-slate-200 dark:border-white/10 bg-transparent dark:bg-transparent flex items-center justify-center">
                                   {publishImageUrl ? (
                                     <>
                                       <img src={publishImageUrl} alt="Cover Preview" className="w-full h-full object-cover" />
@@ -2598,8 +2598,8 @@ export default function ScheduleManager({
                                     </>
                                   ) : (
                                     <div className="text-center p-1.5">
-                                      <BookOpen className="w-4 h-4 text-slate-300 dark:text-zinc-800 mx-auto mb-1" />
-                                      <span className="text-[8px] text-slate-400 dark:text-zinc-600 block leading-tight">No Cover Selected. Uses category template default.</span>
+                                      <BookOpen className="w-4 h-4 text-slate-300 dark:text-zinc-700 mx-auto mb-1" />
+                                      <span className="text-[8px] text-slate-400 dark:text-zinc-500 block leading-tight">No Cover Selected. Uses category template default.</span>
                                     </div>
                                   )}
                                 </div>
@@ -2607,7 +2607,7 @@ export default function ScheduleManager({
                             </div>
 
                             {/* Preset covers selector */}
-                            <div className="space-y-1 pt-1.5 border-t border-slate-200/40 dark:border-white/5">
+                            <div className="space-y-1 pt-1.5 border-t border-slate-200/40 dark:border-white/10">
                               <span className="text-[9px] font-semibold text-slate-500 dark:text-zinc-400 block">Choose a Premium Preset Cover:</span>
                               <div className="flex flex-wrap gap-1">
                                 {PRESET_COURSE_IMAGES.map((preset) => (
@@ -2615,10 +2615,10 @@ export default function ScheduleManager({
                                     key={preset.name}
                                     type="button"
                                     onClick={() => setPublishImageUrl(preset.url)}
-                                    className={`px-1.5 py-0.5 rounded text-[9px] font-semibold border transition cursor-pointer ${
+                                    className={`px-1.5 py-0.5 rounded text-[9px] font-semibold border transition cursor-pointer bg-transparent dark:bg-transparent ${
                                       publishImageUrl === preset.url
-                                        ? 'bg-amber-50 border-amber-300 text-amber-700 dark:bg-amber-950/40 dark:border-amber-800 dark:text-amber-400'
-                                        : 'bg-white border-slate-200 text-slate-600 hover:border-slate-350 dark:bg-[#0b0b0e] dark:border-white/5 dark:text-zinc-400'
+                                        ? 'border-amber-500 text-amber-700 dark:text-amber-400 ring-1 ring-amber-500/30'
+                                        : 'border-slate-200 text-slate-600 hover:border-slate-300 dark:border-white/10 dark:text-zinc-400'
                                     }`}
                                   >
                                     {preset.name}
@@ -2631,16 +2631,16 @@ export default function ScheduleManager({
                       </div>
 
                       {/* Right Column: Selected template preview */}
-                      <div className="space-y-3.5 bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 p-5 rounded-lg font-sans">
+                      <div className="space-y-3.5 bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 p-5 rounded-lg font-sans">
                         <div className="flex items-center justify-between border-b border-slate-200 dark:border-white/10 pb-2 mb-1.5">
                           <span className="text-sm font-bold text-slate-800 dark:text-zinc-200">Linked Curriculum Syllabus Preview</span>
-                          <span className="text-xs bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 px-3.5 py-0.5 rounded font-semibold">
+                          <span className="text-xs bg-transparent border border-emerald-500/30 text-emerald-700 dark:text-emerald-400 px-3.5 py-0.5 rounded font-semibold">
                             Linked Template
                           </span>
                         </div>
 
                         {!selectedMasterId ? (
-                          <div className="p-8 text-center text-sm text-slate-450 dark:text-zinc-500 border border-dashed border-slate-300 dark:border-white/10 rounded-lg bg-white dark:bg-[#08080a]">
+                          <div className="p-8 text-center text-sm text-slate-400 dark:text-zinc-500 border border-dashed border-slate-300 dark:border-white/15 rounded-lg bg-transparent dark:bg-transparent">
                             Select a core course to preview its linked duration, curriculum, and target milestones.
                           </div>
                         ) : (() => {
@@ -2650,11 +2650,11 @@ export default function ScheduleManager({
                             <div className="space-y-4 animate-fade-in font-sans">
                               <div>
                                 <div className="flex flex-wrap items-center justify-between gap-2">
-                                  <h5 className="text-sm font-bold text-slate-850 dark:text-zinc-200">{linked.name}</h5>
-                                  <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold border ${
+                                  <h5 className="text-sm font-bold text-slate-800 dark:text-zinc-200">{linked.name}</h5>
+                                  <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold border bg-transparent dark:bg-transparent ${
                                     publishPaymentMode === 'monthly'
-                                      ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20'
-                                      : 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20'
+                                      ? 'text-emerald-700 dark:text-emerald-400 border-emerald-500/30'
+                                      : 'text-amber-700 dark:text-amber-400 border-amber-500/30'
                                   }`}>
                                     {publishPaymentMode === 'monthly' ? (
                                       <>
@@ -2673,7 +2673,7 @@ export default function ScheduleManager({
                               </div>
 
                               {/* Linked Admission Exam Summary */}
-                              <div className="p-3 rounded-lg bg-white dark:bg-[#0c0c0e] border border-slate-200 dark:border-white/10 flex flex-wrap items-center justify-between gap-2">
+                              <div className="p-3 rounded-lg bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 flex flex-wrap items-center justify-between gap-2">
                                 <div className="flex items-center gap-2">
                                   {publishRequiresExam ? (
                                     <FileText className="w-4 h-4 text-amber-500 shrink-0" />
@@ -2712,7 +2712,7 @@ export default function ScheduleManager({
                                       <div className="space-y-2 max-h-[220px] overflow-y-auto pr-1">
                                         {linked.roadmap && linked.roadmap.length > 0 ? (
                                           linked.roadmap.map(rm => (
-                                            <div key={rm.month} className="p-3 bg-white dark:bg-[#0c0c0e] rounded border border-slate-200 dark:border-white/10 shadow-xs">
+                                            <div key={rm.month} className="p-3 bg-transparent dark:bg-transparent rounded border border-slate-200 dark:border-white/10">
                                               <div className="text-sm font-bold text-slate-800 dark:text-zinc-200">
                                                 {rm.title.toLowerCase().startsWith("month") || rm.title.toLowerCase().startsWith("week") ? rm.title : `${singleUnitLabel} ${rm.month}: ${rm.title}`}
                                               </div>
@@ -2734,14 +2734,14 @@ export default function ScheduleManager({
                     </div>
 
                     {/* Unified Footer Controls */}
-                    <div className="flex justify-end gap-2.5 border-t border-slate-100 dark:border-white/10 pt-4 font-sans">
+                    <div className="flex justify-end gap-2.5 border-t border-slate-200/70 dark:border-white/10 pt-4 font-sans">
                       <button
                         type="button"
                         onClick={() => {
                           cancelEditCourse();
                           setShowCourseDashboard(false);
                         }}
-                        className="px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-slate-705 dark:text-zinc-300 rounded-md text-sm font-medium transition cursor-pointer"
+                        className="px-4 py-2 bg-transparent hover:bg-slate-200/40 dark:bg-transparent dark:hover:bg-white/10 border border-slate-200 dark:border-white/15 text-slate-700 dark:text-zinc-300 rounded-md text-sm font-medium transition cursor-pointer"
                       >
                         Close Dashboard
                       </button>
@@ -2775,7 +2775,7 @@ export default function ScheduleManager({
                           <select
                             value={courseInstructorFilter}
                             onChange={e => setCourseInstructorFilter(e.target.value)}
-                            className="px-3 py-1.5 text-sm bg-white dark:bg-black/20 border border-slate-300 dark:border-white/15 rounded-md text-slate-800 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500/30"
+                            className="px-3 py-1.5 text-sm bg-transparent dark:bg-transparent border border-slate-300 dark:border-white/15 rounded-md text-slate-800 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500/30"
                           >
                             <option value="all">All Instructors</option>
                             <option value="unassigned">Unassigned Only</option>
@@ -2793,7 +2793,7 @@ export default function ScheduleManager({
                             value={courseSearchQuery}
                             onChange={e => setCourseSearchQuery(e.target.value)}
                             placeholder="Filter batches..."
-                            className="w-full pl-9 pr-3 py-1.5 text-sm bg-white dark:bg-black/20 border border-slate-300 dark:border-white/15 rounded-md text-slate-800 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500/30"
+                            className="w-full pl-9 pr-3 py-1.5 text-sm bg-transparent dark:bg-transparent border border-slate-300 dark:border-white/15 rounded-md text-slate-800 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500/30"
                           />
                         </div>
                       </div>
@@ -2807,7 +2807,7 @@ export default function ScheduleManager({
                         className={`px-4 py-2 text-sm font-medium border-b-2 transition cursor-pointer ${
                           courseDashboardTab === 'all'
                             ? 'border-amber-500 text-slate-900 dark:text-white font-semibold'
-                            : 'border-transparent text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-350'
+                            : 'border-transparent text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-300'
                         }`}
                       >
                         All Batches ({visibleDashboardCourses.length})
@@ -2818,7 +2818,7 @@ export default function ScheduleManager({
                         className={`px-4 py-2 text-sm font-medium border-b-2 transition cursor-pointer ${
                           courseDashboardTab === 'ongoing'
                             ? 'border-amber-500 text-slate-900 dark:text-white font-semibold'
-                            : 'border-transparent text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-350'
+                            : 'border-transparent text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-300'
                         }`}
                       >
                         Ongoing ({visibleDashboardCourses.filter(c => c.status === 'ongoing').length})
@@ -2829,7 +2829,7 @@ export default function ScheduleManager({
                         className={`px-4 py-2 text-sm font-medium border-b-2 transition cursor-pointer ${
                           courseDashboardTab === 'upcoming'
                             ? 'border-amber-500 text-slate-900 dark:text-white font-semibold'
-                            : 'border-transparent text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-350'
+                            : 'border-transparent text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-300'
                         }`}
                       >
                         Upcoming Admissions ({visibleDashboardCourses.filter(c => c.status === 'upcoming').length})
@@ -2837,10 +2837,10 @@ export default function ScheduleManager({
                     </div>
 
                     {/* Table View */}
-                    <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#070708]">
+                    <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-white/10 bg-transparent dark:bg-transparent">
                       <table className="w-full text-left border-collapse min-w-[820px]">
                         <thead>
-                          <tr className="bg-slate-50 dark:bg-black/15 border-b border-slate-200 dark:border-white/10 text-sm font-medium text-slate-600 dark:text-zinc-400">
+                          <tr className="bg-transparent dark:bg-transparent border-b border-slate-200 dark:border-white/10 text-sm font-medium text-slate-600 dark:text-zinc-400">
                             <th className="px-4 py-3">Course Batch / Name</th>
                             <th className="px-4 py-3">Batch Code</th>
                             <th className="px-4 py-3">Payment Mode</th>
@@ -2882,7 +2882,7 @@ export default function ScheduleManager({
                                 <tr>
                                   <td colSpan={6} className="py-12 text-center text-slate-400 dark:text-zinc-500">
                                     <div className="flex flex-col items-center justify-center space-y-2">
-                                      <div className="w-10 h-10 rounded-full bg-slate-100 dark:bg-zinc-850 flex items-center justify-center">
+                                      <div className="w-10 h-10 rounded-full bg-transparent border border-slate-200 dark:border-white/10 flex items-center justify-center">
                                         <GraduationCap className="w-5 h-5 text-slate-400" />
                                       </div>
                                       <span className="text-sm">
@@ -2907,18 +2907,18 @@ export default function ScheduleManager({
                               const isAssignOpen = assignPopoverCourseId === classRow.id;
 
                               return (
-                                <tr key={classRow.id} className="border-b border-slate-200 dark:border-white/10 hover:bg-slate-50/20 dark:hover:bg-zinc-900/10 text-sm transition-all">
+                                <tr key={classRow.id} className="border-b border-slate-200 dark:border-white/10 hover:bg-slate-50/10 dark:hover:bg-white/[0.02] text-sm transition-all">
                                   <td className="px-4 py-3.5">
                                     <div>
                                       <div className="flex flex-wrap items-center gap-1.5">
                                         <span className="font-semibold text-slate-800 dark:text-zinc-200 leading-tight">{classRow.name}</span>
                                         {(classRow.level === 'advanced' || (classRow.prerequisiteCourses && classRow.prerequisiteCourses.length > 0) || classRow.prerequisiteQualification) && (
-                                          <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-500/20">
+                                          <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-transparent text-indigo-700 dark:text-indigo-300 border border-indigo-500/30">
                                             {classRow.level === 'advanced' ? 'Advanced' : classRow.level || 'Prereqs'}
                                           </span>
                                         )}
                                       </div>
-                                      <span className="text-xs text-slate-500 dark:text-zinc-450 block mt-1 line-clamp-1 max-w-md">{classRow.description || 'No custom description attached.'}</span>
+                                      <span className="text-xs text-slate-500 dark:text-zinc-400 block mt-1 line-clamp-1 max-w-md">{classRow.description || 'No custom description attached.'}</span>
                                       {((classRow.prerequisiteCourses && classRow.prerequisiteCourses.length > 0) || classRow.prerequisiteQualification) && (
                                         <span className="text-[10.5px] text-indigo-600 dark:text-indigo-400 font-semibold block mt-0.5">
                                           Prereq: {[...(classRow.prerequisiteCourses || []), classRow.prerequisiteQualification].filter(Boolean).join(' • ')}
@@ -2928,7 +2928,7 @@ export default function ScheduleManager({
                                   </td>
                                   <td className="px-4 py-3.5">
                                     <div className="flex flex-col items-start gap-1">
-                                      <span className="text-xs text-slate-700 dark:text-zinc-300 bg-slate-50 dark:bg-zinc-800/40 px-2 py-0.5 rounded border border-slate-200 dark:border-white/10">
+                                      <span className="text-xs text-slate-700 dark:text-zinc-300 bg-transparent px-2 py-0.5 rounded border border-slate-200 dark:border-white/10">
                                         {classRow.code || 'COURS-STB'}
                                       </span>
                                       <span className="text-[11px] text-slate-500 dark:text-zinc-400">
@@ -2937,10 +2937,10 @@ export default function ScheduleManager({
                                     </div>
                                   </td>
                                   <td className="px-4 py-3.5">
-                                    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-semibold border ${
+                                    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-semibold border bg-transparent dark:bg-transparent ${
                                       rowIsMonthly
-                                        ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20'
-                                        : 'bg-slate-100 dark:bg-zinc-800/60 text-slate-700 dark:text-zinc-300 border-slate-200 dark:border-white/10'
+                                        ? 'text-emerald-700 dark:text-emerald-400 border-emerald-500/30'
+                                        : 'text-slate-700 dark:text-zinc-300 border-slate-200 dark:border-white/10'
                                     }`}>
                                       {rowIsMonthly ? (
                                         <>
@@ -2969,14 +2969,14 @@ export default function ScheduleManager({
                                   <td className="px-4 py-3.5 relative">
                                     <div className="flex flex-wrap items-center gap-1.5">
                                       {rowAssignedNames.length === 0 ? (
-                                        <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-100 dark:bg-zinc-800/60 text-slate-500 dark:text-zinc-400 border border-slate-200 dark:border-white/10">
+                                        <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-transparent text-slate-500 dark:text-zinc-400 border border-slate-200 dark:border-white/10">
                                           Unassigned
                                         </span>
                                       ) : (
                                         rowAssignedNames.map(name => (
                                           <span
                                             key={name}
-                                            className="px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20"
+                                            className="px-2 py-0.5 rounded text-[11px] font-semibold bg-transparent text-emerald-700 dark:text-emerald-400 border border-emerald-500/30"
                                           >
                                             {currentUser.role === 'instructor' && name === currentUser.name ? 'Assigned to you' : name}
                                           </span>
@@ -2986,7 +2986,7 @@ export default function ScheduleManager({
                                         <button
                                           type="button"
                                           onClick={() => setAssignPopoverCourseId(isAssignOpen ? null : classRow.id)}
-                                          className="px-2 py-0.5 rounded text-[11px] font-bold bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/25 flex items-center gap-1 cursor-pointer transition"
+                                          className="px-2 py-0.5 rounded text-[11px] font-bold bg-transparent hover:bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/30 flex items-center gap-1 cursor-pointer transition"
                                         >
                                           <UserCheck className="w-3 h-3" />
                                           <span>Assign</span>
@@ -3045,12 +3045,12 @@ export default function ScheduleManager({
                                     )}
                                   </td>
                                   <td className="px-4 py-3.5 text-center">
-                                    <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold capitalize ${
+                                    <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold capitalize bg-transparent border ${
                                       classRow.status === 'ongoing'
-                                        ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/15'
+                                        ? 'text-emerald-700 dark:text-emerald-400 border-emerald-500/30'
                                         : classRow.status === 'upcoming'
-                                          ? 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/15'
-                                          : 'bg-zinc-100 dark:bg-zinc-850 text-zinc-500'
+                                          ? 'text-amber-700 dark:text-amber-400 border-amber-500/30'
+                                          : 'border-slate-200 dark:border-white/10 text-zinc-500'
                                     }`}>
                                       {classRow.status}
                                     </span>
@@ -3062,7 +3062,7 @@ export default function ScheduleManager({
                                         onClick={() => {
                                           startEditCourse(classRow);
                                         }}
-                                        className="p-1.5 bg-slate-50 hover:bg-slate-100 dark:bg-zinc-900 dark:hover:bg-zinc-800 rounded text-amber-700 dark:text-amber-400 transition cursor-pointer"
+                                        className="p-1.5 bg-transparent border border-slate-200/70 dark:border-white/10 hover:bg-slate-100/40 dark:hover:bg-white/10 rounded text-amber-700 dark:text-amber-400 transition cursor-pointer"
                                         title="Configure curriculum parameters"
                                       >
                                         <Pencil className="w-3.5 h-3.5" />
@@ -3071,7 +3071,7 @@ export default function ScheduleManager({
                                         <button
                                           type="button"
                                           onClick={() => setCourseToDelete(classRow)}
-                                          className="p-1.5 bg-slate-50 hover:bg-rose-500/10 dark:bg-zinc-900 rounded text-rose-500 transition cursor-pointer"
+                                          className="p-1.5 bg-transparent border border-slate-200/70 dark:border-white/10 hover:bg-rose-500/10 rounded text-rose-500 transition cursor-pointer"
                                           title="Decommission Batch"
                                         >
                                           <Trash2 className="w-3.5 h-3.5" />
@@ -3088,7 +3088,7 @@ export default function ScheduleManager({
                     </div>
 
                     {/* Master Blueprint Catalog */}
-                    <div className="pt-6 border-t border-slate-100 dark:border-white/5 space-y-4">
+                    <div className="pt-6 border-t border-slate-200/70 dark:border-white/10 space-y-4">
                       <div className="flex justify-between items-center">
                         <div>
                           <h4 className="text-sm font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-1.5">
@@ -3120,13 +3120,13 @@ export default function ScheduleManager({
                             const isMasterAssignOpen = assignPopoverMasterId === master.id;
 
                             return (
-                              <div key={master.id} className="p-4 bg-slate-50/50 dark:bg-[#0A0A0C]/40 hover:bg-slate-50/80 dark:hover:bg-[#0A0A0C]/80 border border-slate-200/50 dark:border-white/5 rounded-2xl flex flex-col justify-between space-y-3 transition-all duration-250 relative">
+                              <div key={master.id} className="p-4 bg-transparent dark:bg-transparent border border-slate-200/80 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20 rounded-2xl flex flex-col justify-between space-y-3 transition-all duration-200 relative">
                                 <div className="flex justify-between items-start gap-4">
                                   <div className="min-w-0 flex-1">
                                     <div className="flex flex-wrap items-center gap-1.5">
                                       <h5 className="text-xs font-bold text-slate-800 dark:text-zinc-200 leading-snug">{master.name}</h5>
                                       {(master.level === 'advanced' || (master.prerequisiteCourses && master.prerequisiteCourses.length > 0) || master.prerequisiteQualification) && (
-                                        <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-500/20">
+                                        <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-transparent text-indigo-700 dark:text-indigo-300 border border-indigo-500/30">
                                           {master.level === 'advanced' ? 'Advanced' : master.level || 'Prereqs'}
                                         </span>
                                       )}
@@ -3144,14 +3144,14 @@ export default function ScheduleManager({
                                     <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1.5 leading-relaxed line-clamp-2">{master.description || 'No course template summary provided.'}</p>
                                     <div className="flex flex-wrap items-center gap-1.5 mt-2.5">
                                       {masterAssignedNames.length === 0 ? (
-                                        <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-100 dark:bg-zinc-800/60 text-slate-500 dark:text-zinc-400 border border-slate-200 dark:border-white/10">
+                                        <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-transparent text-slate-500 dark:text-zinc-400 border border-slate-200 dark:border-white/10">
                                           Unassigned Template
                                         </span>
                                       ) : (
                                         masterAssignedNames.map(name => (
                                           <span
                                             key={name}
-                                            className="px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20"
+                                            className="px-2 py-0.5 rounded text-[10px] font-semibold bg-transparent text-emerald-700 dark:text-emerald-400 border border-emerald-500/30"
                                           >
                                             {currentUser.role === 'instructor' && name === currentUser.name ? 'Assigned to you' : name}
                                           </span>
@@ -3161,7 +3161,7 @@ export default function ScheduleManager({
                                         <button
                                           type="button"
                                           onClick={() => setAssignPopoverMasterId(isMasterAssignOpen ? null : master.id)}
-                                          className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/25 flex items-center gap-1 cursor-pointer transition"
+                                          className="px-2 py-0.5 rounded text-[10px] font-bold bg-transparent hover:bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/30 flex items-center gap-1 cursor-pointer transition"
                                         >
                                           <UserCheck className="w-2.5 h-2.5" />
                                           <span>Assign</span>
@@ -3173,7 +3173,7 @@ export default function ScheduleManager({
                                     <button
                                       type="button"
                                       onClick={() => startEditMasterCourse(master)}
-                                      className="p-1.5 bg-white dark:bg-zinc-900 rounded-lg text-amber-600 dark:text-amber-400 transition shadow-2xs cursor-pointer"
+                                      className="p-1.5 bg-transparent border border-slate-200/70 dark:border-white/10 hover:bg-slate-100/40 dark:hover:bg-white/10 rounded-lg text-amber-600 dark:text-amber-400 transition cursor-pointer"
                                       title="Edit Template Description"
                                     >
                                       <Pencil className="w-3.5 h-3.5" />
@@ -3182,7 +3182,7 @@ export default function ScheduleManager({
                                       <button
                                         type="button"
                                         onClick={() => setMasterToDelete(master)}
-                                        className="p-1.5 bg-white dark:bg-zinc-900 rounded-lg text-rose-500 hover:bg-rose-500/10 dark:hover:bg-red-500/15 transition cursor-pointer"
+                                        className="p-1.5 bg-transparent border border-slate-200/70 dark:border-white/10 rounded-lg text-rose-500 hover:bg-rose-500/10 dark:hover:bg-red-500/15 transition cursor-pointer"
                                         title="Delete from curriculum bank"
                                       >
                                         <Trash2 className="w-3.5 h-3.5" />
@@ -3218,10 +3218,10 @@ export default function ScheduleManager({
                                                 assignedInstructorIds: nextIds
                                               });
                                             }}
-                                            className={`px-2 py-1 rounded-md text-[10.5px] font-semibold border flex items-center gap-1 cursor-pointer transition ${
+                                            className={`px-2 py-1 rounded-md text-[10.5px] font-semibold border flex items-center gap-1 cursor-pointer transition bg-transparent dark:bg-transparent ${
                                               checked
-                                                ? 'border-amber-500 bg-amber-500/15 text-amber-800 dark:text-amber-300'
-                                                : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#050507] text-slate-600 dark:text-zinc-400'
+                                                ? 'border-amber-500 text-amber-800 dark:text-amber-300 ring-1 ring-amber-500/30'
+                                                : 'border-slate-200 dark:border-white/10 text-slate-600 dark:text-zinc-400'
                                             }`}
                                           >
                                             {checked && <Check className="w-2.5 h-2.5 text-amber-600 dark:text-amber-400" />}
@@ -3236,7 +3236,7 @@ export default function ScheduleManager({
                             );
                           })}
                         {visibleDashboardMasters.length === 0 && (
-                          <div className="col-span-full py-8 text-center text-xs text-slate-400 dark:text-zinc-650 border border-dashed border-slate-200 dark:border-white/10 rounded-2xl">
+                          <div className="col-span-full py-8 text-center text-xs text-slate-400 dark:text-zinc-500 border border-dashed border-slate-200 dark:border-white/10 rounded-2xl">
                             {currentUser.role === 'instructor'
                               ? 'No curriculum blueprints assigned to you yet. Click "Define Course Curriculum" to create your own.'
                               : 'No base master courses configured. Click the first tab to register.'}
