@@ -893,11 +893,8 @@ export const renderCertificateToCanvas = async (
   ctx.save();
   ctx.textAlign = 'left';
   ctx.font = '800 50px "Plus Jakarta Sans", sans-serif';
-  ctx.fillStyle = palette.inkPrimary;
-  ctx.fillText('Learn', 150, 184);
-  const learnW = ctx.measureText('Learn').width;
-  ctx.fillStyle = '#FF3B5C';
-  ctx.fillText('ora', 150 + learnW, 184);
+  ctx.fillStyle = isDarkTemplate ? palette.inkPrimary : '#000000';
+  ctx.fillText('Learnora', 150, 184);
 
   ctx.font = '600 15px "JetBrains Mono", monospace';
   ctx.fillStyle = palette.inkMuted;
@@ -906,7 +903,7 @@ export const renderCertificateToCanvas = async (
   ctx.textAlign = 'right';
   ctx.font = '600 18px "JetBrains Mono", monospace';
   ctx.fillStyle = palette.inkPrimary;
-  ctx.fillText(`CREDENTIAL ID  ${cert.certificateNumber}`, CERT_WIDTH - 150, 176);
+  ctx.fillText(`Certificate NO.  ${cert.certificateNumber}`, CERT_WIDTH - 150, 176);
   if (cert.studentUniversalId) {
     ctx.font = '500 16px "JetBrains Mono", monospace';
     ctx.fillStyle = palette.inkMuted;
@@ -1099,11 +1096,6 @@ export const renderCertificateToCanvas = async (
   } catch (err) {
     console.warn('QR rendering skipped:', err);
   }
-
-  ctx.textAlign = 'center';
-  ctx.fillStyle = palette.inkMuted;
-  ctx.font = '600 15px "JetBrains Mono", monospace';
-  ctx.fillText('SCAN TO VERIFY', qrX + qrSize / 2, qrY + qrSize + 34);
 
   // 10. Bottom Institutional Footer Line
   ctx.fillStyle = palette.inkMuted;
