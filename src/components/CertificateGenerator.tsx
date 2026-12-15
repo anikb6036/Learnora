@@ -171,9 +171,9 @@ export const CertificateGenerator: React.FC<CertificateGeneratorProps> = ({
     }, 4500);
   };
 
-  // Current student evaluation
+  // Current student evaluation (earned ONLY includes faculty/admin issued records)
   const studentEval = useMemo(() => {
-    if (isStaff) return { earned: [], inProgress: null };
+    if (isStaff) return { earned: [], eligibleUnissued: [], inProgress: null };
     return evaluateStudentCourseCertificates({
       student: currentUser,
       courses,
@@ -198,12 +198,12 @@ export const CertificateGenerator: React.FC<CertificateGeneratorProps> = ({
     certificates,
   ]);
 
-  // Staff: aggregate earned & auto-completed certificates across scoped students
+  // Staff: aggregate issued certificates + unissued eligible course completions across scoped students
   const allScopedCertificates = useMemo(() => {
     const rows: { certificate: CourseCertificate; isPersistedRecord: boolean; student?: UserAccount }[] = [];
     const seenKeys = new Set<string>();
 
-    // First include persisted certificates (for scoped students, or all for admin)
+    // 1. Persisted certificates officially issued by faculty/admin
     certificates.forEach((cert) => {
       const stu = students.find((s) => s.id === cert.studentId);
       if (!stu && currentUser.role === 'instructor') return;
@@ -216,9 +216,9 @@ export const CertificateGenerator: React.FC<CertificateGeneratorProps> = ({
       });
     });
 
-    // Then include auto-derived completed courses not yet persisted
+    // 2. Completed courses eligible for faculty/admin issuance (not yet issued)
     students.forEach((stu) => {
-      const { earned } = evaluateStudentCourseCertificates({
+      const { eligibleUnissued } = evaluateStudentCourseCertificates({
         student: stu,
         courses,
         masterCourses,
@@ -229,20 +229,25 @@ export const CertificateGenerator: React.FC<CertificateGeneratorProps> = ({
         schedules,
         certificates,
       });
-      earned.forEach((item) => {
+      eligibleUnissued.forEach((item) => {
         const key = `${item.certificate.studentId}::${item.certificate.courseName.trim().toLowerCase()}`;
         if (!seenKeys.has(key)) {
           seenKeys.add(key);
           rows.push({
             certificate: item.certificate,
-            isPersistedRecord: item.isPersistedRecord,
+            isPersistedRecord: false,
             student: stu,
           });
         }
       });
     });
 
-    return rows.sort((a, b) => (b.certificate.issuedAt || '').localeCompare(a.certificate.issuedAt || ''));
+    return rows.sort((a, b) => {
+      if (a.isPersistedRecord !== b.isPersistedRecord) {
+        return a.isPersistedRecord ? 1 : -1;
+      }
+      return (b.certificate.issuedAt || '').localeCompare(a.certificate.issuedAt || '');
+    });
   }, [
     certificates,
     students,
@@ -256,28 +261,17 @@ export const CertificateGenerator: React.FC<CertificateGeneratorProps> = ({
     schedules,
   ]);
 
-  // Verification index across all known active certificates
+  // Verification index across officially issued, active certificates only
   const verificationMatch = useMemo(() => {
     const q = verifyQuery.trim().toUpperCase();
     if (!q) return null;
-
-    if (isStaff) {
-      return allScopedCertificates.find(
-        (r) => r.certificate.certificateNumber.toUpperCase() === q
-      )?.certificate || null;
-    }
-
-    const ownMatch = studentEval.earned.find(
-      (item) => item.certificate.certificateNumber.toUpperCase() === q
-    );
-    if (ownMatch) return ownMatch.certificate;
 
     return (
       certificates.find(
         (c) => !c.revoked && c.certificateNumber.toUpperCase() === q
       ) || null
     );
-  }, [verifyQuery, isStaff, allScopedCertificates, studentEval.earned, certificates]);
+  }, [verifyQuery, certificates]);
 
   // Auto-fill staff issuance form when student changes
   useEffect(() => {
@@ -442,6 +436,40 @@ export const CertificateGenerator: React.FC<CertificateGeneratorProps> = ({
     handleOpenPreview(newCert);
   };
 
+  const handleQuickIssueEligible = (draftCert: CourseCertificate) => {
+    const issuedRecord: CourseCertificate = {
+      ...draftCert,
+      id: `cert-${draftCert.studentId}-${Date.now()}`,
+      templateStyle: issueTemplateStyle || draftCert.templateStyle || 'classic-ivory',
+      revoked: false,
+      issuedAt: new Date().toISOString(),
+      issuedById: currentUser.id,
+      issuedByName: currentUser.name,
+    };
+
+    onSaveCertificates((prev) => {
+      const filtered = prev.filter(
+        (c) =>
+          !(
+            c.studentId === issuedRecord.studentId &&
+            c.courseName.trim().toLowerCase() === issuedRecord.courseName.trim().toLowerCase()
+          )
+      );
+      return [issuedRecord, ...filtered];
+    });
+
+    if (onSendEmail && issuedRecord.studentEmail) {
+      onSendEmail(
+        issuedRecord.studentEmail,
+        `Course Completion Certificate Issued: ${issuedRecord.courseName}`,
+        `Congratulations ${issuedRecord.studentName},\n\nYour official Course Completion Certificate for "${issuedRecord.courseName}" has been issued.\n\nCredential ID: ${issuedRecord.certificateNumber}\nCompletion Date: ${formatCertificateDate(issuedRecord.completionDate)}\n\nYou can preview and download your certificate (PDF or PNG) anytime from the Certificates section in your Learnora portal.\n\nBest regards,\nLearnora Academic Office`,
+        'certificates@learnora.in'
+      );
+    }
+
+    showNotice('success', `Issued official certificate ${issuedRecord.certificateNumber} to ${issuedRecord.studentName}.`);
+  };
+
   const handleToggleRevoke = (cert: CourseCertificate) => {
     const nextRevoked = !cert.revoked;
     onSaveCertificates((prev) => {
@@ -495,7 +523,7 @@ export const CertificateGenerator: React.FC<CertificateGeneratorProps> = ({
           <p className="text-sm text-slate-500 dark:text-zinc-400 mt-1">
             {isStaff
               ? 'Generate, issue, and download official PDF or PNG completion certificates for graduating students.'
-              : 'Preview and download verified PDF or PNG certificates for every course you successfully complete.'}
+              : 'Preview and download official completion certificates issued to you by your faculty or administrator.'}
           </p>
         </div>
 
@@ -570,14 +598,16 @@ export const CertificateGenerator: React.FC<CertificateGeneratorProps> = ({
                       {verificationMatch.certificateNumber} · Issued {formatCertificateDate(verificationMatch.completionDate)} · Instructor: {verificationMatch.instructorName}
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => handleOpenPreview(verificationMatch)}
-                    className="px-3.5 py-2 rounded-lg border border-slate-200 dark:border-white/15 text-xs font-semibold text-slate-800 dark:text-zinc-200 hover:bg-slate-100/60 dark:hover:bg-white/5 inline-flex items-center gap-1.5 cursor-pointer shrink-0 self-start md:self-auto"
-                  >
-                    <Eye className="w-3.5 h-3.5" />
-                    Inspect Certificate
-                  </button>
+                  {(isStaff || verificationMatch.studentId === currentUser.id) && (
+                    <button
+                      type="button"
+                      onClick={() => handleOpenPreview(verificationMatch)}
+                      className="px-3.5 py-2 rounded-lg border border-slate-200 dark:border-white/15 text-xs font-semibold text-slate-800 dark:text-zinc-200 hover:bg-slate-100/60 dark:hover:bg-white/5 inline-flex items-center gap-1.5 cursor-pointer shrink-0 self-start md:self-auto"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      Inspect Certificate
+                    </button>
+                  )}
                 </div>
               ) : (
                 <p className="text-xs text-rose-600 dark:text-rose-400 font-medium">
@@ -603,12 +633,29 @@ export const CertificateGenerator: React.FC<CertificateGeneratorProps> = ({
             {studentEval.earned.length === 0 ? (
               <div className="p-8 rounded-xl border border-dashed border-slate-300 dark:border-white/15 bg-transparent text-center space-y-2">
                 <Award className="w-9 h-9 text-slate-300 dark:text-zinc-600 mx-auto" />
-                <h3 className="text-sm font-bold text-slate-800 dark:text-zinc-200">
-                  No Completed Course Certificates Yet
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-zinc-400 max-w-md mx-auto leading-relaxed">
-                  Your official downloadable certificate appears here automatically once all required course milestones are passed or your instructor finalizes course completion.
-                </p>
+                {studentEval.eligibleUnissued.length > 0 ? (
+                  <>
+                    <h3 className="text-sm font-bold text-slate-800 dark:text-zinc-200">
+                      Course Completed — Awaiting Faculty / Admin Issuance
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-zinc-400 max-w-md mx-auto leading-relaxed">
+                      You have completed{' '}
+                      <span className="font-semibold text-slate-700 dark:text-zinc-200">
+                        {studentEval.eligibleUnissued.map((item) => item.certificate.courseName).join(', ')}
+                      </span>
+                      . Your certificate will become available to preview and download here as soon as it is officially issued by your faculty or administrator.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <h3 className="text-sm font-bold text-slate-800 dark:text-zinc-200">
+                      No Issued Certificates Yet
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-zinc-400 max-w-md mx-auto leading-relaxed">
+                      Students can only download certificates officially issued by faculty or an administrator after course completion.
+                    </p>
+                  </>
+                )}
               </div>
             ) : (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
@@ -703,7 +750,7 @@ export const CertificateGenerator: React.FC<CertificateGeneratorProps> = ({
                           className="px-3 py-2 rounded-lg border border-slate-200 dark:border-white/15 bg-transparent hover:bg-slate-100/60 dark:hover:bg-white/5 text-slate-700 dark:text-zinc-300 text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap"
                         >
                           <Eye className="w-3.5 h-3.5" />
-                          Customize Style
+                          Preview
                         </button>
                       </div>
                     </div>
@@ -720,7 +767,11 @@ export const CertificateGenerator: React.FC<CertificateGeneratorProps> = ({
                 <div>
                   <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-700 dark:text-amber-400">
                     <Lock className="w-3.5 h-3.5" />
-                    <span>In Progress Toward Certificate</span>
+                    <span>
+                      {studentEval.inProgress.awaitingIssuance
+                        ? 'Completed · Awaiting Faculty / Admin Issuance'
+                        : 'In Progress Toward Certificate'}
+                    </span>
                   </div>
                   <h3 className="text-base font-bold text-slate-900 dark:text-white mt-0.5">
                     {studentEval.inProgress.courseName}
@@ -1001,58 +1052,83 @@ export const CertificateGenerator: React.FC<CertificateGeneratorProps> = ({
                           )}
                         </td>
                         <td className="px-4 py-3.5">
-                          {certificate.revoked ? (
+                          {!isPersistedRecord ? (
+                            <span className="text-amber-700 dark:text-amber-400 font-semibold">
+                              Pending Faculty / Admin Issue
+                            </span>
+                          ) : certificate.revoked ? (
                             <span className="text-rose-600 dark:text-rose-400 font-semibold">Revoked</span>
                           ) : (
-                            <span className="text-emerald-700 dark:text-emerald-400 font-semibold">
-                              Active {isPersistedRecord ? '· Official' : '· Auto-Earned'}
-                            </span>
+                            <div>
+                              <span className="text-emerald-700 dark:text-emerald-400 font-semibold block">
+                                Issued · Active
+                              </span>
+                              {certificate.issuedByName && (
+                                <span className="text-[11px] text-slate-500 dark:text-zinc-400">
+                                  by {certificate.issuedByName}
+                                </span>
+                              )}
+                            </div>
                           )}
                         </td>
                         <td className="px-4 py-3.5 text-right">
                           <div className="inline-flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => handleOpenPreview(certificate)}
-                              className="p-1.5 rounded-md border border-slate-200 dark:border-white/10 text-slate-700 dark:text-zinc-200 hover:bg-slate-100/60 dark:hover:bg-white/10 cursor-pointer"
-                              title="Preview & Customize"
-                            >
-                              <Eye className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              disabled={Boolean(certificate.revoked)}
-                              onClick={() => handleDownloadPdf(certificate)}
-                              className="p-1.5 rounded-md border border-slate-200 dark:border-white/10 text-slate-700 dark:text-zinc-200 hover:bg-slate-100/60 dark:hover:bg-white/10 cursor-pointer disabled:opacity-40"
-                              title="Download PDF"
-                            >
-                              <FileText className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              disabled={Boolean(certificate.revoked)}
-                              onClick={() => handleDownloadPng(certificate)}
-                              className="p-1.5 rounded-md border border-slate-200 dark:border-white/10 text-slate-700 dark:text-zinc-200 hover:bg-slate-100/60 dark:hover:bg-white/10 cursor-pointer disabled:opacity-40"
-                              title="Download PNG"
-                            >
-                              <Download className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleToggleRevoke(certificate)}
-                              className={`p-1.5 rounded-md border border-slate-200 dark:border-white/10 hover:bg-slate-100/60 dark:hover:bg-white/10 cursor-pointer ${
-                                certificate.revoked
-                                  ? 'text-emerald-600 dark:text-emerald-400'
-                                  : 'text-rose-600 dark:text-rose-400'
-                              }`}
-                              title={certificate.revoked ? 'Restore Certificate' : 'Revoke Certificate'}
-                            >
-                              {certificate.revoked ? (
-                                <RotateCcw className="w-3.5 h-3.5" />
-                              ) : (
-                                <Trash2 className="w-3.5 h-3.5" />
-                              )}
-                            </button>
+                            {!isPersistedRecord ? (
+                              <button
+                                type="button"
+                                onClick={() => handleQuickIssueEligible(certificate)}
+                                className="px-2.5 py-1.5 rounded-md bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                                title="Officially issue certificate so student can download"
+                              >
+                                <UserCheck className="w-3.5 h-3.5" />
+                                Issue Certificate
+                              </button>
+                            ) : (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenPreview(certificate)}
+                                  className="p-1.5 rounded-md border border-slate-200 dark:border-white/10 text-slate-700 dark:text-zinc-200 hover:bg-slate-100/60 dark:hover:bg-white/10 cursor-pointer"
+                                  title="Preview & Customize"
+                                >
+                                  <Eye className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={Boolean(certificate.revoked)}
+                                  onClick={() => handleDownloadPdf(certificate)}
+                                  className="p-1.5 rounded-md border border-slate-200 dark:border-white/10 text-slate-700 dark:text-zinc-200 hover:bg-slate-100/60 dark:hover:bg-white/10 cursor-pointer disabled:opacity-40"
+                                  title="Download PDF"
+                                >
+                                  <FileText className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={Boolean(certificate.revoked)}
+                                  onClick={() => handleDownloadPng(certificate)}
+                                  className="p-1.5 rounded-md border border-slate-200 dark:border-white/10 text-slate-700 dark:text-zinc-200 hover:bg-slate-100/60 dark:hover:bg-white/10 cursor-pointer disabled:opacity-40"
+                                  title="Download PNG"
+                                >
+                                  <Download className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleRevoke(certificate)}
+                                  className={`p-1.5 rounded-md border border-slate-200 dark:border-white/10 hover:bg-slate-100/60 dark:hover:bg-white/10 cursor-pointer ${
+                                    certificate.revoked
+                                      ? 'text-emerald-600 dark:text-emerald-400'
+                                      : 'text-rose-600 dark:text-rose-400'
+                                  }`}
+                                  title={certificate.revoked ? 'Restore Certificate' : 'Revoke Certificate'}
+                                >
+                                  {certificate.revoked ? (
+                                    <RotateCcw className="w-3.5 h-3.5" />
+                                  ) : (
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  )}
+                                </button>
+                              </>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -1096,27 +1172,34 @@ export const CertificateGenerator: React.FC<CertificateGeneratorProps> = ({
                 </button>
               </div>
 
-              {/* Template Style Selector */}
+              {/* Template Style Selector (Staff only) & Copy Verify Link */}
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-semibold text-slate-500 dark:text-zinc-400">
-                    Style:
+                {isStaff ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-semibold text-slate-500 dark:text-zinc-400">
+                      Style:
+                    </span>
+                    {(Object.keys(CERTIFICATE_PALETTES) as CertificateTemplateStyle[]).map((styleKey) => (
+                      <button
+                        key={styleKey}
+                        type="button"
+                        onClick={() => setPreviewStyle(styleKey)}
+                        className={`px-3 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
+                          previewStyle === styleKey
+                            ? 'border-amber-500 text-amber-700 dark:text-amber-300 ring-1 ring-amber-500/40 bg-transparent'
+                            : 'border-slate-200 dark:border-white/10 text-slate-600 dark:text-zinc-400 bg-transparent hover:border-slate-300'
+                        }`}
+                      >
+                        {CERTIFICATE_PALETTES[styleKey].label}
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <span className="text-xs text-slate-500 dark:text-zinc-400 font-medium">
+                    Issued Format: {CERTIFICATE_PALETTES[previewStyle]?.label || 'Official Credential'}
+                    {previewCert.issuedByName ? ` · Issued by ${previewCert.issuedByName}` : ''}
                   </span>
-                  {(Object.keys(CERTIFICATE_PALETTES) as CertificateTemplateStyle[]).map((styleKey) => (
-                    <button
-                      key={styleKey}
-                      type="button"
-                      onClick={() => setPreviewStyle(styleKey)}
-                      className={`px-3 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
-                        previewStyle === styleKey
-                          ? 'border-amber-500 text-amber-700 dark:text-amber-300 ring-1 ring-amber-500/40 bg-transparent'
-                          : 'border-slate-200 dark:border-white/10 text-slate-600 dark:text-zinc-400 bg-transparent hover:border-slate-300'
-                      }`}
-                    >
-                      {CERTIFICATE_PALETTES[styleKey].label}
-                    </button>
-                  ))}
-                </div>
+                )}
 
                 <button
                   type="button"

@@ -28,6 +28,7 @@ export interface InProgressCourseCertificateStatus {
   gradedAssignmentsCount: number;
   totalAssignmentsCount: number;
   isPaymentLocked: boolean;
+  awaitingIssuance?: boolean;
 }
 
 const normalize = (val?: string) => (val || '').trim().replace(/\.+$/, '').toLowerCase();
@@ -249,13 +250,15 @@ export const evaluateStudentCourseCertificates = ({
   certificates?: CourseCertificate[];
 }): {
   earned: EarnedCertificateItem[];
+  eligibleUnissued: EarnedCertificateItem[];
   inProgress: InProgressCourseCertificateStatus | null;
 } => {
   const directorName = resolveDirectorName(users);
   const earnedMap = new Map<string, EarnedCertificateItem>();
+  const eligibleMap = new Map<string, EarnedCertificateItem>();
   const revokedCourseKeys = new Set<string>();
 
-  // 1. Track explicit persisted certificate records for this student
+  // 1. Only explicit persisted, non-revoked certificates issued by faculty/admin count as earned & downloadable
   certificates
     .filter((cert) => cert.studentId === student.id)
     .forEach((cert) => {
@@ -270,13 +273,13 @@ export const evaluateStudentCourseCertificates = ({
       });
     });
 
-  const addDerivedCertificate = (
+  const addEligibleUnissued = (
     courseName: string,
     source: 'evolutions' | 'course-status' | 'manual',
     completionDateHint?: string
   ) => {
     const key = normalize(courseName);
-    if (!key || earnedMap.has(key) || revokedCourseKeys.has(key)) return;
+    if (!key || earnedMap.has(key) || eligibleMap.has(key) || revokedCourseKeys.has(key)) return;
 
     const matchedCourse = findMatchingCourseRecord(courseName, student.batch, courses);
     const matchedMaster = masterCourses.find((m) => normalize(m.name) === key);
@@ -289,7 +292,7 @@ export const evaluateStudentCourseCertificates = ({
     });
 
     const cert: CourseCertificate = {
-      id: `cert-auto-${student.id}-${key.replace(/[^a-z0-9]/g, '')}`,
+      id: `cert-eligible-${student.id}-${key.replace(/[^a-z0-9]/g, '')}`,
       certificateNumber: buildCertificateNumber(student, courseName, matchedCourse?.code),
       studentId: student.id,
       studentName: student.name,
@@ -310,16 +313,16 @@ export const evaluateStudentCourseCertificates = ({
       issuedAt: new Date().toISOString(),
     };
 
-    earnedMap.set(key, {
+    eligibleMap.set(key, {
       certificate: cert,
       isPersistedRecord: false,
     });
   };
 
-  // 2. Check explicit completedCourses array on UserAccount
+  // 2. Check explicit completedCourses array on UserAccount (eligible for faculty/admin issuance)
   (student.completedCourses || []).forEach((courseName) => {
     if (courseName?.trim()) {
-      addDerivedCertificate(courseName.trim(), 'manual');
+      addEligibleUnissued(courseName.trim(), 'manual');
     }
   });
 
@@ -357,12 +360,12 @@ export const evaluateStudentCourseCertificates = ({
         .filter(Boolean)
         .sort()
         .pop();
-      addDerivedCertificate(enrolledCourseName, 'evolutions', lastDate ? lastDate.slice(0, 10) : undefined);
+      addEligibleUnissued(enrolledCourseName, 'evolutions', lastDate ? lastDate.slice(0, 10) : undefined);
     } else if (batchCompleted) {
-      addDerivedCertificate(enrolledCourseName, 'course-status');
+      addEligibleUnissued(enrolledCourseName, 'course-status');
     }
 
-    // Build in-progress tracker if enrolled course is not yet earned (and not explicitly revoked)
+    // Build in-progress / awaiting-issuance tracker if enrolled course does not yet have an issued certificate
     if (!earnedMap.has(enrolledNorm) && !revokedCourseKeys.has(enrolledNorm)) {
       const courseClasses = schedules.filter((s) => {
         const matchesCourse = !s.course || s.course === 'All' || normalize(s.course) === enrolledNorm;
@@ -391,11 +394,16 @@ export const evaluateStudentCourseCertificates = ({
         assignments,
       });
 
-      const completionPercent =
-        totalMilestones > 0 ? Math.min(100, Math.round((clearedMilestones / totalMilestones) * 100)) : 0;
+      const awaitingIssuance = eligibleMap.has(enrolledNorm);
+      const completionPercent = awaitingIssuance
+        ? 100
+        : totalMilestones > 0
+        ? Math.min(100, Math.round((clearedMilestones / totalMilestones) * 100))
+        : 0;
 
       return {
         earned: Array.from(earnedMap.values()),
+        eligibleUnissued: Array.from(eligibleMap.values()),
         inProgress: {
           courseName: enrolledCourseName,
           courseCode: enrolledCourse?.code,
@@ -409,6 +417,7 @@ export const evaluateStudentCourseCertificates = ({
           gradedAssignmentsCount,
           totalAssignmentsCount: courseAssignments.length,
           isPaymentLocked: paymentAccess.isLocked,
+          awaitingIssuance,
         },
       };
     }
@@ -416,6 +425,7 @@ export const evaluateStudentCourseCertificates = ({
 
   return {
     earned: Array.from(earnedMap.values()),
+    eligibleUnissued: Array.from(eligibleMap.values()),
     inProgress: null,
   };
 };

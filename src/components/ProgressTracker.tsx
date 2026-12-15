@@ -94,7 +94,6 @@ export default function ProgressTracker({
   const [subjectFilter, setSubjectFilter] = useState<'all' | string>('all');
   const [showAddForm, setShowAddForm] = useState(false);
   const [showCertificateModal, setShowCertificateModal] = useState(false);
-  const [selectedCertStyle, setSelectedCertStyle] = useState<CertificateTemplateStyle>('classic-ivory');
   const [isGenerating, setIsGenerating] = useState(false);
 
   // Active student workspace modal states
@@ -557,36 +556,15 @@ export default function ProgressTracker({
     const totalEvaluations = totalEvolutionsCount;
     const completedEvaluations = studentClearedEvolutions.length;
     const progressPercentage = totalEvaluations > 0 ? Math.min(100, (completedEvaluations / totalEvaluations) * 100) : 0;
-    const isComplete = Boolean(enrolledMatchedCert) || (totalEvaluations > 0 && completedEvaluations >= totalEvaluations);
-
-    const courseName = enrolledMatchedCert?.courseName || currentUser.course || 'Learnora Program';
-    const resolvedCertRecord: CourseCertificate = enrolledMatchedCert || {
-      id: `cert-preview-${currentUser.id}`,
-      certificateNumber: currentUser.universalId
-        ? `LRN-${currentUser.universalId}`
-        : `LRN-${currentUser.id.slice(0, 6).toUpperCase()}`,
-      studentId: currentUser.id,
-      studentName: currentUser.name,
-      studentEmail: currentUser.email,
-      studentUniversalId: currentUser.universalId,
-      courseName,
-      courseCode: currentCourseInfo?.code,
-      batchName: currentUser.batch || currentCourseInfo?.batchNumber,
-      instructorName:
-        users.find(u => u.id === currentUser.assignedInstructorId)?.name ||
-        users.find(u => u.role === 'instructor')?.name ||
-        'Academic Faculty Lead',
-      directorName: users.find(u => u.role === 'admin')?.name || 'Anik Baidya',
-      completionDate: new Date().toISOString().slice(0, 10),
-      templateStyle: 'classic-ivory',
-      completionSource: 'evolutions',
-      issuedAt: new Date().toISOString(),
-    };
+    const milestonesComplete = totalEvaluations > 0 && completedEvaluations >= totalEvaluations;
+    const hasIssuedCertificate = Boolean(enrolledMatchedCert);
+    const issuedCertStyle: CertificateTemplateStyle = enrolledMatchedCert?.templateStyle || 'classic-ivory';
 
     const downloadCertificateAsPNG = async () => {
+      if (!enrolledMatchedCert) return;
       setIsGenerating(true);
       try {
-        await downloadCertificatePng(resolvedCertRecord, selectedCertStyle);
+        await downloadCertificatePng(enrolledMatchedCert, issuedCertStyle);
       } catch (err) {
         console.error('PNG download failure', err);
       } finally {
@@ -595,9 +573,10 @@ export default function ProgressTracker({
     };
 
     const downloadCertificateAsPDF = async () => {
+      if (!enrolledMatchedCert) return;
       setIsGenerating(true);
       try {
-        await downloadCertificatePdf(resolvedCertRecord, selectedCertStyle);
+        await downloadCertificatePdf(enrolledMatchedCert, issuedCertStyle);
       } catch (err) {
         console.error('PDF download failure', err);
       } finally {
@@ -696,14 +675,16 @@ export default function ProgressTracker({
                   
                   <h3 className="text-[15px] font-bold text-slate-900 mb-1 tracking-tight">Credential Status</h3>
                   <p className="text-xs text-slate-500 leading-relaxed">
-                    {isComplete 
-                      ? "Congratulations! Your completion certificate has been generated and signed successfully." 
-                      : `Keep completing your modules. Your certificate will be issued automatically upon reaching 100% completion.`}
+                    {hasIssuedCertificate
+                      ? "Congratulations! Your official completion certificate has been issued and is ready to download."
+                      : milestonesComplete
+                      ? "All required milestones are complete. Your certificate will unlock for download once issued by your faculty or admin."
+                      : "Keep completing your modules. Once you finish 100% and your faculty or admin issues your credential, you can download it here."}
                   </p>
                 </div>
 
                 <div className="relative z-10 pt-6">
-                  {isComplete ? (
+                  {hasIssuedCertificate ? (
                     <button
                       className="w-full py-3 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all shadow-sm cursor-pointer"
                       onClick={() => setShowCertificateModal(true)}
@@ -711,6 +692,10 @@ export default function ProgressTracker({
                       <Award className="w-4 h-4 text-amber-400" />
                       Download Certificate
                     </button>
+                  ) : milestonesComplete ? (
+                    <div className="w-full py-3 bg-amber-50 border border-amber-200 rounded-xl text-xs font-bold text-amber-700 flex items-center justify-center gap-2 cursor-not-allowed">
+                      <Clock className="w-3.5 h-3.5" /> Awaiting Faculty / Admin Issue
+                    </div>
                   ) : (
                     <div className="w-full py-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-400 flex items-center justify-center gap-2 cursor-not-allowed">
                       <Clock className="w-3.5 h-3.5 animate-pulse" /> Course in Progress
@@ -720,20 +705,32 @@ export default function ProgressTracker({
               </div>
             </div>
 
-            {/* Congratulations Banner */}
-            {isComplete && (
+            {/* Congratulations / Issuance Status Banner */}
+            {hasIssuedCertificate ? (
               <div className="p-5 bg-emerald-50/60 border border-emerald-100 rounded-2xl flex items-start gap-4 shadow-sm">
                 <div className="w-10 h-10 rounded-xl bg-emerald-100 flex items-center justify-center shrink-0">
                   <CheckCircle className="w-5 h-5 text-emerald-600" />
                 </div>
                 <div>
-                  <h4 className="text-[14px] font-bold text-emerald-950">Certificate unlocked!</h4>
+                  <h4 className="text-[14px] font-bold text-emerald-950">Certificate issued!</h4>
                   <p className="text-xs text-emerald-700 mt-1 leading-relaxed max-w-2xl">
-                    All required monthly/weekly evolutions have been graded and approved. You can download your official certificate of completion above.
+                    Your official completion certificate has been issued{enrolledMatchedCert?.issuedByName ? ` by ${enrolledMatchedCert.issuedByName}` : ''}. You can preview and download it above.
                   </p>
                 </div>
               </div>
-            )}
+            ) : milestonesComplete ? (
+              <div className="p-5 bg-amber-50/60 border border-amber-200/70 rounded-2xl flex items-start gap-4 shadow-sm">
+                <div className="w-10 h-10 rounded-xl bg-amber-100 flex items-center justify-center shrink-0">
+                  <Clock className="w-5 h-5 text-amber-700" />
+                </div>
+                <div>
+                  <h4 className="text-[14px] font-bold text-amber-950">Milestones completed — Pending Official Issuance</h4>
+                  <p className="text-xs text-amber-800 mt-1 leading-relaxed max-w-2xl">
+                    All required monthly/weekly evolutions have been cleared. Your certificate will become downloadable once issued by your faculty or administrator.
+                  </p>
+                </div>
+              </div>
+            ) : null}
 
             {/* Milestones List */}
             <div className="bg-white rounded-2xl border border-slate-200 p-6 md:p-8 shadow-sm">
@@ -1808,7 +1805,7 @@ export default function ProgressTracker({
 
         {/* Dynamic Interactive Certificate Modal */}
         <AnimatePresence>
-          {showCertificateModal && (
+          {showCertificateModal && enrolledMatchedCert && (
             <motion.div
               key="progress-certificate-modal"
               {...MODAL_BACKDROP_MOTION}
@@ -1831,36 +1828,16 @@ export default function ProgressTracker({
                     Official Academic Certificate
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Verify, print, or download your credentials file below.
+                    Issued Format: {CERTIFICATE_PALETTES[issuedCertStyle]?.label || 'Official Credential'}
+                    {enrolledMatchedCert.issuedByName ? ` · Issued by ${enrolledMatchedCert.issuedByName}` : ''}
                   </p>
-                </div>
-
-                {/* Template Style Selector */}
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-semibold text-slate-500 dark:text-zinc-400">
-                    Format:
-                  </span>
-                  {(Object.keys(CERTIFICATE_PALETTES) as CertificateTemplateStyle[]).map((styleKey) => (
-                    <button
-                      key={styleKey}
-                      type="button"
-                      onClick={() => setSelectedCertStyle(styleKey)}
-                      className={`px-3 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
-                        selectedCertStyle === styleKey
-                          ? 'border-amber-500 text-amber-700 dark:text-amber-300 ring-1 ring-amber-500/40 bg-transparent'
-                          : 'border-slate-200 dark:border-white/10 text-slate-600 dark:text-zinc-400 bg-transparent hover:border-slate-300'
-                      }`}
-                    >
-                      {CERTIFICATE_PALETTES[styleKey].label}
-                    </button>
-                  ))}
                 </div>
 
                 {/* Live Certificate Preview Canvas */}
                 <div className="border border-slate-200/80 dark:border-white/10 rounded-2xl p-4 bg-slate-50/40 dark:bg-[#090a0f] relative overflow-hidden flex items-center justify-center">
                   <ProgressCertificatePreviewCanvas
-                    certificate={resolvedCertRecord}
-                    templateStyle={selectedCertStyle}
+                    certificate={enrolledMatchedCert}
+                    templateStyle={issuedCertStyle}
                   />
                 </div>
 
@@ -1889,7 +1866,7 @@ export default function ProgressTracker({
                     onClick={async () => {
                       setIsGenerating(true);
                       try {
-                        await printCertificate(resolvedCertRecord, selectedCertStyle);
+                        await printCertificate(enrolledMatchedCert, issuedCertStyle);
                       } finally {
                         setIsGenerating(false);
                       }
