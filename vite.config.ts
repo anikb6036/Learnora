@@ -25,7 +25,7 @@ export default defineConfig(async ({command}) => {
                 short_name: 'Learnora',
                 description:
                   'Learnora is an online learning platform connecting students and educators with interactive courses, live classes, and skill-based learning.',
-                theme_color: '#3b82f6',
+                theme_color: '#5D1E21',
                 background_color: '#ffffff',
                 display: 'standalone',
                 start_url: '/',
