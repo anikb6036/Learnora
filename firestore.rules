@@ -1,28 +1,246 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /{document=**} {
-      allow read, write: if true;
-    }
 
     function isSignedIn() {
       return request.auth != null;
     }
 
-    match /test/connection {
-      allow read: if true;
+    function isAdmin() {
+      return isSignedIn()
+        && request.auth.token.email == 'baidyaanik18@gmail.com'
+        && request.auth.token.email_verified == true;
     }
 
-    match /app_state/{stateId} {
-      allow read, write: if true;
+    function isStaffOrAdmin() {
+      return isAdmin()
+        || (isSignedIn() && exists(/databases/$(database)/documents/staff/$(request.auth.uid)));
     }
-    
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 120
+        && id.matches('^[A-Za-z0-9_\\-]+$');
+    }
+
+    function isValidCertNumber(certNumber) {
+      return certNumber is string
+        && certNumber.size() >= 4
+        && certNumber.size() <= 80
+        && certNumber.matches('^[A-Za-z0-9_\\-]+$');
+    }
+
+    function isValidOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isPublicCatalogStateKey(stateId) {
+      return stateId in ['db-courses', 'db-master-courses', 'db-batches'];
+    }
+
+    function isStaffWriteStateKey(stateId) {
+      return stateId in [
+        'db-courses',
+        'db-master-courses',
+        'db-batches',
+        'db-certificates',
+        'db-certificate-verify-logs',
+        'db-backups',
+        'db-users',
+        'db-registration-requests'
+      ];
+    }
+
+    function isCollaborativeStateKey(stateId) {
+      return stateId in [
+        'db-schedules',
+        'db-progress',
+        'db-notifications',
+        'db-assignments',
+        'db-assignment-bank',
+        'db-evolution-bank',
+        'db-simulated-emails',
+        'db-student-evolutions'
+      ] || stateId.matches('^classroom-[A-Za-z0-9_\\-]+$');
+    }
+
+    function isValidStaffEntry(data, uid) {
+      return data.keys().hasAll(['uid', 'role', 'addedAt'])
+        && data.keys().hasOnly(['uid', 'role', 'label', 'email', 'addedAt', 'addedBy'])
+        && data.uid is string
+        && data.uid == uid
+        && data.role in ['admin', 'sub-admin', 'instructor']
+        && data.addedAt is string
+        && data.addedAt.size() >= 4
+        && data.addedAt.size() <= 64
+        && isValidOptionalString(data, 'label', 160)
+        && isValidOptionalString(data, 'email', 200)
+        && isValidOptionalString(data, 'addedBy', 160);
+    }
+
+    function isValidPublicCertificate(data, certNumber) {
+      return data.keys().hasAll([
+          'certificateNumber',
+          'studentName',
+          'courseName',
+          'instructorName',
+          'completionDate',
+          'revoked',
+          'issuedAt'
+        ])
+        && data.keys().hasOnly([
+          'certificateNumber',
+          'studentName',
+          'courseName',
+          'courseCode',
+          'batchName',
+          'durationLabel',
+          'instructorName',
+          'directorName',
+          'completionDate',
+          'templateStyle',
+          'revoked',
+          'issuedAt',
+          'issuedByName'
+        ])
+        && data.certificateNumber is string
+        && data.certificateNumber.size() >= 4
+        && data.certificateNumber.size() <= 80
+        && data.certificateNumber.matches('^[A-Za-z0-9_\\-]+$')
+        && data.certificateNumber.upper() == certNumber.upper()
+        && data.studentName is string
+        && data.studentName.size() >= 1
+        && data.studentName.size() <= 160
+        && data.courseName is string
+        && data.courseName.size() >= 1
+        && data.courseName.size() <= 200
+        && data.instructorName is string
+        && data.instructorName.size() >= 1
+        && data.instructorName.size() <= 160
+        && data.completionDate is string
+        && data.completionDate.size() >= 4
+        && data.completionDate.size() <= 32
+        && data.revoked is bool
+        && data.issuedAt is string
+        && data.issuedAt.size() >= 4
+        && data.issuedAt.size() <= 64
+        && isValidOptionalString(data, 'courseCode', 60)
+        && isValidOptionalString(data, 'batchName', 80)
+        && isValidOptionalString(data, 'durationLabel', 80)
+        && isValidOptionalString(data, 'directorName', 160)
+        && isValidOptionalString(data, 'issuedByName', 160)
+        && (!('templateStyle' in data) || data.templateStyle in [
+          'classic-ivory',
+          'academic-navy',
+          'obsidian-gold',
+          'royal-ribbon'
+        ]);
+    }
+
+    function isValidVerifyLog(data, logId) {
+      return data.keys().hasAll([
+          'id',
+          'certificateNumber',
+          'status',
+          'method',
+          'verifiedAt',
+          'verifierLabel'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'certificateNumber',
+          'studentName',
+          'courseName',
+          'status',
+          'method',
+          'verifiedAt',
+          'verifierLabel'
+        ])
+        && data.id is string
+        && data.id == logId
+        && data.id.size() >= 4
+        && data.id.size() <= 100
+        && data.certificateNumber is string
+        && data.certificateNumber.size() >= 1
+        && data.certificateNumber.size() <= 80
+        && data.status in ['verified', 'revoked', 'not_found']
+        && data.method in ['manual', 'qr', 'link']
+        && data.verifiedAt is string
+        && data.verifiedAt.size() >= 4
+        && data.verifiedAt.size() <= 64
+        && data.verifierLabel is string
+        && data.verifierLabel.size() >= 1
+        && data.verifierLabel.size() <= 120
+        && isValidOptionalString(data, 'studentName', 160)
+        && isValidOptionalString(data, 'courseName', 200);
+    }
+
+    // Startup connectivity probe
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // Admin-managed staff role allowlist (controls faculty/sub-admin writes)
+    match /staff/{uid} {
+      allow get: if isValidId(uid) && (isAdmin() || (isSignedIn() && request.auth.uid == uid));
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(uid) && isValidStaffEntry(request.resource.data, uid);
+      allow delete: if isAdmin() && isValidId(uid);
+    }
+
+    // Public single-document certificate verification registry (no PII, no raw score, no listing)
+    match /certificate_verifications/{certNumber} {
+      allow get: if isValidCertNumber(certNumber);
+      allow list: if false;
+      allow create, update: if isStaffOrAdmin()
+        && isValidCertNumber(certNumber)
+        && isValidPublicCertificate(request.resource.data, certNumber);
+      allow delete: if isAdmin() && isValidCertNumber(certNumber);
+    }
+
+    // Append-only verification history audit log (public create for lookups, staff/admin read)
+    match /certificate_verify_logs/{logId} {
+      allow create: if isValidId(logId) && isValidVerifyLog(request.resource.data, logId);
+      allow get, list: if isStaffOrAdmin();
+      allow update, delete: if false;
+    }
+
+    // User profiles strictly isolated to owner or verified admin
     match /users/{userId} {
-      allow read, write: if isSignedIn();
+      allow get, update: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow create: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow delete: if isAdmin() && isValidId(userId);
+      allow list: if false;
     }
-    
+
+    // Public course catalog; writes require allowlisted staff or admin
     match /courses/{courseId} {
-      allow read, write: if isSignedIn();
+      allow get: if isValidId(courseId);
+      allow list: if true;
+      allow create, update: if isStaffOrAdmin() && isValidId(courseId);
+      allow delete: if isAdmin() && isValidId(courseId);
+    }
+
+    // Synchronized application state (catalog publicly readable; sensitive writes restricted to staff/admin)
+    match /app_state/{stateId} {
+      allow get: if isPublicCatalogStateKey(stateId)
+        || (isSignedIn() && (isStaffWriteStateKey(stateId) || isCollaborativeStateKey(stateId)));
+      allow list: if false;
+      allow create, update: if request.resource.data.keys().hasAll(['data'])
+        && request.resource.data.keys().hasOnly(['data', 'updatedAt'])
+        && isValidOptionalString(request.resource.data, 'updatedAt', 64)
+        && (
+          (isStaffOrAdmin() && isStaffWriteStateKey(stateId))
+          || (isSignedIn() && isCollaborativeStateKey(stateId))
+        );
+      allow delete: if isAdmin() && (isStaffWriteStateKey(stateId) || isCollaborativeStateKey(stateId));
+    }
+
+    // Default deny everything else
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }

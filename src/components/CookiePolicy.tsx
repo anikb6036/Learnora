@@ -1,33 +1,28 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { 
-  Cookie, 
-  ArrowLeft, 
-  Mail, 
-  CheckCircle2, 
-  FileText, 
-  Search, 
-  Printer, 
-  Clock, 
-  ChevronRight, 
-  Share2,
-  Settings,
-  Shield
-} from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
-import Logo from './Logo';
+import React, { useMemo, useRef, useState } from 'react';
 
 interface CookiePolicyProps {
   onBack: () => void;
 }
 
+const TOC_ITEMS = [
+  { id: 'intro', label: '1. Introduction' },
+  { id: 'what', label: '2. What Are Cookies?' },
+  { id: 'types', label: '3. Types of Cookies We Use' },
+  { id: 'manage', label: '4. Managing Cookies' },
+  { id: 'contact', label: '5. Contact Information' },
+] as const;
+
+type SectionId = (typeof TOC_ITEMS)[number]['id'];
+
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 export default function CookiePolicy({ onBack }: CookiePolicyProps) {
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeSection, setActiveSection] = useState('intro');
-  const [scrollPercent, setScrollPercent] = useState(0);
   const [copiedLink, setCopiedLink] = useState(false);
 
-  // References for scroll tracking
-  const sectionsRef = {
+  const sectionRefs: Record<SectionId, React.RefObject<HTMLElement | null>> = {
     intro: useRef<HTMLElement>(null),
     what: useRef<HTMLElement>(null),
     types: useRef<HTMLElement>(null),
@@ -35,282 +30,455 @@ export default function CookiePolicy({ onBack }: CookiePolicyProps) {
     contact: useRef<HTMLElement>(null),
   };
 
-  useEffect(() => {
-    const handleScroll = () => {
-      const totalScroll = document.documentElement.scrollHeight - window.innerHeight;
-      if (totalScroll > 0) {
-        setScrollPercent((window.scrollY / totalScroll) * 100);
-      }
-
-      const scrollPosition = window.scrollY + 200;
-      let currentSection = 'intro';
-
-      Object.entries(sectionsRef).forEach(([key, ref]) => {
-        if (ref.current && ref.current.offsetTop <= scrollPosition) {
-          currentSection = key;
-        }
-      });
-
-      setActiveSection(currentSection);
-    };
-
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
-
-  const scrollToSection = (sectionId: string) => {
-    const section = sectionsRef[sectionId as keyof typeof sectionsRef];
-    if (section.current) {
-      window.scrollTo({
-        top: section.current.offsetTop - 120,
-        behavior: 'smooth'
-      });
-      setActiveSection(sectionId);
+  const scrollToSection = (sectionId: SectionId) => {
+    const target = sectionRefs[sectionId].current;
+    if (target) {
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   };
 
-  const copyPageLink = () => {
-    navigator.clipboard.writeText(window.location.href);
-    setCopiedLink(true);
-    setTimeout(() => setCopiedLink(false), 2000);
+  const trimmedQuery = searchQuery.trim();
+  const lowerQuery = trimmedQuery.toLowerCase();
+
+  const highlight = useMemo(() => {
+    if (!trimmedQuery) {
+      return (text: string): React.ReactNode => text;
+    }
+    const splitRegex = new RegExp(`(${escapeRegex(trimmedQuery)})`, 'gi');
+    return (text: string): React.ReactNode => {
+      const parts = text.split(splitRegex);
+      return parts.map((part, idx) =>
+        part.toLowerCase() === lowerQuery ? (
+          <mark
+            key={idx}
+            className="bg-[#FFF2A8] text-[#111111] px-0.5 border-b border-[#B89B2D]"
+          >
+            {part}
+          </mark>
+        ) : (
+          part
+        )
+      );
+    };
+  }, [trimmedQuery, lowerQuery]);
+
+  const handleCopyLink = async () => {
+    const url =
+      typeof window !== 'undefined'
+        ? window.location.href
+        : 'https://learnora.in/cookies';
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2000);
+    } catch {
+      // Clipboard may be restricted in some browsers; fail quietly.
+    }
   };
 
-  const lastUpdated = "July 16, 2026";
-
-  const navigationLinks = [
-    { id: 'intro', label: 'Introduction', icon: <FileText className="w-4 h-4" /> },
-    { id: 'what', label: 'What are Cookies?', icon: <Cookie className="w-4 h-4" /> },
-    { id: 'types', label: 'Types of Cookies We Use', icon: <Settings className="w-4 h-4" /> },
-    { id: 'manage', label: 'Managing Cookies', icon: <Shield className="w-4 h-4" /> },
-    { id: 'contact', label: 'Contact Information', icon: <Mail className="w-4 h-4" /> },
-  ];
+  const scrollToTop = () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   return (
-    <div className="min-h-screen bg-white dark:bg-[#030303] text-slate-900 dark:text-gray-100 font-sans selection:bg-amber-500/30">
-      <div 
-        className="fixed top-0 left-0 h-1 bg-amber-500 z-50 transition-all duration-150 ease-out"
-        style={{ width: `${scrollPercent}%` }}
-      />
-      <div className="sticky top-0 z-40 bg-white/80 dark:bg-[#0a0a0b]/80 backdrop-blur-xl border-b border-slate-200 dark:border-white/10 shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16">
-            <div className="flex items-center gap-4">
-              <button 
-                onClick={onBack}
-                className="w-10 h-10 rounded-full flex items-center justify-center hover:bg-slate-100 dark:hover:bg-white/10 transition-colors text-slate-500 dark:text-gray-400"
-              >
-                <ArrowLeft className="w-5 h-5" />
-              </button>
-              <div className="h-6 w-[1px] bg-slate-200 dark:bg-white/10 hidden sm:block"></div>
-              <Logo />
-            </div>
-
-            <div className="flex items-center gap-4">
-              <div className="hidden md:flex items-center gap-2 bg-slate-100 dark:bg-[#121214] px-4 py-2 rounded-full border border-slate-200 dark:border-white/5 focus-within:border-amber-500/50 focus-within:ring-2 focus-within:ring-amber-500/20 transition-all">
-                <Search className="w-4 h-4 text-slate-400" />
-                <input 
-                  type="text" 
-                  placeholder="Search policy..." 
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="bg-transparent border-none focus:outline-none text-sm w-48 text-slate-800 dark:text-gray-200 placeholder-slate-400"
-                />
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button 
-                  onClick={copyPageLink}
-                  className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-slate-100 dark:hover:bg-white/10 transition-colors text-slate-600 dark:text-gray-300 relative group"
-                  title="Share link"
-                >
-                  {copiedLink ? <CheckCircle2 className="w-5 h-5 text-emerald-500" /> : <Share2 className="w-5 h-5" />}
-                  <span className="absolute -bottom-10 right-0 bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-[11px] font-bold px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap shadow-lg">
-                    {copiedLink ? 'Copied!' : 'Copy Link'}
-                  </span>
-                </button>
-                <button 
-                  onClick={() => window.print()}
-                  className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-slate-100 dark:hover:bg-white/10 transition-colors text-slate-600 dark:text-gray-300 group relative"
-                  title="Print policy"
-                >
-                  <Printer className="w-5 h-5" />
-                </button>
-              </div>
-            </div>
+    <div
+      id="cookie-policy-view"
+      className="min-h-screen bg-[#ECEAE4] text-[#1F2429] flex flex-col font-[Arial,Helvetica,sans-serif]"
+    >
+      {/* Classic Institutional Top Banner */}
+      <header className="bg-[#1B365D] text-white border-b-4 border-[#9A7B2C] print:bg-white print:text-[#1B365D] print:border-b-2 print:border-[#1B365D]">
+        <div className="max-w-[960px] mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <button
+              type="button"
+              onClick={onBack}
+              className="text-left focus:outline-none focus-visible:underline cursor-pointer group"
+              aria-label="Learnora Academic Institute Home"
+            >
+              <span className="block font-[Georgia,'Times_New_Roman',serif] text-2xl sm:text-[26px] font-bold tracking-normal leading-tight text-white print:text-[#1B365D] group-hover:underline">
+                Learnora Academic Institute
+              </span>
+              <span className="block text-[12px] text-[#DCE4EE] print:text-[#444444] mt-0.5">
+                Office of Administration &amp; Data Protection &middot; Thakurnagar
+              </span>
+            </button>
           </div>
+
+          <nav className="flex items-center gap-4 text-[13px] shrink-0 print:hidden">
+            <button
+              type="button"
+              onClick={onBack}
+              className="text-[#F3E9C9] underline underline-offset-2 hover:text-white cursor-pointer whitespace-nowrap"
+            >
+              &larr; Return to Home Page
+            </button>
+          </nav>
         </div>
-      </div>
+      </header>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div className="flex flex-col lg:flex-row gap-12 relative">
-          
-          <div className="lg:w-[320px] shrink-0">
-            <div className="sticky top-28 bg-white dark:bg-[#121214] rounded-2xl border border-slate-200 dark:border-white/10 p-5 shadow-sm">
-              <h3 className="text-sm font-bold text-slate-800 dark:text-white uppercase tracking-wider mb-4 px-3 flex items-center gap-2">
-                <Cookie className="w-4 h-4 text-amber-500" /> Navigation
-              </h3>
-              <nav className="space-y-1">
-                {navigationLinks.map((link) => (
-                  <button
-                    key={link.id}
-                    onClick={() => scrollToSection(link.id)}
-                    className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 group ${
-                      activeSection === link.id 
-                        ? 'bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400' 
-                        : 'text-slate-600 dark:text-gray-400 hover:bg-slate-50 dark:hover:bg-white/5 hover:text-slate-900 dark:hover:text-white'
-                    }`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <span className={`p-1.5 rounded-lg transition-colors ${activeSection === link.id ? 'bg-amber-100 dark:bg-amber-500/20' : 'bg-slate-100 dark:bg-white/10 group-hover:bg-slate-200 dark:group-hover:bg-white/20'}`}>
-                        {link.icon}
-                      </span>
-                      {link.label}
-                    </div>
-                    {activeSection === link.id && (
-                      <ChevronRight className="w-4 h-4" />
-                    )}
-                  </button>
-                ))}
-              </nav>
-
-              <div className="mt-8 pt-6 border-t border-slate-100 dark:border-white/5 px-3">
-                <div className="flex flex-col gap-3 text-sm text-slate-500 dark:text-gray-500">
-                  <div className="flex items-center gap-2">
-                    <Clock className="w-4 h-4" />
-                    <span>Last Updated: <span className="text-slate-700 dark:text-gray-300 font-medium">{lastUpdated}</span></span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <FileText className="w-4 h-4" />
-                    <span>Version: <span className="text-slate-700 dark:text-gray-300 font-medium">1.0</span></span>
-                  </div>
-                </div>
-              </div>
-            </div>
+      {/* Main White Document Sheet */}
+      <main className="flex-1 w-full max-w-[960px] mx-auto my-6 sm:my-8 px-4 sm:px-0 print:my-0 print:px-0">
+        <div className="bg-white border border-[#C5C2B8] shadow-[0_1px_3px_rgba(0,0,0,0.08)] print:border-0 print:shadow-none">
+          {/* Breadcrumb Bar */}
+          <div className="bg-[#F6F5F1] border-b border-[#D8D5CC] px-5 sm:px-8 py-2.5 text-[12px] text-[#555555] print:hidden">
+            <button
+              type="button"
+              onClick={onBack}
+              className="text-[#1B365D] underline hover:text-[#0F213B] cursor-pointer"
+            >
+              Home
+            </button>
+            <span className="mx-2 text-[#888888]">&rsaquo;</span>
+            <span>Institute Policies</span>
+            <span className="mx-2 text-[#888888]">&rsaquo;</span>
+            <span className="text-[#222222] font-semibold">Cookie Policy</span>
           </div>
 
-          <div className="flex-1 max-w-3xl">
-            <div className="mb-12">
-              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-400 text-sm font-bold tracking-wide mb-6">
-                <Cookie className="w-4 h-4" /> LEGAL AGREEMENT
-              </div>
-              <h1 className="text-4xl sm:text-5xl font-bold text-slate-900 dark:text-white tracking-tight mb-6">
+          <div className="px-5 sm:px-8 py-7 sm:py-9 space-y-7">
+            {/* Page Heading */}
+            <div className="border-b-2 border-[#1B365D] pb-4">
+              <h1 className="font-[Georgia,'Times_New_Roman',serif] text-[26px] sm:text-[32px] font-bold text-[#1B365D] leading-snug">
                 Cookie Policy
               </h1>
-              <p className="text-lg text-slate-600 dark:text-gray-400 leading-relaxed">
-                This Cookie Policy explains how Learnora uses cookies and similar technologies to recognize you when you visit our platform. It explains what these technologies are and why we use them, as well as your rights to control our use of them.
+              <p className="text-[14px] text-[#333333] mt-2 leading-relaxed max-w-[720px]">
+                This policy explains how Learnora Academic Institute uses cookies and similar browser storage when you visit our website, what they are used for, and how you can manage or disable them.
               </p>
+
+              {/* Plain Metadata & Document Actions Line */}
+              <div className="mt-4 pt-3 border-t border-[#E0DDD5] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[12px] text-[#555555]">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span>
+                    <strong className="text-[#222222]">Last Updated:</strong> July 16, 2026
+                  </span>
+                  <span aria-hidden="true">&middot;</span>
+                  <span>
+                    <strong className="text-[#222222]">Version:</strong>{' '}
+                    <span className="tabular-nums">1.0</span>
+                  </span>
+                  <span aria-hidden="true">&middot;</span>
+                  <span>
+                    <strong className="text-[#222222]">Ref:</strong>{' '}
+                    <span className="font-[Courier_New,Courier,monospace] tabular-nums">LRN-COOKIE-01</span>
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-x-3 shrink-0 print:hidden">
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    className="text-[#1B365D] underline hover:text-[#0F213B] cursor-pointer whitespace-nowrap"
+                  >
+                    Print This Page
+                  </button>
+                  <span aria-hidden="true" className="text-[#AAAAAA]">|</span>
+                  <button
+                    type="button"
+                    onClick={handleCopyLink}
+                    className="text-[#1B365D] underline hover:text-[#0F213B] cursor-pointer whitespace-nowrap"
+                  >
+                    {copiedLink ? 'Link Copied' : 'Copy Page Link'}
+                  </button>
+                </div>
+              </div>
             </div>
 
-            <div className="space-y-16 pb-24">
-              <section id="intro" ref={sectionsRef.intro} className="scroll-mt-32">
-                <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-6 flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-white/10 flex items-center justify-center">
-                    <FileText className="w-5 h-5 text-slate-600 dark:text-gray-400" />
-                  </div>
+            {/* Contents & Quick Summary Row */}
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-5 print:hidden">
+              <nav
+                aria-label="Table of Contents"
+                className="md:col-span-6 bg-[#F8F7F4] border border-[#C8C5BC]"
+              >
+                <div className="bg-[#E9E6DE] border-b border-[#C8C5BC] px-4 py-2 text-[13px] font-bold text-[#1F2429]">
+                  Contents
+                </div>
+                <ol className="px-4 py-3 space-y-1.5 text-[13px] list-none">
+                  {TOC_ITEMS.map((item) => (
+                    <li key={item.id}>
+                      <button
+                        type="button"
+                        onClick={() => scrollToSection(item.id)}
+                        className="text-[#1B365D] underline hover:text-[#0F213B] cursor-pointer text-left"
+                      >
+                        {item.label}
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+              </nav>
+
+              <aside className="md:col-span-6 bg-[#F8F7F4] border border-[#C8C5BC] flex flex-col">
+                <div className="bg-[#E9E6DE] border-b border-[#C8C5BC] px-4 py-2 text-[13px] font-bold text-[#1F2429]">
+                  Summary of Cookie Use
+                </div>
+                <ul className="px-5 py-3 space-y-2 text-[13px] text-[#333333] leading-relaxed list-disc list-outside ml-3">
+                  <li>
+                    <strong>Core functionality:</strong> Essential cookies keep sign-in sessions and secure portal pages working properly.
+                  </li>
+                  <li>
+                    <strong>Preferences &amp; performance:</strong> Optional cookies remember settings and help improve page speed and reliability.
+                  </li>
+                  <li>
+                    <strong>Browser control:</strong> You may block or clear cookies anytime through your web browser settings.
+                  </li>
+                </ul>
+              </aside>
+            </div>
+
+            {/* Classic Squared Search Utility */}
+            <div className="bg-[#F6F5F1] border border-[#D4D1C7] px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-2.5 print:hidden">
+              <label
+                htmlFor="cookie-search-input"
+                className="text-[13px] font-bold text-[#222222] whitespace-nowrap shrink-0"
+              >
+                Find in Policy:
+              </label>
+              <div className="flex flex-1 gap-2 min-w-0">
+                <input
+                  id="cookie-search-input"
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Type a word (e.g. essential, browser, third-party)"
+                  className="flex-1 min-w-0 px-3 py-1.5 text-[13px] bg-white border border-[#8E8C84] text-[#111111] placeholder:text-[#777777] rounded-none focus:outline-none focus:border-[#1B365D] focus:ring-1 focus:ring-[#1B365D]"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    className="px-3 py-1.5 text-[13px] bg-white border border-[#8E8C84] text-[#333333] hover:bg-[#EFECE6] rounded-none cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Main Cookie Policy Prose */}
+            <article className="space-y-8 text-[14px] text-[#262A2E] leading-[1.7] max-w-[760px]">
+              {/* Section 1 */}
+              <section
+                id="intro"
+                ref={sectionRefs.intro}
+                className="scroll-mt-6 space-y-3"
+              >
+                <h2 className="font-[Georgia,'Times_New_Roman',serif] text-[20px] font-bold text-[#1B365D] border-b border-[#D8D5CC] pb-1.5">
                   1. Introduction
                 </h2>
-                <div className="prose prose-slate dark:prose-invert max-w-none text-slate-600 dark:text-gray-300 leading-loose">
-                  <p>
-                    At Learnora, we believe in being clear and open about how we collect and use data related to you. This Cookie Policy provides detailed information about how and when we use cookies on our platform.
-                  </p>
-                  <p>
-                    By continuing to visit or use our services, you are agreeing to the use of cookies and similar technologies for the purposes we describe in this policy.
-                  </p>
-                </div>
+                <p>
+                  {highlight(
+                    'Learnora Academic Institute aims to be clear and straightforward about how our website stores and reads data in your browser. This Cookie Policy outlines when and why cookies are used across our learning portal and public pages.'
+                  )}
+                </p>
+                <p>
+                  {highlight(
+                    'By continuing to browse or use our online services, you acknowledge the use of cookies and similar browser storage technologies for the purposes described below.'
+                  )}
+                </p>
               </section>
 
-              <section id="what" ref={sectionsRef.what} className="scroll-mt-32">
-                <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-6 flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-white/10 flex items-center justify-center">
-                    <Cookie className="w-5 h-5 text-slate-600 dark:text-gray-400" />
-                  </div>
-                  2. What are Cookies?
+              {/* Section 2 */}
+              <section
+                id="what"
+                ref={sectionRefs.what}
+                className="scroll-mt-6 space-y-3"
+              >
+                <h2 className="font-[Georgia,'Times_New_Roman',serif] text-[20px] font-bold text-[#1B365D] border-b border-[#D8D5CC] pb-1.5">
+                  2. What Are Cookies?
                 </h2>
-                <div className="prose prose-slate dark:prose-invert max-w-none text-slate-600 dark:text-gray-300 leading-loose">
-                  <p>
-                    Cookies are small text files that are placed on your computer or mobile device when you visit a website. They are widely used by website owners in order to make their websites work, or to work more efficiently, as well as to provide reporting information.
-                  </p>
-                  <p>
-                    Cookies set by the website owner (in this case, Learnora) are called "first-party cookies". Cookies set by parties other than the website owner are called "third-party cookies". Third-party cookies enable third-party features or functionality to be provided on or through the website (e.g., interactive content and analytics).
-                  </p>
-                </div>
+                <p>
+                  {highlight(
+                    'Cookies are small text files saved on your computer, tablet, or mobile phone when you visit a website. They help websites function reliably, remember basic preferences, and provide general usage information.'
+                  )}
+                </p>
+                <p>
+                  {highlight(
+                    'Cookies set directly by Learnora Academic Institute are known as "first-party cookies." Cookies set by external service providers are known as "third-party cookies" and support outside features embedded on the site, such as sign-in authentication or analytics.'
+                  )}
+                </p>
               </section>
 
-              <section id="types" ref={sectionsRef.types} className="scroll-mt-32">
-                <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-6 flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-white/10 flex items-center justify-center">
-                    <Settings className="w-5 h-5 text-slate-600 dark:text-gray-400" />
-                  </div>
+              {/* Section 3 */}
+              <section
+                id="types"
+                ref={sectionRefs.types}
+                className="scroll-mt-6 space-y-3"
+              >
+                <h2 className="font-[Georgia,'Times_New_Roman',serif] text-[20px] font-bold text-[#1B365D] border-b border-[#D8D5CC] pb-1.5">
                   3. Types of Cookies We Use
                 </h2>
-                <div className="space-y-6">
-                  <div className="p-6 rounded-2xl bg-white dark:bg-[#121214] border border-slate-200 dark:border-white/10 shadow-sm">
-                    <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-3">Essential Cookies</h3>
-                    <p className="text-slate-600 dark:text-gray-400 leading-relaxed text-sm">
-                      These cookies are strictly necessary to provide you with services available through our platform and to use some of its features, such as access to secure areas. Without these cookies, our platform cannot function properly.
-                    </p>
-                  </div>
-                  <div className="p-6 rounded-2xl bg-white dark:bg-[#121214] border border-slate-200 dark:border-white/10 shadow-sm">
-                    <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-3">Performance & Functionality Cookies</h3>
-                    <p className="text-slate-600 dark:text-gray-400 leading-relaxed text-sm">
-                      These cookies are used to enhance the performance and functionality of our platform but are non-essential to their use. However, without these cookies, certain functionality may become unavailable.
-                    </p>
-                  </div>
-                  <div className="p-6 rounded-2xl bg-white dark:bg-[#121214] border border-slate-200 dark:border-white/10 shadow-sm">
-                    <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-3">Analytics & Customization Cookies</h3>
-                    <p className="text-slate-600 dark:text-gray-400 leading-relaxed text-sm">
-                      These cookies collect information that is used either in aggregate form to help us understand how our platform is being used or how effective our marketing campaigns are, or to help us customize our platform for you.
-                    </p>
-                  </div>
+                <p>
+                  {highlight(
+                    'The table below lists the categories of cookies that may be stored when you use learnora.in:'
+                  )}
+                </p>
+
+                <div className="overflow-x-auto border border-[#B8B4A8] mt-2">
+                  <table className="w-full border-collapse text-[13px]">
+                    <thead>
+                      <tr className="bg-[#E9E6DE] border-b border-[#B8B4A8]">
+                        <th className="w-[34%] sm:w-[220px] text-left font-bold text-[#1F2429] px-4 py-2 border-r border-[#C8C5BC]">
+                          Category
+                        </th>
+                        <th className="text-left font-bold text-[#1F2429] px-4 py-2">
+                          Purpose &amp; Function
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr className="border-b border-[#D8D5CC] bg-white">
+                        <th className="text-left font-bold text-[#222222] px-4 py-2.5 border-r border-[#D8D5CC] align-top">
+                          Essential Cookies
+                        </th>
+                        <td className="px-4 py-2.5 text-[#262A2E]">
+                          {highlight(
+                            'Strictly required to operate core site features such as secure sign-in sessions and protected student or staff areas. The website cannot function properly without them.'
+                          )}
+                        </td>
+                      </tr>
+                      <tr className="border-b border-[#D8D5CC] bg-[#F8F7F4]">
+                        <th className="text-left font-bold text-[#222222] px-4 py-2.5 border-r border-[#D8D5CC] align-top">
+                          Performance &amp; Functionality Cookies
+                        </th>
+                        <td className="px-4 py-2.5 text-[#262A2E]">
+                          {highlight(
+                            'Support convenience features and smoother page operation. These are not strictly required, though disabling them may make certain portal preferences unavailable.'
+                          )}
+                        </td>
+                      </tr>
+                      <tr className="bg-white">
+                        <th className="text-left font-bold text-[#222222] px-4 py-2.5 border-r border-[#D8D5CC] align-top">
+                          Analytics &amp; Customization Cookies
+                        </th>
+                        <td className="px-4 py-2.5 text-[#262A2E]">
+                          {highlight(
+                            'Gather summary information to help us understand how visitors navigate the website, evaluate outreach efforts, and improve page usability.'
+                          )}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
                 </div>
               </section>
 
-              <section id="manage" ref={sectionsRef.manage} className="scroll-mt-32">
-                <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-6 flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-white/10 flex items-center justify-center">
-                    <Shield className="w-5 h-5 text-slate-600 dark:text-gray-400" />
-                  </div>
+              {/* Section 4 */}
+              <section
+                id="manage"
+                ref={sectionRefs.manage}
+                className="scroll-mt-6 space-y-3"
+              >
+                <h2 className="font-[Georgia,'Times_New_Roman',serif] text-[20px] font-bold text-[#1B365D] border-b border-[#D8D5CC] pb-1.5">
                   4. Managing Cookies
                 </h2>
-                <div className="prose prose-slate dark:prose-invert max-w-none text-slate-600 dark:text-gray-300 leading-loose">
-                  <p>
-                    You have the right to decide whether to accept or reject cookies. You can exercise your cookie rights by setting your preferences in the Cookie Consent Manager. The Cookie Consent Manager allows you to select which categories of cookies you accept or reject.
-                  </p>
-                  <p>
-                    You can also set or amend your web browser controls to accept or refuse cookies. If you choose to reject cookies, you may still use our platform though your access to some functionality and areas may be restricted.
-                  </p>
+                <p>
+                  {highlight(
+                    'You have the right to accept or decline non-essential cookies. Where a cookie preference dialog is offered, you may use it to choose which categories you allow.'
+                  )}
+                </p>
+                <p>
+                  {highlight(
+                    'You may also adjust your web browser settings at any time to block, alert on, or delete stored cookies. Please note that if you disable essential cookies, some sections of the website—such as signing in to your portal account—may not work as expected.'
+                  )}
+                </p>
+                <div className="bg-[#F8F7F4] border border-[#C8C5BC] px-4 py-3 text-[13px] text-[#2B2F33] leading-relaxed">
+                  <strong className="text-[#1F2429] block mb-1">
+                    Note for Shared Computers
+                  </strong>
+                  {highlight(
+                    'If you access Learnora from a shared or public computer, we recommend signing out of the portal and clearing browser cookies before closing the window.'
+                  )}
                 </div>
               </section>
 
-              <section id="contact" ref={sectionsRef.contact} className="scroll-mt-32">
-                <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-6 flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-white/10 flex items-center justify-center">
-                    <Mail className="w-5 h-5 text-slate-600 dark:text-gray-400" />
-                  </div>
+              {/* Section 5 */}
+              <section
+                id="contact"
+                ref={sectionRefs.contact}
+                className="scroll-mt-6 space-y-3"
+              >
+                <h2 className="font-[Georgia,'Times_New_Roman',serif] text-[20px] font-bold text-[#1B365D] border-b border-[#D8D5CC] pb-1.5">
                   5. Contact Information
                 </h2>
-                <div className="prose prose-slate dark:prose-invert max-w-none text-slate-600 dark:text-gray-300 leading-loose mb-8">
-                  <p>
-                    If you have any questions about our use of cookies or other technologies, please contact us at:
-                  </p>
+                <p>
+                  {highlight(
+                    'If you have questions about how cookies or similar technologies are used on this website, please reach out to our Privacy Team:'
+                  )}
+                </p>
+
+                <div className="overflow-x-auto border border-[#B8B4A8] mt-2">
+                  <table className="w-full border-collapse text-[13px]">
+                    <tbody>
+                      <tr className="border-b border-[#D8D5CC] bg-[#F8F7F4]">
+                        <th className="w-[38%] sm:w-[220px] text-left font-bold text-[#222222] px-4 py-2.5 border-r border-[#D8D5CC] align-top">
+                          Department
+                        </th>
+                        <td className="px-4 py-2.5 text-[#262A2E]">
+                          Privacy Team
+                        </td>
+                      </tr>
+                      <tr className="border-b border-[#D8D5CC] bg-white">
+                        <th className="text-left font-bold text-[#222222] px-4 py-2.5 border-r border-[#D8D5CC] align-top">
+                          Email Address
+                        </th>
+                        <td className="px-4 py-2.5">
+                          <a
+                            href="mailto:privacy@learnora.in"
+                            className="text-[#1B365D] underline hover:text-[#0F213B]"
+                          >
+                            privacy@learnora.in
+                          </a>
+                        </td>
+                      </tr>
+                      <tr className="bg-[#F8F7F4]">
+                        <th className="text-left font-bold text-[#222222] px-4 py-2.5 border-r border-[#D8D5CC] align-top">
+                          Office Hours
+                        </th>
+                        <td className="px-4 py-2.5 text-[#262A2E]">
+                          Monday &ndash; Friday, 9:00 AM &ndash; 5:00 PM EST
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
                 </div>
-                <div className="bg-white dark:bg-[#121214] border border-slate-200 dark:border-white/10 p-6 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-6 shadow-sm">
-                  <div>
-                    <h3 className="font-bold text-slate-900 dark:text-white mb-1">Privacy Team</h3>
-                    <p className="text-slate-500 dark:text-gray-400 text-sm">Available Monday - Friday, 9am - 5pm EST</p>
-                  </div>
-                  <a 
-                    href="mailto:privacy@learnora.in"
-                    className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-xl transition-all hover:shadow-lg active:scale-95"
+
+                <div className="pt-4 print:hidden">
+                  <button
+                    type="button"
+                    onClick={scrollToTop}
+                    className="text-[12px] text-[#1B365D] underline hover:text-[#0F213B] cursor-pointer"
                   >
-                    <Mail className="w-4 h-4" /> Email Privacy Team
-                  </a>
+                    &uarr; Back to top of page
+                  </button>
                 </div>
               </section>
-            </div>
+            </article>
           </div>
         </div>
-      </div>
+      </main>
+
+      {/* Classic Footer */}
+      <footer className="bg-[#DFDCD4] border-t border-[#C5C2B8] text-[12px] text-[#444444] mt-6 print:bg-white print:border-t print:border-[#CCCCCC]">
+        <div className="max-w-[960px] mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            &copy; {new Date().getFullYear()} Learnora Academic Institute &middot; Thakurnagar. All rights reserved.
+          </div>
+          <div className="flex items-center gap-3 print:hidden">
+            <button
+              type="button"
+              onClick={onBack}
+              className="text-[#1B365D] underline hover:text-[#0F213B] cursor-pointer"
+            >
+              Main Portal
+            </button>
+            <span aria-hidden="true">|</span>
+            <a
+              href="mailto:privacy@learnora.in"
+              className="text-[#1B365D] underline hover:text-[#0F213B]"
+            >
+              Email Privacy Team
+            </a>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }

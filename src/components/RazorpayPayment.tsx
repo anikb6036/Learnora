@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { MODAL_BACKDROP_MOTION, MODAL_SPRING_MOTION } from '../utils/modalMotion';
+import { authFetch } from '../utils/authFetch';
 import { 
   CreditCard, 
   CheckCircle2, 
@@ -161,11 +162,8 @@ export const RazorpayPayment: React.FC<RazorpayPaymentProps> = ({
 
     try {
       // 1. Create order on Express backend securely
-      const orderRes = await fetch('/api/razorpay/create-order', {
+      const orderRes = await authFetch('/api/razorpay/create-order', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
         body: JSON.stringify({ amount: courseFee })
       });
 

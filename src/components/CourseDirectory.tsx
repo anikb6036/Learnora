@@ -634,7 +634,7 @@ export const CourseDirectory: React.FC<CourseDirectoryProps> = ({
                     <h3 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
                       {c.name}
                     </h3>
-                    <p className="text-xs md:text-sm text-slate-500 dark:text-zinc-400 leading-relaxed font-normal">
+                    <p className="text-xs md:text-sm text-slate-500 dark:text-zinc-400 leading-relaxed font-normal whitespace-pre-wrap break-words">
                       {c.description || 'No supplementary overview description declared in the master syllabus catalog.'}
                     </p>
                   </div>
@@ -1076,7 +1076,7 @@ export const CourseDirectory: React.FC<CourseDirectoryProps> = ({
                                         </span>
                                       </div>
                                       <h5 className="text-xs font-bold text-slate-800 dark:text-zinc-150 mt-1">{cleanTitle}</h5>
-                                      <p className="text-xs text-slate-500 dark:text-zinc-400 leading-relaxed mt-2 font-medium">
+                                      <p className="text-xs text-slate-500 dark:text-zinc-400 leading-relaxed mt-2 font-medium whitespace-pre-wrap break-words">
                                         {step.description}
                                       </p>
                                     </div>

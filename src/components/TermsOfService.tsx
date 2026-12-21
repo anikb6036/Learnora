@@ -1,522 +1,512 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { 
-  Scale, 
-  ArrowLeft, 
-  Mail, 
-  ShieldAlert, 
-  CheckCircle2, 
-  FileText, 
-  Globe, 
-  Search, 
-  Printer, 
-  Clock, 
-  ChevronRight, 
-  Share2,
-  BookOpen,
-  DollarSign
-} from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
-import Logo from './Logo';
+import React, { useMemo, useRef, useState } from 'react';
 
 interface TermsOfServiceProps {
   onBack: () => void;
 }
 
+const TOC_ITEMS = [
+  { id: 'accept', label: '1. Acceptance of Terms' },
+  { id: 'eligibility', label: '2. Eligibility & User Accounts' },
+  { id: 'conduct', label: '3. Course Platforms & Academic Conduct' },
+  { id: 'payments', label: '4. Tuition, Scholarships & Refunds' },
+  { id: 'suspension', label: '5. Account Suspension & Availability' },
+  { id: 'contact', label: '6. Contact Information' },
+] as const;
+
+type SectionId = (typeof TOC_ITEMS)[number]['id'];
+
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 export default function TermsOfService({ onBack }: TermsOfServiceProps) {
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeSection, setActiveSection] = useState('accept');
-  const [scrollPercent, setScrollPercent] = useState(0);
   const [copiedLink, setCopiedLink] = useState(false);
 
-  // References for scroll tracking
-  const sectionsRef = {
+  const sectionRefs: Record<SectionId, React.RefObject<HTMLElement | null>> = {
     accept: useRef<HTMLElement>(null),
     eligibility: useRef<HTMLElement>(null),
-    compiler: useRef<HTMLElement>(null),
+    conduct: useRef<HTMLElement>(null),
     payments: useRef<HTMLElement>(null),
     suspension: useRef<HTMLElement>(null),
     contact: useRef<HTMLElement>(null),
   };
 
-  // Track reading scroll progress
-  useEffect(() => {
-    const handleScroll = () => {
-      // Progress bar percentage
-      const totalScroll = document.documentElement.scrollHeight - window.innerHeight;
-      if (totalScroll > 0) {
-        setScrollPercent((window.scrollY / totalScroll) * 100);
-      }
-
-      // Check which section is currently active in viewport
-      const scrollPos = window.scrollY + 160; // offset
-      for (const [key, ref] of Object.entries(sectionsRef)) {
-        if (ref.current) {
-          const top = ref.current.offsetTop;
-          const height = ref.current.offsetHeight;
-          if (scrollPos >= top && scrollPos < top + height) {
-            setActiveSection(key);
-            break;
-          }
-        }
-      }
-    };
-
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
-
-  const scrollToSection = (sectionId: keyof typeof sectionsRef) => {
-    const target = sectionsRef[sectionId].current;
+  const scrollToSection = (sectionId: SectionId) => {
+    const target = sectionRefs[sectionId].current;
     if (target) {
-      const offset = 100; // Offset for header
-      const bodyRect = document.body.getBoundingClientRect().top;
-      const elementRect = target.getBoundingClientRect().top;
-      const elementPosition = elementRect - bodyRect;
-      const offsetPosition = elementPosition - offset;
-
-      window.scrollTo({
-        top: offsetPosition,
-        behavior: 'smooth'
-      });
-      setActiveSection(sectionId);
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   };
 
-  // Custom text highlighting
-  const highlight = (text: string) => {
-    if (!searchQuery.trim()) return text;
-    const regex = new RegExp(`(${searchQuery.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&')})`, 'gi');
-    const parts = text.split(regex);
-    return parts.map((part, i) => 
-      regex.test(part) ? (
-        <mark key={i} className="bg-amber-400/20 text-amber-600 dark:text-amber-400 font-semibold px-0.5 rounded border-b border-amber-500/30">
-          {part}
-        </mark>
-      ) : part
-    );
+  const trimmedQuery = searchQuery.trim();
+  const lowerQuery = trimmedQuery.toLowerCase();
+
+  const highlight = useMemo(() => {
+    if (!trimmedQuery) {
+      return (text: string): React.ReactNode => text;
+    }
+    const splitRegex = new RegExp(`(${escapeRegex(trimmedQuery)})`, 'gi');
+    return (text: string): React.ReactNode => {
+      const parts = text.split(splitRegex);
+      return parts.map((part, idx) =>
+        part.toLowerCase() === lowerQuery ? (
+          <mark
+            key={idx}
+            className="bg-[#FFF2A8] text-[#111111] px-0.5 border-b border-[#B89B2D]"
+          >
+            {part}
+          </mark>
+        ) : (
+          part
+        )
+      );
+    };
+  }, [trimmedQuery, lowerQuery]);
+
+  const handleCopyLink = async () => {
+    const url =
+      typeof window !== 'undefined'
+        ? `${window.location.origin}/terms`
+        : 'https://learnora.in/terms';
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2000);
+    } catch {
+      // Clipboard may be restricted in some browsers; fail quietly.
+    }
   };
 
-  // Copy URL
-  const handleCopyLink = () => {
-    navigator.clipboard.writeText('https://learnora.in/terms');
-    setCopiedLink(true);
-    setTimeout(() => setCopiedLink(false), 2000);
+  const scrollToTop = () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
-
-  const menuItems = [
-    { id: 'accept', label: '1. Acceptance of Terms', icon: Globe },
-    { id: 'eligibility', label: '2. Eligibility & Accounts', icon: CheckCircle2 },
-    { id: 'compiler', label: '3. Coding Sandbox Rules', icon: BookOpen },
-    { id: 'payments', label: '4. Tuition & Refund Terms', icon: DollarSign },
-    { id: 'suspension', label: '5. Suspensions & Outages', icon: ShieldAlert },
-    { id: 'contact', label: '6. Administrative support', icon: Mail },
-  ];
 
   return (
-    <div id="terms-of-service-view" className="min-h-screen bg-white dark:bg-[#070709] text-[#1E293B] dark:text-[#E2E8F0] font-sans antialiased selection:bg-amber-400/20 selection:text-amber-500">
-      
-      {/* Top Sticky Reading Bar */}
-      <div className="fixed top-0 left-0 w-full h-[3px] bg-slate-200 dark:bg-slate-800 z-50">
-        <div 
-          className="h-full bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 transition-all duration-75"
-          style={{ width: `${scrollPercent}%` }}
-        />
-      </div>
-
-      {/* Decorative Blur Backgrounds */}
-      <div className="absolute top-0 right-1/4 h-[400px] w-[400px] bg-amber-500/5 dark:bg-amber-500/[0.02] rounded-full blur-[120px] pointer-events-none" />
-      <div className="absolute top-1/3 left-1/4 h-[500px] w-[500px] bg-sky-500/5 dark:bg-sky-500/[0.01] rounded-full blur-[140px] pointer-events-none" />
-
-      {/* Header Bar */}
-      <header className="sticky top-0 bg-white/85 dark:bg-[#0F0F13]/85 backdrop-blur-md border-b border-slate-200/50 dark:border-white/[0.04] z-40 transition-colors">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-3">
+    <div
+      id="terms-of-service-view"
+      className="min-h-screen bg-[#ECEAE4] text-[#1F2429] flex flex-col font-[Arial,Helvetica,sans-serif]"
+    >
+      {/* Classic Institutional Top Banner */}
+      <header className="bg-[#1B365D] text-white border-b-4 border-[#9A7B2C] print:bg-white print:text-[#1B365D] print:border-b-2 print:border-[#1B365D]">
+        <div className="max-w-[960px] mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
             <button
+              type="button"
               onClick={onBack}
-              className="p-2 rounded-xl text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5 transition-colors cursor-pointer mr-1"
-              aria-label="Go back"
+              className="text-left focus:outline-none focus-visible:underline cursor-pointer group"
+              aria-label="Learnora Academic Institute Home"
             >
-              <ArrowLeft className="w-5 h-5" />
+              <span className="block font-[Georgia,'Times_New_Roman',serif] text-2xl sm:text-[26px] font-bold tracking-normal leading-tight text-white print:text-[#1B365D] group-hover:underline">
+                Learnora Academic Institute
+              </span>
+              <span className="block text-[12px] text-[#DCE4EE] print:text-[#444444] mt-0.5">
+                Office of Admissions &amp; Academic Governance &middot; Thakurnagar
+              </span>
             </button>
-            <Logo size="sm" />
           </div>
 
-          {/* Quick Stats/Metadata */}
-          <div className="hidden md:flex items-center gap-6">
-            <div className="flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400">
-              <Clock className="w-3.5 h-3.5 text-amber-500" />
-              <span>6 min read</span>
-            </div>
-          </div>
+          <nav className="flex items-center gap-4 text-[13px] shrink-0 print:hidden">
+            <button
+              type="button"
+              onClick={onBack}
+              className="text-[#F3E9C9] underline underline-offset-2 hover:text-white cursor-pointer whitespace-nowrap"
+            >
+              &larr; Return to Home Page
+            </button>
+          </nav>
         </div>
       </header>
 
-      {/* Hero Header Block */}
-      <section className="relative overflow-hidden py-12 border-b border-slate-200/40 dark:border-white/[0.03] bg-white dark:bg-[#0B0B0E]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="max-w-3xl">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-sans font-semibold tracking-normal bg-amber-500/10 text-amber-600 dark:text-amber-400 mb-4">
-              Student Cohort agreement
-            </span>
-            <h1 className="text-3xl sm:text-4xl md:text-5xl font-sans font-bold tracking-tight text-slate-950 dark:text-white leading-[1.15]">
-              Terms of Service
-            </h1>
-            <p className="mt-4 text-slate-500 dark:text-slate-400 text-sm sm:text-base max-w-2xl leading-relaxed">
-              By accessing our academic platforms, online sandboxes, and administrative compilers, you agree to comply with the legal parameters outlined below.
-            </p>
-
-            {/* Quick Actions Row */}
-            <div className="flex flex-wrap gap-3 mt-6">
-              <button
-                onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300 bg-slate-100 hover:bg-slate-200 dark:bg-white/5 dark:hover:bg-white/10 rounded-lg transition-all cursor-pointer border border-slate-200/50 dark:border-white/5"
-              >
-                <Printer className="w-3.5 h-3.5" /> Print Copy
-              </button>
-              <button
-                onClick={handleCopyLink}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300 bg-slate-100 hover:bg-slate-200 dark:bg-white/5 dark:hover:bg-white/10 rounded-lg transition-all cursor-pointer border border-slate-200/50 dark:border-white/5"
-              >
-                <Share2 className="w-3.5 h-3.5" /> 
-                {copiedLink ? 'Copied Link!' : 'Copy Terms Link'}
-              </button>
-            </div>
+      {/* Main White Document Sheet */}
+      <main className="flex-1 w-full max-w-[960px] mx-auto my-6 sm:my-8 px-4 sm:px-0 print:my-0 print:px-0">
+        <div className="bg-white border border-[#C5C2B8] shadow-[0_1px_3px_rgba(0,0,0,0.08)] print:border-0 print:shadow-none">
+          {/* Breadcrumb Bar */}
+          <div className="bg-[#F6F5F1] border-b border-[#D8D5CC] px-5 sm:px-8 py-2.5 text-[12px] text-[#555555] print:hidden">
+            <button
+              type="button"
+              onClick={onBack}
+              className="text-[#1B365D] underline hover:text-[#0F213B] cursor-pointer"
+            >
+              Home
+            </button>
+            <span className="mx-2 text-[#888888]">&rsaquo;</span>
+            <span>Institute Policies</span>
+            <span className="mx-2 text-[#888888]">&rsaquo;</span>
+            <span className="text-[#222222] font-semibold">Terms of Service</span>
           </div>
-        </div>
-      </section>
 
-      {/* Main Content Area */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12">
-          
-          {/* LEFT COLUMN: Sidebar TOC (4 cols on large screens) */}
-          <aside className="lg:col-span-3 sticky top-28 self-start hidden lg:block space-y-6">
-            <div className="bg-white dark:bg-[#0F0F13]/90 border border-slate-200/60 dark:border-white/[0.04] rounded-2xl p-5 shadow-sm">
-              <h3 className="font-sans text-xs text-slate-500 font-bold mb-4">
-                Agreement Outline
-              </h3>
-              <nav className="space-y-1">
-                {menuItems.map((item) => {
-                  const Icon = item.icon;
-                  const isActive = activeSection === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      onClick={() => scrollToSection(item.id as any)}
-                      className={`w-full flex items-center gap-3 px-3 py-2 text-xs font-medium rounded-xl transition-all text-left cursor-pointer ${
-                        isActive 
-                          ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-l-2 border-amber-500 pl-4 font-semibold' 
-                          : 'text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-white/[0.02] hover:text-slate-800 dark:hover:text-white'
-                      }`}
-                    >
-                      <Icon className={`w-4 h-4 ${isActive ? 'text-amber-500' : 'text-slate-400'}`} />
-                      <span>{item.label}</span>
-                      {isActive && <ChevronRight className="w-3.5 h-3.5 ml-auto text-amber-500" />}
-                    </button>
-                  );
-                })}
-              </nav>
-            </div>
-
-            {/* Quick Help Banner */}
-            <div className="bg-gradient-to-br from-amber-500/10 to-transparent border border-amber-500/10 rounded-2xl p-5">
-              <h4 className="text-xs font-bold text-slate-800 dark:text-white flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-amber-500" />
-                Enrollment Protection
-              </h4>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-2 leading-relaxed">
-                By maintaining standard academic honor codes, your cohort seat is always fully secured. All performance evaluations are proctored safely.
+          <div className="px-5 sm:px-8 py-7 sm:py-9 space-y-7">
+            {/* Page Heading */}
+            <div className="border-b-2 border-[#1B365D] pb-4">
+              <h1 className="font-[Georgia,'Times_New_Roman',serif] text-[26px] sm:text-[32px] font-bold text-[#1B365D] leading-snug">
+                Terms of Service
+              </h1>
+              <p className="text-[14px] text-[#333333] mt-2 leading-relaxed max-w-[720px]">
+                These terms set out the rules for enrolling in courses, maintaining a student or staff account, paying tuition fees, and using the online learning portal operated by Learnora Academic Institute.
               </p>
-            </div>
-          </aside>
 
-          {/* MIDDLE COLUMN: Actual Content (6 cols on lg screens, full on mobile) */}
-          <div className="col-span-1 lg:col-span-6 space-y-12">
-            
-            {/* Search Input Box */}
-            <div className="bg-white dark:bg-[#0F0F13]/90 border border-slate-200/60 dark:border-white/[0.04] p-4 rounded-2xl shadow-sm flex items-center gap-3">
-              <Search className="w-5 h-5 text-slate-400" />
-              <input
-                type="text"
-                placeholder="Search agreement sections..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="bg-transparent border-0 outline-none text-sm w-full placeholder:text-slate-400 text-slate-900 dark:text-white focus:ring-0"
-              />
-              {searchQuery && (
-                <button 
-                  onClick={() => setSearchQuery('')}
-                  className="text-xs font-semibold text-slate-400 hover:text-slate-600 dark:hover:text-white cursor-pointer px-1"
-                >
-                  Clear
-                </button>
-              )}
+              {/* Plain Metadata & Document Actions Line */}
+              <div className="mt-4 pt-3 border-t border-[#E0DDD5] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[12px] text-[#555555]">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span>
+                    <strong className="text-[#222222]">Effective Date:</strong> January 1, 2026
+                  </span>
+                  <span aria-hidden="true">&middot;</span>
+                  <span>
+                    <strong className="text-[#222222]">Applies to:</strong> learnora.in
+                  </span>
+                  <span aria-hidden="true">&middot;</span>
+                  <span>
+                    <strong className="text-[#222222]">Ref:</strong>{' '}
+                    <span className="font-[Courier_New,Courier,monospace] tabular-nums">LRN-TOS-01</span>
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-x-3 shrink-0 print:hidden">
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    className="text-[#1B365D] underline hover:text-[#0F213B] cursor-pointer whitespace-nowrap"
+                  >
+                    Print This Page
+                  </button>
+                  <span aria-hidden="true" className="text-[#AAAAAA]">|</span>
+                  <button
+                    type="button"
+                    onClick={handleCopyLink}
+                    className="text-[#1B365D] underline hover:text-[#0F213B] cursor-pointer whitespace-nowrap"
+                  >
+                    {copiedLink ? 'Link Copied' : 'Copy Page Link'}
+                  </button>
+                </div>
+              </div>
             </div>
 
-            {/* Content Body */}
-            <div className="space-y-14">
-              
-              {/* Section 1 */}
-              <section 
-                id="accept" 
-                ref={sectionsRef.accept}
-                className="space-y-4 scroll-mt-28"
+            {/* Contents & Key Terms Summary Row */}
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-5 print:hidden">
+              <nav
+                aria-label="Table of Contents"
+                className="md:col-span-6 bg-[#F8F7F4] border border-[#C8C5BC]"
               >
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-amber-500/5 flex items-center justify-center border border-amber-500/10">
-                    <Globe className="w-4 h-4 text-amber-500" />
-                  </div>
-                  <h2 className="text-xl font-sans font-bold text-slate-950 dark:text-white">
-                    1. Acceptance of Terms
-                  </h2>
+                <div className="bg-[#E9E6DE] border-b border-[#C8C5BC] px-4 py-2 text-[13px] font-bold text-[#1F2429]">
+                  Contents
                 </div>
-                <div className="text-slate-600 dark:text-slate-300 text-sm leading-relaxed space-y-3 font-normal">
-                  <p>
-                    {highlight(
-                      "By accessing, registering, or interacting with the course platforms, compilers, fee calculators, or academic registers hosted at Learnora (learnora.in), you acknowledge that you have read, understood, and agreed to be legally bound by these Terms of Service."
-                    )}
-                  </p>
-                  <p>
-                    {highlight(
-                      "If you do not accept these terms in their entirety, you are strictly forbidden from creating a student or admin profile, compiling files, or submitting admission records."
-                    )}
-                  </p>
+                <ol className="px-4 py-3 space-y-1.5 text-[13px] list-none">
+                  {TOC_ITEMS.map((item) => (
+                    <li key={item.id}>
+                      <button
+                        type="button"
+                        onClick={() => scrollToSection(item.id)}
+                        className="text-[#1B365D] underline hover:text-[#0F213B] cursor-pointer text-left"
+                      >
+                        {item.label}
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+              </nav>
+
+              <aside className="md:col-span-6 bg-[#F8F7F4] border border-[#C8C5BC] flex flex-col">
+                <div className="bg-[#E9E6DE] border-b border-[#C8C5BC] px-4 py-2 text-[13px] font-bold text-[#1F2429]">
+                  Summary of Key Terms
                 </div>
+                <ul className="px-5 py-3 space-y-2 text-[13px] text-[#333333] leading-relaxed list-disc list-outside ml-3">
+                  <li>
+                    <strong>Acceptance:</strong> By registering or using the website, you agree to follow these student and academic rules.
+                  </li>
+                  <li>
+                    <strong>One account per student:</strong> Duplicate accounts or attempts to bypass examinations lead to suspension.
+                  </li>
+                  <li>
+                    <strong>Fees &amp; verification:</strong> All tuition calculations and scholarship approvals remain subject to document review.
+                  </li>
+                </ul>
+              </aside>
+            </div>
+
+            {/* Classic Squared Search Utility */}
+            <div className="bg-[#F6F5F1] border border-[#D4D1C7] px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-2.5 print:hidden">
+              <label
+                htmlFor="terms-search-input"
+                className="text-[13px] font-bold text-[#222222] whitespace-nowrap shrink-0"
+              >
+                Find in Terms:
+              </label>
+              <div className="flex flex-1 gap-2 min-w-0">
+                <input
+                  id="terms-search-input"
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Type a word (e.g. refund, Google, account)"
+                  className="flex-1 min-w-0 px-3 py-1.5 text-[13px] bg-white border border-[#8E8C84] text-[#111111] placeholder:text-[#777777] rounded-none focus:outline-none focus:border-[#1B365D] focus:ring-1 focus:ring-[#1B365D]"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    className="px-3 py-1.5 text-[13px] bg-white border border-[#8E8C84] text-[#333333] hover:bg-[#EFECE6] rounded-none cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Main Terms Prose */}
+            <article className="space-y-8 text-[14px] text-[#262A2E] leading-[1.7] max-w-[760px]">
+              {/* Section 1 */}
+              <section
+                id="accept"
+                ref={sectionRefs.accept}
+                className="scroll-mt-6 space-y-3"
+              >
+                <h2 className="font-[Georgia,'Times_New_Roman',serif] text-[20px] font-bold text-[#1B365D] border-b border-[#D8D5CC] pb-1.5">
+                  1. Acceptance of Terms
+                </h2>
+                <p>
+                  {highlight(
+                    'By accessing, registering on, or using the course pages, student portal, fee calculator, examination tools, or certificate registry hosted at learnora.in, you confirm that you have read, understood, and agreed to follow these Terms of Service.'
+                  )}
+                </p>
+                <p>
+                  {highlight(
+                    'If you do not accept these terms, please do not create a student or staff account, submit an admission application, or use any services provided through this website.'
+                  )}
+                </p>
               </section>
 
               {/* Section 2 */}
-              <section 
-                id="eligibility" 
-                ref={sectionsRef.eligibility}
-                className="space-y-4 scroll-mt-28"
+              <section
+                id="eligibility"
+                ref={sectionRefs.eligibility}
+                className="scroll-mt-6 space-y-3"
               >
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-amber-500/5 flex items-center justify-center border border-amber-500/10">
-                    <CheckCircle2 className="w-4 h-4 text-amber-500" />
-                  </div>
-                  <h2 className="text-xl font-sans font-bold text-slate-950 dark:text-white">
-                    2. Eligibility & User Accounts
-                  </h2>
-                </div>
-                
-                <div className="text-slate-600 dark:text-slate-300 text-sm leading-relaxed space-y-4">
-                  <p>
-                    {highlight(
-                      "To establish enrollment within our specialized cohort tracks, you must register a unique user workspace profile, subject to the following rules:"
-                    )}
-                  </p>
+                <h2 className="font-[Georgia,'Times_New_Roman',serif] text-[20px] font-bold text-[#1B365D] border-b border-[#D8D5CC] pb-1.5">
+                  2. Eligibility &amp; User Accounts
+                </h2>
+                <p>
+                  {highlight(
+                    'To enroll in a course cohort or access academic records, you must maintain a single personal account with accurate and current contact details.'
+                  )}
+                </p>
 
-                  <div className="grid grid-cols-1 gap-4 mt-2">
-                    <div className="p-4 rounded-xl bg-white dark:bg-[#0F0F13] border border-slate-200/50 dark:border-white/[0.04]">
-                      <h4 className="text-xs font-bold text-slate-900 dark:text-white mb-1.5 font-sans tracking-normal text-amber-600 dark:text-amber-400">
-                        Google Single-Sign-In Integration
-                      </h4>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                        We leverage standard Google OAuth secure pathways to let you create accounts in one click. You guarantee that all details received from your Google profiles are authentic and accurate.
-                      </p>
-                    </div>
-
-                    <div className="p-4 rounded-xl bg-amber-500/[0.01] dark:bg-amber-500/[0.02] border border-amber-500/10">
-                      <h4 className="text-xs font-bold text-slate-900 dark:text-white mb-1.5 font-sans tracking-normal text-amber-600 dark:text-amber-400">
-                        Single Identity Protection Rule
-                      </h4>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                        Creating multiple or duplicate student personas, exploiting rating parameters, or submitting automated API query runs against our compiler routes will trigger immediate dashboard suspensions.
-                      </p>
-                    </div>
-                  </div>
+                <div className="overflow-x-auto border border-[#B8B4A8] mt-2">
+                  <table className="w-full border-collapse text-[13px]">
+                    <thead>
+                      <tr className="bg-[#E9E6DE] border-b border-[#B8B4A8]">
+                        <th className="w-[34%] sm:w-[220px] text-left font-bold text-[#1F2429] px-4 py-2 border-r border-[#C8C5BC]">
+                          Account Policy
+                        </th>
+                        <th className="text-left font-bold text-[#1F2429] px-4 py-2">
+                          Requirement
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr className="border-b border-[#D8D5CC] bg-white">
+                        <th className="text-left font-bold text-[#222222] px-4 py-2.5 border-r border-[#D8D5CC] align-top">
+                          Google Sign-In
+                        </th>
+                        <td className="px-4 py-2.5 text-[#262A2E]">
+                          {highlight(
+                            'When registering with Google Sign-In, you confirm that the account belongs to you and that the name and email address provided are accurate.'
+                          )}
+                        </td>
+                      </tr>
+                      <tr className="border-b border-[#D8D5CC] bg-[#F8F7F4]">
+                        <th className="text-left font-bold text-[#222222] px-4 py-2.5 border-r border-[#D8D5CC] align-top">
+                          Single Account Rule
+                        </th>
+                        <td className="px-4 py-2.5 text-[#262A2E]">
+                          {highlight(
+                            'Each student may hold only one registered profile. Creating duplicate accounts, falsifying scores, or sending automated requests to our servers may result in immediate suspension.'
+                          )}
+                        </td>
+                      </tr>
+                      <tr className="bg-white">
+                        <th className="text-left font-bold text-[#222222] px-4 py-2.5 border-r border-[#D8D5CC] align-top">
+                          Account Security
+                        </th>
+                        <td className="px-4 py-2.5 text-[#262A2E]">
+                          {highlight(
+                            'You are responsible for keeping your sign-in credentials private and notifying the institute promptly if you suspect unauthorized access.'
+                          )}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
                 </div>
               </section>
 
               {/* Section 3 */}
-              <section 
-                id="compiler" 
-                ref={sectionsRef.compiler}
-                className="space-y-4 scroll-mt-28"
+              <section
+                id="conduct"
+                ref={sectionRefs.conduct}
+                className="scroll-mt-6 space-y-3"
               >
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-amber-500/5 flex items-center justify-center border border-amber-500/10">
-                    <BookOpen className="w-4 h-4 text-amber-500" />
-                  </div>
-                  <h2 className="text-xl font-sans font-bold text-slate-950 dark:text-white">
-                    3. Code Compiler & Interactive Sandbox Use
-                  </h2>
-                </div>
-                <div className="text-slate-600 dark:text-slate-300 text-sm leading-relaxed space-y-3">
-                  <p>
-                    {highlight(
-                      "Learnora hosts sandbox environments and grading systems. Submitting malicious software, attempting container escape sequences, or trying to reverse-engineer test suite validation algorithms is heavily prohibited."
-                    )}
-                  </p>
-                  <p>
-                    {highlight(
-                      "All coursework, problem explanations, structural layouts, and test matrices are the proprietary and exclusive intellectual property of Learnora.in."
-                    )}
-                  </p>
-                </div>
+                <h2 className="font-[Georgia,'Times_New_Roman',serif] text-[20px] font-bold text-[#1B365D] border-b border-[#D8D5CC] pb-1.5">
+                  3. Course Platforms &amp; Academic Conduct
+                </h2>
+                <p>
+                  {highlight(
+                    'Students are expected to complete assignments and proctored assessments honestly. Uploading harmful software, attempting to tamper with examinations, or interfering with the portal infrastructure is strictly prohibited.'
+                  )}
+                </p>
+                <p>
+                  {highlight(
+                    'All course syllabi, lesson notes, question banks, website layouts, and certificate templates published on learnora.in remain the intellectual property of Learnora Academic Institute and may not be redistributed or resold without written permission.'
+                  )}
+                </p>
               </section>
 
               {/* Section 4 */}
-              <section 
-                id="payments" 
-                ref={sectionsRef.payments}
-                className="space-y-4 scroll-mt-28"
+              <section
+                id="payments"
+                ref={sectionRefs.payments}
+                className="scroll-mt-6 space-y-3"
               >
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-amber-500/5 flex items-center justify-center border border-amber-500/10">
-                    <DollarSign className="w-4 h-4 text-amber-500" />
-                  </div>
-                  <h2 className="text-xl font-sans font-bold text-slate-950 dark:text-white">
-                    4. Payments, Scholarships & Refunds
-                  </h2>
-                </div>
-                <div className="text-slate-600 dark:text-slate-300 text-sm leading-relaxed space-y-3">
-                  <p>
+                <h2 className="font-[Georgia,'Times_New_Roman',serif] text-[20px] font-bold text-[#1B365D] border-b border-[#D8D5CC] pb-1.5">
+                  4. Tuition, Scholarships &amp; Refunds
+                </h2>
+                <p>
+                  {highlight(
+                    'All tuition schedules, fee invoices, online payments (including Razorpay transactions), and scholarship adjustments are reviewed and recorded by the Admissions Office.'
+                  )}
+                </p>
+                <ul className="list-disc list-outside ml-6 space-y-1.5">
+                  <li>
+                    <strong>Fee &amp; Scholarship Review:</strong>{' '}
                     {highlight(
-                      "All scholarship distributions, course invoices, and sandbox enrollment parameters are verified by academic administrators."
+                      'Estimated fee totals shown online are subject to final verification of original academic records and identity documents during admission.'
                     )}
-                  </p>
-                  <ul className="space-y-2 text-xs">
-                    <li className="flex items-start gap-2.5">
-                      <span className="w-1.5 h-1.5 bg-amber-500 rounded-full shrink-0 mt-2" />
-                      <span><strong>Admissions Calculations:</strong> All pricing structures computed in sandbox calculations are subject to manual validation of original transcript profiles.</span>
-                    </li>
-                    <li className="flex items-start gap-2.5">
-                      <span className="w-1.5 h-1.5 bg-amber-500 rounded-full shrink-0 mt-2" />
-                      <span><strong>Refund Protocols:</strong> Seat deposits or workspace licensing fees are non-refundable once sandbox test configurations or official certificates are generated.</span>
-                    </li>
-                  </ul>
-                </div>
+                  </li>
+                  <li>
+                    <strong>Refund Policy:</strong>{' '}
+                    {highlight(
+                      'Seat reservation deposits and course tuition fees are non-refundable once batch enrollment has been activated, coursework access has been issued, or an official certificate has been generated.'
+                    )}
+                  </li>
+                </ul>
               </section>
 
               {/* Section 5 */}
-              <section 
-                id="suspension" 
-                ref={sectionsRef.suspension}
-                className="space-y-4 scroll-mt-28"
+              <section
+                id="suspension"
+                ref={sectionRefs.suspension}
+                className="scroll-mt-6 space-y-3"
               >
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-amber-500/5 flex items-center justify-center border border-amber-500/10">
-                    <ShieldAlert className="w-4 h-4 text-amber-500" />
-                  </div>
-                  <h2 className="text-xl font-sans font-bold text-slate-950 dark:text-white">
-                    5. Account Suspension & Outages
-                  </h2>
-                </div>
-                <div className="text-slate-600 dark:text-slate-300 text-sm leading-relaxed space-y-3">
-                  <p>
-                    {highlight(
-                      "We maintain absolute legal authority to lock, remove, or limit any registered profiles who violate academic guidelines, fail to complete verification, or submit fraudulent transactions."
-                    )}
-                  </p>
-                  <p>
-                    We continuously optimize our active compilers, schedules, and grading pipelines. Learnora is not liable for brief server downtimes, cloud database latency, or unexpected maintenance intervals.
-                  </p>
+                <h2 className="font-[Georgia,'Times_New_Roman',serif] text-[20px] font-bold text-[#1B365D] border-b border-[#D8D5CC] pb-1.5">
+                  5. Account Suspension &amp; Availability
+                </h2>
+                <p>
+                  {highlight(
+                    'Learnora Academic Institute reserves the right to restrict, suspend, or close any account that violates these terms, fails required verification checks, submits fraudulent payment details, or breaches academic honesty guidelines.'
+                  )}
+                </p>
+                <p>
+                  {highlight(
+                    'We make reasonable efforts to keep the student portal, scheduling tools, and certificate registry available at all times. However, the institute is not liable for temporary service interruptions, scheduled maintenance, or third-party cloud network outages.'
+                  )}
+                </p>
+                <div className="bg-[#F8F7F4] border border-[#C8C5BC] px-4 py-3 text-[13px] text-[#2B2F33] leading-relaxed">
+                  <strong className="text-[#1F2429] block mb-1">
+                    Note on Enrollment Standing
+                  </strong>
+                  {highlight(
+                    'Students who follow institute conduct guidelines, complete required assessments honestly, and keep tuition accounts current remain in good standing for the full duration of their cohort.'
+                  )}
                 </div>
               </section>
 
               {/* Section 6 */}
-              <section 
-                id="contact" 
-                ref={sectionsRef.contact}
-                className="space-y-4 scroll-mt-28 pb-12"
+              <section
+                id="contact"
+                ref={sectionRefs.contact}
+                className="scroll-mt-6 space-y-3"
               >
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-amber-500/5 flex items-center justify-center border border-amber-500/10">
-                    <Mail className="w-4 h-4 text-amber-500" />
-                  </div>
-                  <h2 className="text-xl font-sans font-bold text-slate-950 dark:text-white">
-                    6. Support & Contact
-                  </h2>
+                <h2 className="font-[Georgia,'Times_New_Roman',serif] text-[20px] font-bold text-[#1B365D] border-b border-[#D8D5CC] pb-1.5">
+                  6. Contact Information
+                </h2>
+                <p>
+                  {highlight(
+                    'For questions regarding these terms, refund eligibility, Razorpay payment confirmations, cohort seat allocations, or Google Sign-In issues, please contact the appropriate office below:'
+                  )}
+                </p>
+
+                <div className="overflow-x-auto border border-[#B8B4A8] mt-2">
+                  <table className="w-full border-collapse text-[13px]">
+                    <tbody>
+                      <tr className="border-b border-[#D8D5CC] bg-[#F8F7F4]">
+                        <th className="w-[38%] sm:w-[220px] text-left font-bold text-[#222222] px-4 py-2.5 border-r border-[#D8D5CC] align-top">
+                          Admissions Office
+                        </th>
+                        <td className="px-4 py-2.5">
+                          <a
+                            href="mailto:admissions@learnora.in"
+                            className="text-[#1B365D] underline hover:text-[#0F213B]"
+                          >
+                            admissions@learnora.in
+                          </a>
+                        </td>
+                      </tr>
+                      <tr className="bg-white">
+                        <th className="text-left font-bold text-[#222222] px-4 py-2.5 border-r border-[#D8D5CC] align-top">
+                          Administration Office
+                        </th>
+                        <td className="px-4 py-2.5">
+                          <a
+                            href="mailto:admin@learnora.in"
+                            className="text-[#1B365D] underline hover:text-[#0F213B]"
+                          >
+                            admin@learnora.in
+                          </a>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
                 </div>
-                <div className="text-slate-600 dark:text-slate-300 text-sm leading-relaxed space-y-3">
-                  <p>
-                    For inquiries regarding terms compliance, billing statements, or database integrations:
-                  </p>
-                  
-                  {/* Styled Box */}
-                  <div className="bg-white dark:bg-[#0F0F13] border border-slate-200/50 dark:border-white/[0.04] p-5 rounded-2xl space-y-3">
-                    <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2">
-                      <div>
-                        <span className="text-xs font-sans font-bold text-slate-400 block">Admissions Email</span>
-                        <a href="mailto:admissions@learnora.in" className="text-sm font-semibold text-amber-500 hover:underline">admissions@learnora.in</a>
-                      </div>
-                      <div>
-                        <span className="text-xs font-sans font-bold text-slate-400 block sm:text-right">Admin Email</span>
-                        <a href="mailto:admin@learnora.in" className="text-sm font-semibold text-amber-500 hover:underline sm:text-right block">admin@learnora.in</a>
-                      </div>
-                    </div>
-                  </div>
+
+                <div className="pt-4 print:hidden">
+                  <button
+                    type="button"
+                    onClick={scrollToTop}
+                    className="text-[12px] text-[#1B365D] underline hover:text-[#0F213B] cursor-pointer"
+                  >
+                    &uarr; Back to top of page
+                  </button>
                 </div>
               </section>
-
-            </div>
+            </article>
           </div>
-
-          {/* RIGHT COLUMN: At a Glance panel (3 cols on large screens) */}
-          <aside className="lg:col-span-3 sticky top-28 self-start space-y-6">
-            
-            {/* At a Glance Summary Card */}
-            <div className="bg-white dark:bg-[#0F0F13]/90 border border-slate-200/60 dark:border-white/[0.04] rounded-2xl p-5 shadow-sm space-y-4">
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-amber-500" />
-                <h4 className="text-xs font-sans font-bold text-slate-400 uppercase tracking-normal">
-                  Terms At a Glance
-                </h4>
-              </div>
-              
-              <ul className="space-y-3 text-xs text-slate-600 dark:text-slate-300">
-                <li className="flex gap-2.5">
-                  <span className="font-sans text-amber-500 font-bold">01</span>
-                  <span><strong>By using this platform</strong>, you agree to all proctored sandbox and compiler guidelines.</span>
-                </li>
-                <li className="flex gap-2.5">
-                  <span className="font-sans text-amber-500 font-bold">02</span>
-                  <span><strong>Single Account Rule</strong> is strictly enforced. Attempted exploit results in immediate suspension.</span>
-                </li>
-                <li className="flex gap-2.5">
-                  <span className="font-sans text-amber-500 font-bold">03</span>
-                  <span><strong>Admissions calculations</strong> are final and subject to transcript profile verification.</span>
-                </li>
-              </ul>
-            </div>
-
-            {/* Support Desk Ticket Box */}
-            <div className="bg-white dark:bg-[#0F0F13]/90 border border-slate-200/60 dark:border-white/[0.04] rounded-2xl p-5 shadow-sm space-y-4">
-              <h4 className="text-xs font-bold text-amber-600 dark:text-amber-400 font-sans tracking-normal uppercase">
-                Agreement Hotline
-              </h4>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                Have specific queries regarding refund policies, cohort seat allocations, Razorpay settlements, or Google API authentications? Reach our desk.
-              </p>
-              <a 
-                href="mailto:admissions@learnora.in"
-                className="block text-center w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-amber-500/10 dark:hover:bg-amber-500/20 text-white dark:text-amber-400 font-bold text-xs transition-all cursor-pointer border border-slate-200/50 dark:border-amber-500/20"
-              >
-                Contact Admissions Desk
-              </a>
-            </div>
-
-          </aside>
-
         </div>
       </main>
 
-      {/* Footer Branding Area */}
-      <footer className="bg-white dark:bg-[#09090C] border-t border-slate-200/50 dark:border-white/[0.04] py-8 transition-colors mt-12">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <p className="text-xs text-slate-400 font-sans">
-            © 2026 Learnora.in • Distributed Academy Sandboxes. All rights reserved.
-          </p>
-          <button
-            onClick={onBack}
-            className="text-xs font-bold text-amber-500 hover:text-amber-600 transition-colors cursor-pointer flex items-center gap-1"
-          >
-            Return to Academy Home <ArrowLeft className="w-3.5 h-3.5 rotate-180" />
-          </button>
+      {/* Classic Footer */}
+      <footer className="bg-[#DFDCD4] border-t border-[#C5C2B8] text-[12px] text-[#444444] mt-6 print:bg-white print:border-t print:border-[#CCCCCC]">
+        <div className="max-w-[960px] mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            &copy; {new Date().getFullYear()} Learnora Academic Institute &middot; Thakurnagar. All rights reserved.
+          </div>
+          <div className="flex items-center gap-3 print:hidden">
+            <button
+              type="button"
+              onClick={onBack}
+              className="text-[#1B365D] underline hover:text-[#0F213B] cursor-pointer"
+            >
+              Main Portal
+            </button>
+            <span aria-hidden="true">|</span>
+            <a
+              href="mailto:admissions@learnora.in"
+              className="text-[#1B365D] underline hover:text-[#0F213B]"
+            >
+              Contact Admissions
+            </a>
+          </div>
         </div>
       </footer>
-
     </div>
   );
 }

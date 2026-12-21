@@ -1331,6 +1331,20 @@ export default function HomePage({ isDark, onEnterPortal, courses = [], onNaviga
 
           {/* Desktop Nav */}
           <nav className="hidden md:flex items-center gap-8 font-semibold text-sm">
+            <button
+              type="button"
+              onClick={() => {
+                if (onNavigate) {
+                  onNavigate('/verify');
+                } else if (typeof window !== 'undefined') {
+                  window.history.pushState({}, '', '/verify');
+                }
+              }}
+              className="relative py-1.5 text-slate-600 hover:text-indigo-600 transition-colors cursor-pointer flex items-center gap-1.5 group"
+            >
+              <span>Verify Certificate</span>
+              <span className="absolute bottom-0 left-0 w-0 h-[2px] bg-indigo-600 transition-all duration-300 ease-out group-hover:w-full" />
+            </button>
             <button 
               type="button" 
               onClick={() => onEnterPortal('fastReg')} 
@@ -1369,6 +1383,19 @@ export default function HomePage({ isDark, onEnterPortal, courses = [], onNaviga
 
           {/* Mobile Nav Toggle */}
           <div className="md:hidden flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                if (onNavigate) {
+                  onNavigate('/verify');
+                } else if (typeof window !== 'undefined') {
+                  window.history.pushState({}, '', '/verify');
+                }
+              }}
+              className="px-3 py-2 border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl font-bold text-xs transition-all cursor-pointer"
+            >
+              Verify
+            </button>
             <PWAInstallButton compact={true} />
             <button 
               type="button" 

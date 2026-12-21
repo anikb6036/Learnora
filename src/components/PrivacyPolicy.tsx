@@ -1,36 +1,29 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { 
-  Shield, 
-  ArrowLeft, 
-  Mail, 
-  Lock, 
-  Eye, 
-  FileText, 
-  Database, 
-  Search, 
-  CheckCircle2, 
-  Printer, 
-  Clock, 
-  AlertCircle, 
-  ChevronRight, 
-  Download,
-  Share2
-} from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
-import Logo from './Logo';
+import React, { useMemo, useRef, useState } from 'react';
 
 interface PrivacyPolicyProps {
   onBack: () => void;
 }
 
+const TOC_ITEMS = [
+  { id: 'intro', label: '1. Introduction & Overview' },
+  { id: 'collect', label: '2. Information We Collect' },
+  { id: 'use', label: '3. How We Use Your Information' },
+  { id: 'security', label: '4. Storage, Security & Sharing' },
+  { id: 'deletion', label: '5. Data Retention & Account Deletion' },
+  { id: 'contact', label: '6. Contact Information' },
+] as const;
+
+type SectionId = (typeof TOC_ITEMS)[number]['id'];
+
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 export default function PrivacyPolicy({ onBack }: PrivacyPolicyProps) {
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeSection, setActiveSection] = useState('intro');
-  const [scrollPercent, setScrollPercent] = useState(0);
   const [copiedLink, setCopiedLink] = useState(false);
 
-  // References for scroll tracking
-  const sectionsRef = {
+  const sectionRefs: Record<SectionId, React.RefObject<HTMLElement | null>> = {
     intro: useRef<HTMLElement>(null),
     collect: useRef<HTMLElement>(null),
     use: useRef<HTMLElement>(null),
@@ -39,517 +32,520 @@ export default function PrivacyPolicy({ onBack }: PrivacyPolicyProps) {
     contact: useRef<HTMLElement>(null),
   };
 
-  // Track reading scroll progress
-  useEffect(() => {
-    const handleScroll = () => {
-      // Progress bar percentage
-      const totalScroll = document.documentElement.scrollHeight - window.innerHeight;
-      if (totalScroll > 0) {
-        setScrollPercent((window.scrollY / totalScroll) * 100);
-      }
-
-      // Check which section is currently active in the viewport
-      const scrollPos = window.scrollY + 160; // offset
-      for (const [key, ref] of Object.entries(sectionsRef)) {
-        if (ref.current) {
-          const top = ref.current.offsetTop;
-          const height = ref.current.offsetHeight;
-          if (scrollPos >= top && scrollPos < top + height) {
-            setActiveSection(key);
-            break;
-          }
-        }
-      }
-    };
-
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
-
-  const scrollToSection = (sectionId: keyof typeof sectionsRef) => {
-    const target = sectionsRef[sectionId].current;
+  const scrollToSection = (sectionId: SectionId) => {
+    const target = sectionRefs[sectionId].current;
     if (target) {
-      const offset = 100; // Offset for header
-      const bodyRect = document.body.getBoundingClientRect().top;
-      const elementRect = target.getBoundingClientRect().top;
-      const elementPosition = elementRect - bodyRect;
-      const offsetPosition = elementPosition - offset;
-
-      window.scrollTo({
-        top: offsetPosition,
-        behavior: 'smooth'
-      });
-      setActiveSection(sectionId);
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   };
 
-  // Custom text highlighing
-  const highlight = (text: string) => {
-    if (!searchQuery.trim()) return text;
-    const regex = new RegExp(`(${searchQuery.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&')})`, 'gi');
-    const parts = text.split(regex);
-    return parts.map((part, i) => 
-      regex.test(part) ? (
-        <mark key={i} className="bg-amber-400/20 text-amber-600 dark:text-amber-400 font-semibold px-0.5 rounded border-b border-amber-500/30">
-          {part}
-        </mark>
-      ) : part
-    );
+  const trimmedQuery = searchQuery.trim();
+  const lowerQuery = trimmedQuery.toLowerCase();
+
+  const highlight = useMemo(() => {
+    if (!trimmedQuery) {
+      return (text: string): React.ReactNode => text;
+    }
+    const splitRegex = new RegExp(`(${escapeRegex(trimmedQuery)})`, 'gi');
+    return (text: string): React.ReactNode => {
+      const parts = text.split(splitRegex);
+      return parts.map((part, idx) =>
+        part.toLowerCase() === lowerQuery ? (
+          <mark
+            key={idx}
+            className="bg-[#FFF2A8] text-[#111111] px-0.5 border-b border-[#B89B2D]"
+          >
+            {part}
+          </mark>
+        ) : (
+          part
+        )
+      );
+    };
+  }, [trimmedQuery, lowerQuery]);
+
+  const handleCopyLink = async () => {
+    const url =
+      typeof window !== 'undefined'
+        ? `${window.location.origin}/privacy`
+        : 'https://learnora.in/privacy';
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2000);
+    } catch {
+      // Clipboard may be restricted in some browsers; fail quietly.
+    }
   };
 
-  // Copy Policy URL
-  const handleCopyLink = () => {
-    navigator.clipboard.writeText('https://learnora.in/privacy');
-    setCopiedLink(true);
-    setTimeout(() => setCopiedLink(false), 2000);
+  const scrollToTop = () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
-
-  const menuItems = [
-    { id: 'intro', label: '1. Introduction', icon: Eye },
-    { id: 'collect', label: '2. Information We Collect', icon: Lock },
-    { id: 'use', label: '3. How We Use Data', icon: Database },
-    { id: 'security', label: '4. Storage & Security', icon: FileText },
-    { id: 'deletion', label: '5. Retention & Deletion', icon: Shield },
-    { id: 'contact', label: '6. Support & Contacts', icon: Mail },
-  ];
 
   return (
-    <div id="privacy-policy-view" className="min-h-screen bg-white dark:bg-[#070709] text-[#1E293B] dark:text-[#E2E8F0] font-sans antialiased selection:bg-amber-400/20 selection:text-amber-500">
-      
-      {/* Top Sticky Reading Bar */}
-      <div className="fixed top-0 left-0 w-full h-[3px] bg-slate-200 dark:bg-slate-800 z-50">
-        <div 
-          className="h-full bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 transition-all duration-75"
-          style={{ width: `${scrollPercent}%` }}
-        />
-      </div>
-
-      {/* Decorative Blur Backgrounds */}
-      <div className="absolute top-0 right-1/4 h-[400px] w-[400px] bg-amber-500/5 dark:bg-amber-500/[0.02] rounded-full blur-[120px] pointer-events-none" />
-      <div className="absolute top-1/3 left-1/4 h-[500px] w-[500px] bg-sky-500/5 dark:bg-sky-500/[0.01] rounded-full blur-[140px] pointer-events-none" />
-
-      {/* Header Bar */}
-      <header className="sticky top-0 bg-white/85 dark:bg-[#0F0F13]/85 backdrop-blur-md border-b border-slate-200/50 dark:border-white/[0.04] z-40 transition-colors">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-3">
+    <div
+      id="privacy-policy-view"
+      className="min-h-screen bg-[#ECEAE4] text-[#1F2429] flex flex-col font-[Arial,Helvetica,sans-serif]"
+    >
+      {/* Classic Institutional Top Banner */}
+      <header className="bg-[#1B365D] text-white border-b-4 border-[#9A7B2C] print:bg-white print:text-[#1B365D] print:border-b-2 print:border-[#1B365D]">
+        <div className="max-w-[960px] mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
             <button
+              type="button"
               onClick={onBack}
-              className="p-2 rounded-xl text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5 transition-colors cursor-pointer mr-1"
-              aria-label="Go back"
+              className="text-left focus:outline-none focus-visible:underline cursor-pointer group"
+              aria-label="Learnora Academic Institute Home"
             >
-              <ArrowLeft className="w-5 h-5" />
+              <span className="block font-[Georgia,'Times_New_Roman',serif] text-2xl sm:text-[26px] font-bold tracking-normal leading-tight text-white print:text-[#1B365D] group-hover:underline">
+                Learnora Academic Institute
+              </span>
+              <span className="block text-[12px] text-[#DCE4EE] print:text-[#444444] mt-0.5">
+                Office of Administration &amp; Data Protection &middot; Thakurnagar
+              </span>
             </button>
-            <Logo size="sm" />
           </div>
 
-          {/* Quick Stats/Metadata */}
-          <div className="hidden md:flex items-center gap-6">
-            <div className="flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400">
-              <Clock className="w-3.5 h-3.5 text-amber-500" />
-              <span>5 min read</span>
-            </div>
-          </div>
+          <nav className="flex items-center gap-4 text-[13px] shrink-0 print:hidden">
+            <button
+              type="button"
+              onClick={onBack}
+              className="text-[#F3E9C9] underline underline-offset-2 hover:text-white cursor-pointer whitespace-nowrap"
+            >
+              &larr; Return to Home Page
+            </button>
+          </nav>
         </div>
       </header>
 
-      {/* Hero Header Block */}
-      <section className="relative overflow-hidden py-12 border-b border-slate-200/40 dark:border-white/[0.03] bg-white dark:bg-[#0B0B0E]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="max-w-3xl">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-sans font-semibold tracking-normal bg-amber-500/10 text-amber-600 dark:text-amber-400 mb-4">
-              Legal Compliance Department
-            </span>
-            <h1 className="text-3xl sm:text-4xl md:text-5xl font-sans font-bold tracking-tight text-slate-950 dark:text-white leading-[1.15]">
-              Privacy Policy
-            </h1>
-            <p className="mt-4 text-slate-500 dark:text-slate-400 text-sm sm:text-base max-w-2xl leading-relaxed">
-              We respect your digital safety and identity. This statement details our explicit parameters on user collection, Google OAuth integrations, and cloud storage compliance rules.
-            </p>
-
-            {/* Quick Actions Row */}
-            <div className="flex flex-wrap gap-3 mt-6">
-              <button
-                onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300 bg-slate-100 hover:bg-slate-200 dark:bg-white/5 dark:hover:bg-white/10 rounded-lg transition-all cursor-pointer border border-slate-200/50 dark:border-white/5"
-              >
-                <Printer className="w-3.5 h-3.5" /> Print Copy
-              </button>
-              <button
-                onClick={handleCopyLink}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300 bg-slate-100 hover:bg-slate-200 dark:bg-white/5 dark:hover:bg-white/10 rounded-lg transition-all cursor-pointer border border-slate-200/50 dark:border-white/5"
-              >
-                <Share2 className="w-3.5 h-3.5" /> 
-                {copiedLink ? 'Copied Link!' : 'Copy Policy Link'}
-              </button>
-            </div>
+      {/* Main White Document Sheet */}
+      <main className="flex-1 w-full max-w-[960px] mx-auto my-6 sm:my-8 px-4 sm:px-0 print:my-0 print:px-0">
+        <div className="bg-white border border-[#C5C2B8] shadow-[0_1px_3px_rgba(0,0,0,0.08)] print:border-0 print:shadow-none">
+          {/* Breadcrumb Bar */}
+          <div className="bg-[#F6F5F1] border-b border-[#D8D5CC] px-5 sm:px-8 py-2.5 text-[12px] text-[#555555] print:hidden">
+            <button
+              type="button"
+              onClick={onBack}
+              className="text-[#1B365D] underline hover:text-[#0F213B] cursor-pointer"
+            >
+              Home
+            </button>
+            <span className="mx-2 text-[#888888]">&rsaquo;</span>
+            <span>Institute Policies</span>
+            <span className="mx-2 text-[#888888]">&rsaquo;</span>
+            <span className="text-[#222222] font-semibold">Privacy Policy</span>
           </div>
-        </div>
-      </section>
 
-      {/* Main Content Area */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12">
-          
-          {/* LEFT COLUMN: Sidebar TOC (4 cols on large screens) */}
-          <aside className="lg:col-span-3 sticky top-28 self-start hidden lg:block space-y-6">
-            <div className="bg-white dark:bg-[#0F0F13]/90 border border-slate-200/60 dark:border-white/[0.04] rounded-2xl p-5 shadow-sm">
-              <h3 className="font-sans text-xs text-slate-500 font-bold mb-4">
-                Table of Contents
-              </h3>
-              <nav className="space-y-1">
-                {menuItems.map((item) => {
-                  const Icon = item.icon;
-                  const isActive = activeSection === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      onClick={() => scrollToSection(item.id as any)}
-                      className={`w-full flex items-center gap-3 px-3 py-2 text-xs font-medium rounded-xl transition-all text-left cursor-pointer ${
-                        isActive 
-                          ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-l-2 border-amber-500 pl-4 font-semibold' 
-                          : 'text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-white/[0.02] hover:text-slate-800 dark:hover:text-white'
-                      }`}
-                    >
-                      <Icon className={`w-4 h-4 ${isActive ? 'text-amber-500' : 'text-slate-400'}`} />
-                      <span>{item.label}</span>
-                      {isActive && <ChevronRight className="w-3.5 h-3.5 ml-auto text-amber-500" />}
-                    </button>
-                  );
-                })}
-              </nav>
-            </div>
-
-            {/* Quick Trust Banner */}
-            <div className="bg-gradient-to-br from-amber-500/10 to-transparent border border-amber-500/10 rounded-2xl p-5">
-              <h4 className="text-xs font-bold text-slate-800 dark:text-white flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-amber-500" />
-                Confidentiality Standard
-              </h4>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-2 leading-relaxed">
-                We strictly NEVER share, sell, or monetize user data. All access logs are kept private inside high-end Firestore encryption wrappers.
+          <div className="px-5 sm:px-8 py-7 sm:py-9 space-y-7">
+            {/* Page Heading */}
+            <div className="border-b-2 border-[#1B365D] pb-4">
+              <h1 className="font-[Georgia,'Times_New_Roman',serif] text-[26px] sm:text-[32px] font-bold text-[#1B365D] leading-snug">
+                Privacy Policy
+              </h1>
+              <p className="text-[14px] text-[#333333] mt-2 leading-relaxed max-w-[720px]">
+                This policy explains what personal information Learnora Academic Institute collects, how it is stored and used, and how students, applicants, and visitors can access or remove their records.
               </p>
-            </div>
-          </aside>
 
-          {/* MIDDLE COLUMN: Actual Content (6 cols on lg screens, full on mobile) */}
-          <div className="col-span-1 lg:col-span-6 space-y-12">
-            
-            {/* Search Input Box */}
-            <div className="bg-white dark:bg-[#0F0F13]/90 border border-slate-200/60 dark:border-white/[0.04] p-4 rounded-2xl shadow-sm flex items-center gap-3">
-              <Search className="w-5 h-5 text-slate-400" />
-              <input
-                type="text"
-                placeholder="Search policy parameters..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="bg-transparent border-0 outline-none text-sm w-full placeholder:text-slate-400 text-slate-900 dark:text-white focus:ring-0"
-              />
-              {searchQuery && (
-                <button 
-                  onClick={() => setSearchQuery('')}
-                  className="text-xs font-semibold text-slate-400 hover:text-slate-600 dark:hover:text-white cursor-pointer px-1"
-                >
-                  Clear
-                </button>
-              )}
+              {/* Plain Metadata & Document Actions Line */}
+              <div className="mt-4 pt-3 border-t border-[#E0DDD5] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[12px] text-[#555555]">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span>
+                    <strong className="text-[#222222]">Effective Date:</strong> January 1, 2026
+                  </span>
+                  <span aria-hidden="true">&middot;</span>
+                  <span>
+                    <strong className="text-[#222222]">Applies to:</strong> learnora.in
+                  </span>
+                  <span aria-hidden="true">&middot;</span>
+                  <span>
+                    <strong className="text-[#222222]">Ref:</strong>{' '}
+                    <span className="font-[Courier_New,Courier,monospace] tabular-nums">LRN-PRIV-01</span>
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-x-3 shrink-0 print:hidden">
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    className="text-[#1B365D] underline hover:text-[#0F213B] cursor-pointer whitespace-nowrap"
+                  >
+                    Print This Page
+                  </button>
+                  <span aria-hidden="true" className="text-[#AAAAAA]">|</span>
+                  <button
+                    type="button"
+                    onClick={handleCopyLink}
+                    className="text-[#1B365D] underline hover:text-[#0F213B] cursor-pointer whitespace-nowrap"
+                  >
+                    {copiedLink ? 'Link Copied' : 'Copy Page Link'}
+                  </button>
+                </div>
+              </div>
             </div>
 
-            {/* Content Body */}
-            <div className="space-y-14">
-              
-              {/* Section 1 */}
-              <section 
-                id="intro" 
-                ref={sectionsRef.intro}
-                className="space-y-4 scroll-mt-28"
+            {/* Summary & Quick Navigation Row */}
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-5 print:hidden">
+              {/* Classic Contents Box */}
+              <nav
+                aria-label="Table of Contents"
+                className="md:col-span-6 bg-[#F8F7F4] border border-[#C8C5BC]"
               >
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-amber-500/5 flex items-center justify-center border border-amber-500/10">
-                    <Eye className="w-4 h-4 text-amber-500" />
-                  </div>
-                  <h2 className="text-xl font-sans font-bold text-slate-950 dark:text-white">
-                    1. Introduction & Overview
-                  </h2>
+                <div className="bg-[#E9E6DE] border-b border-[#C8C5BC] px-4 py-2 text-[13px] font-bold text-[#1F2429]">
+                  Contents
                 </div>
-                <div className="text-slate-600 dark:text-slate-300 text-sm leading-relaxed space-y-3 font-normal">
-                  <p>
-                    {highlight(
-                      "Welcome to Learnora (accessible at learnora.in). We are deeply dedicated to respecting and protecting your privacy. This document explains how Learnora gathers, organizes, implements, and secures your information when you access our proctored coding sandboxes, dynamic academic dashboard compilers, or complete authentication integrations."
-                    )}
-                  </p>
-                  <p>
-                    {highlight(
-                      "By logging in, creating manual credentials, or utilizing our single-identity authorization systems, you accept and consent to the data processes described in this document. If you disagree, please terminate your website session immediately."
-                    )}
-                  </p>
+                <ol className="px-4 py-3 space-y-1.5 text-[13px] list-none">
+                  {TOC_ITEMS.map((item) => (
+                    <li key={item.id}>
+                      <button
+                        type="button"
+                        onClick={() => scrollToSection(item.id)}
+                        className="text-[#1B365D] underline hover:text-[#0F213B] cursor-pointer text-left"
+                      >
+                        {item.label}
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+              </nav>
+
+              {/* Key Points Notice Box */}
+              <aside className="md:col-span-6 bg-[#F8F7F4] border border-[#C8C5BC] flex flex-col">
+                <div className="bg-[#E9E6DE] border-b border-[#C8C5BC] px-4 py-2 text-[13px] font-bold text-[#1F2429]">
+                  Summary of Key Points
                 </div>
+                <ul className="px-5 py-3 space-y-2 text-[13px] text-[#333333] leading-relaxed list-disc list-outside ml-3">
+                  <li>
+                    <strong>No sale of data:</strong> We never sell, rent, or trade student or visitor information to advertisers or third parties.
+                  </li>
+                  <li>
+                    <strong>Limited Google Sign-In access:</strong> We only request basic name, email, and account identifier fields to sign you in.
+                  </li>
+                  <li>
+                    <strong>Full deletion rights:</strong> You may ask to inspect or permanently delete your account data at any time by email.
+                  </li>
+                </ul>
+              </aside>
+            </div>
+
+            {/* Classic Squared Search Utility */}
+            <div className="bg-[#F6F5F1] border border-[#D4D1C7] px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-2.5 print:hidden">
+              <label
+                htmlFor="privacy-search-input"
+                className="text-[13px] font-bold text-[#222222] whitespace-nowrap shrink-0"
+              >
+                Find in Policy:
+              </label>
+              <div className="flex flex-1 gap-2 min-w-0">
+                <input
+                  id="privacy-search-input"
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Type a word (e.g. Google, email, deletion)"
+                  className="flex-1 min-w-0 px-3 py-1.5 text-[13px] bg-white border border-[#8E8C84] text-[#111111] placeholder:text-[#777777] rounded-none focus:outline-none focus:border-[#1B365D] focus:ring-1 focus:ring-[#1B365D]"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    className="px-3 py-1.5 text-[13px] bg-white border border-[#8E8C84] text-[#333333] hover:bg-[#EFECE6] rounded-none cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Main Policy Prose */}
+            <article className="space-y-8 text-[14px] text-[#262A2E] leading-[1.7] max-w-[760px]">
+              {/* Section 1 */}
+              <section
+                id="intro"
+                ref={sectionRefs.intro}
+                className="scroll-mt-6 space-y-3"
+              >
+                <h2 className="font-[Georgia,'Times_New_Roman',serif] text-[20px] font-bold text-[#1B365D] border-b border-[#D8D5CC] pb-1.5">
+                  1. Introduction &amp; Overview
+                </h2>
+                <p>
+                  {highlight(
+                    'Welcome to Learnora Academic Institute (accessible online at learnora.in). We respect the privacy of every student, applicant, instructor, and visitor who uses our website and learning portal.'
+                  )}
+                </p>
+                <p>
+                  {highlight(
+                    'This statement describes how we collect, store, use, and protect your personal information when you apply for a course, sign in to the student or staff portal, complete coursework and examinations, or verify an issued certificate.'
+                  )}
+                </p>
+                <p>
+                  {highlight(
+                    'By creating an account, submitting an application form, or signing in with Google, you agree to the practices outlined in this policy. If you do not agree with these terms, please refrain from using the portal.'
+                  )}
+                </p>
               </section>
 
               {/* Section 2 */}
-              <section 
-                id="collect" 
-                ref={sectionsRef.collect}
-                className="space-y-4 scroll-mt-28"
+              <section
+                id="collect"
+                ref={sectionRefs.collect}
+                className="scroll-mt-6 space-y-3"
               >
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-amber-500/5 flex items-center justify-center border border-amber-500/10">
-                    <Lock className="w-4 h-4 text-amber-500" />
-                  </div>
-                  <h2 className="text-xl font-sans font-bold text-slate-950 dark:text-white">
-                    2. Information We Collect
-                  </h2>
-                </div>
-                
-                <div className="text-slate-600 dark:text-slate-300 text-sm leading-relaxed space-y-4">
-                  <p>
-                    {highlight(
-                      "We collect information that you input manually during our admission portals, alongside automated security parameters verified during system queries:"
-                    )}
-                  </p>
+                <h2 className="font-[Georgia,'Times_New_Roman',serif] text-[20px] font-bold text-[#1B365D] border-b border-[#D8D5CC] pb-1.5">
+                  2. Information We Collect
+                </h2>
+                <p>
+                  {highlight(
+                    'We collect information that you provide directly through our admission and enrollment forms, as well as basic technical records needed to keep accounts secure.'
+                  )}
+                </p>
 
-                  {/* Visual Sub-Cards */}
-                  <div className="grid grid-cols-1 gap-4 mt-2">
-                    <div className="p-4 rounded-xl bg-white dark:bg-[#0F0F13] border border-slate-200/50 dark:border-white/[0.04]">
-                      <h4 className="text-xs font-bold text-slate-900 dark:text-white mb-1.5 font-sans tracking-normal text-amber-600 dark:text-amber-400">
-                        Profile & Registration Details
-                      </h4>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                        Full Name, primary email address, verified phone numbers, cohort selection preferences, dynamic scoring metrics, and transaction receipt references.
-                      </p>
-                    </div>
+                <h3 className="font-[Georgia,'Times_New_Roman',serif] text-[15px] font-bold text-[#222222] pt-1">
+                  2.1 Profile &amp; Registration Details
+                </h3>
+                <p>
+                  {highlight(
+                    'Full name, primary email address, phone number, selected course or cohort, attendance and examination records, issued certificates, and payment receipt references submitted during enrollment.'
+                  )}
+                </p>
 
-                    <div className="p-4 rounded-xl bg-amber-500/[0.01] dark:bg-amber-500/[0.02] border border-amber-500/10">
-                      <h4 className="text-xs font-bold text-slate-900 dark:text-white mb-2 font-sans tracking-normal text-amber-600 dark:text-amber-400 flex items-center gap-1.5">
-                        <span className="w-2 h-2 rounded-full bg-amber-500" />
-                        Google OAuth & Integration Scopes
-                      </h4>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed mb-3">
-                        When you select standard Google Sign-In, we request access to core public parameters to build your sandbox profiles. We strictly request:
-                      </p>
-                      
-                      {/* Interactive Scope Box */}
-                      <div className="space-y-2 bg-white dark:bg-[#060608] border border-slate-200/50 dark:border-white/5 p-3 rounded-lg font-sans text-xs text-slate-600 dark:text-slate-400">
-                        <div className="flex justify-between items-start border-b border-slate-100 dark:border-white/5 pb-1.5">
-                          <span className="font-bold text-amber-500">email</span>
-                          <span className="text-[10px] text-slate-400">Primary user email identification</span>
-                        </div>
-                        <div className="flex justify-between items-start border-b border-slate-100 dark:border-white/5 pb-1.5">
-                          <span className="font-bold text-amber-500">profile</span>
-                          <span className="text-[10px] text-slate-400">Display name, given names, & profile picture</span>
-                        </div>
-                        <div className="flex justify-between items-start">
-                          <span className="font-bold text-amber-500">openid</span>
-                          <span className="text-[10px] text-slate-400">Cryptographic ID tokens for OAuth2 auth</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
+                <h3 className="font-[Georgia,'Times_New_Roman',serif] text-[15px] font-bold text-[#222222] pt-1">
+                  2.2 Google Sign-In Information
+                </h3>
+                <p>
+                  {highlight(
+                    'If you choose to sign in using your Google account, we request only the basic identity fields required to recognize your account and display your profile inside the portal:'
+                  )}
+                </p>
+
+                <div className="overflow-x-auto border border-[#B8B4A8] mt-2">
+                  <table className="w-full border-collapse text-[13px]">
+                    <thead>
+                      <tr className="bg-[#E9E6DE] border-b border-[#B8B4A8]">
+                        <th className="w-[140px] text-left font-bold text-[#1F2429] px-4 py-2 border-r border-[#C8C5BC]">
+                          OAuth Scope
+                        </th>
+                        <th className="text-left font-bold text-[#1F2429] px-4 py-2">
+                          Information Accessed &amp; Purpose
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr className="border-b border-[#D8D5CC] bg-white">
+                        <td className="px-4 py-2 font-[Courier_New,Courier,monospace] font-bold text-[#1B365D] border-r border-[#D8D5CC] align-top">
+                          email
+                        </td>
+                        <td className="px-4 py-2 text-[#262A2E]">
+                          {highlight('Primary email address used to identify your student or staff account.')}
+                        </td>
+                      </tr>
+                      <tr className="border-b border-[#D8D5CC] bg-[#F8F7F4]">
+                        <td className="px-4 py-2 font-[Courier_New,Courier,monospace] font-bold text-[#1B365D] border-r border-[#D8D5CC] align-top">
+                          profile
+                        </td>
+                        <td className="px-4 py-2 text-[#262A2E]">
+                          {highlight('Display name, given name, and profile photo shown in your portal dashboard.')}
+                        </td>
+                      </tr>
+                      <tr className="bg-white">
+                        <td className="px-4 py-2 font-[Courier_New,Courier,monospace] font-bold text-[#1B365D] border-r border-[#D8D5CC] align-top">
+                          openid
+                        </td>
+                        <td className="px-4 py-2 text-[#262A2E]">
+                          {highlight('Standard sign-in token used strictly to verify your identity during login.')}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
                 </div>
               </section>
 
               {/* Section 3 */}
-              <section 
-                id="use" 
-                ref={sectionsRef.use}
-                className="space-y-4 scroll-mt-28"
+              <section
+                id="use"
+                ref={sectionRefs.use}
+                className="scroll-mt-6 space-y-3"
               >
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-amber-500/5 flex items-center justify-center border border-amber-500/10">
-                    <Database className="w-4 h-4 text-amber-500" />
-                  </div>
-                  <h2 className="text-xl font-sans font-bold text-slate-950 dark:text-white">
-                    3. How We Use Data
-                  </h2>
-                </div>
-                <div className="text-slate-600 dark:text-slate-300 text-sm leading-relaxed space-y-3">
-                  <p>
-                    {highlight(
-                      "Learnora uses collected statistics purely to compile active compiler tests, track course progressions, and handle administrative security validations:"
-                    )}
-                  </p>
-                  <ul className="space-y-2 text-xs">
-                    <li className="flex items-start gap-2.5">
-                      <span className="w-1.5 h-1.5 bg-amber-500 rounded-full shrink-0 mt-1.5" />
-                      <span>Provisioning your unique student console workspace, compiler trackers, and sandbox logs.</span>
-                    </li>
-                    <li className="flex items-start gap-2.5">
-                      <span className="w-1.5 h-1.5 bg-amber-500 rounded-full shrink-0 mt-1.5" />
-                      <span>Dispensation of OTP verification credentials and secure login token authorization.</span>
-                    </li>
-                    <li className="flex items-start gap-2.5">
-                      <span className="w-1.5 h-1.5 bg-amber-500 rounded-full shrink-0 mt-1.5" />
-                      <span>Handling custom course calculators, academic reports, and cohort tuition distributions.</span>
-                    </li>
-                  </ul>
-                </div>
+                <h2 className="font-[Georgia,'Times_New_Roman',serif] text-[20px] font-bold text-[#1B365D] border-b border-[#D8D5CC] pb-1.5">
+                  3. How We Use Your Information
+                </h2>
+                <p>
+                  {highlight(
+                    'Information gathered by Learnora Academic Institute is used strictly for academic administration and student services, including:'
+                  )}
+                </p>
+                <ul className="list-disc list-outside ml-6 space-y-1.5">
+                  <li>
+                    {highlight('Setting up and maintaining your student console, course schedule, and examination records.')}
+                  </li>
+                  <li>
+                    {highlight('Sending one-time verification codes, enrollment confirmations, and important class notices.')}
+                  </li>
+                  <li>
+                    {highlight('Calculating course fees, recording tuition payments, and issuing verifiable completion certificates.')}
+                  </li>
+                  <li>
+                    {highlight('Confirming the authenticity of certificate numbers requested through our public registry.')}
+                  </li>
+                </ul>
               </section>
 
               {/* Section 4 */}
-              <section 
-                id="security" 
-                ref={sectionsRef.security}
-                className="space-y-4 scroll-mt-28"
+              <section
+                id="security"
+                ref={sectionRefs.security}
+                className="scroll-mt-6 space-y-3"
               >
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-amber-500/5 flex items-center justify-center border border-amber-500/10">
-                    <FileText className="w-4 h-4 text-amber-500" />
-                  </div>
-                  <h2 className="text-xl font-sans font-bold text-slate-950 dark:text-white">
-                    4. Storage & Security
-                  </h2>
-                </div>
-                <div className="text-slate-600 dark:text-slate-300 text-sm leading-relaxed space-y-3">
-                  <p>
-                    {highlight(
-                      "Your registry details and sandbox variables are stored safely in Google Cloud Firebase containers protected under rigorous security configurations. Standard TLS/SSL protocols guard all outgoing and incoming packets."
-                    )}
-                  </p>
-                  <div className="p-4 rounded-xl bg-rose-500/[0.02] border border-rose-500/10 text-xs text-slate-500 dark:text-slate-400 leading-relaxed flex gap-3 items-start">
-                    <AlertCircle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
-                    <div>
-                      <span className="font-bold text-slate-900 dark:text-white block mb-0.5">Strict Confidentiality Mandate</span>
-                      We strictly never share, rent, or lease your private coordinates with third-party tracking conglomerates or advertising agents. Your sandbox metrics are purely yours.
-                    </div>
-                  </div>
+                <h2 className="font-[Georgia,'Times_New_Roman',serif] text-[20px] font-bold text-[#1B365D] border-b border-[#D8D5CC] pb-1.5">
+                  4. Storage, Security &amp; Sharing
+                </h2>
+                <p>
+                  {highlight(
+                    'Student records, course materials, and certificate entries are stored on Google Cloud Firebase infrastructure protected by role-based access rules. All connections between your browser and our servers are encrypted over standard HTTPS (TLS/SSL).'
+                  )}
+                </p>
+                <div className="bg-[#F8F7F4] border border-[#C8C5BC] px-4 py-3 text-[13px] text-[#2B2F33] leading-relaxed">
+                  <strong className="text-[#1F2429] block mb-1">
+                    Notice on Third-Party Sharing
+                  </strong>
+                  {highlight(
+                    'Learnora Academic Institute does not sell, rent, lease, or trade your personal information to outside marketers, advertising networks, or data brokers. Public certificate verification displays only the recipient name, course title, dates, and credential status—internal student IDs, email addresses, and raw assessment scores are kept private.'
+                  )}
                 </div>
               </section>
 
               {/* Section 5 */}
-              <section 
-                id="deletion" 
-                ref={sectionsRef.deletion}
-                className="space-y-4 scroll-mt-28"
+              <section
+                id="deletion"
+                ref={sectionRefs.deletion}
+                className="scroll-mt-6 space-y-3"
               >
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-amber-500/5 flex items-center justify-center border border-amber-500/10">
-                    <Shield className="w-4 h-4 text-amber-500" />
-                  </div>
-                  <h2 className="text-xl font-sans font-bold text-slate-950 dark:text-white">
-                    5. Retention & Deletion Rights
-                  </h2>
-                </div>
-                <div className="text-slate-600 dark:text-slate-300 text-sm leading-relaxed space-y-3">
-                  <p>
-                    {highlight(
-                      "You have legal rights to inspect, update, or completely erase your registration history and security entries from our servers."
-                    )}
-                  </p>
-                  <p>
-                    To execute complete removal of your student workspace profile and disconnect all Google OAuth authentications, please direct your requests to our data administrators at{' '}
-                    <a href="mailto:admissions@learnora.in" className="text-amber-500 hover:underline font-sans text-sm font-semibold">admissions@learnora.in</a>{' '}
-                    or developer support at{' '}
-                    <a href="mailto:baidyaanik18@gmail.com" className="text-amber-500 hover:underline font-sans text-sm font-semibold">baidyaanik18@gmail.com</a>. All valid requests are executed within 7 working days.
-                  </p>
-                </div>
+                <h2 className="font-[Georgia,'Times_New_Roman',serif] text-[20px] font-bold text-[#1B365D] border-b border-[#D8D5CC] pb-1.5">
+                  5. Data Retention &amp; Account Deletion
+                </h2>
+                <p>
+                  {highlight(
+                    'We retain student records only for as long as needed to support active enrollment, academic transcripts, and certificate verification. You have the right to review, correct, or request permanent deletion of your personal profile and stored account history.'
+                  )}
+                </p>
+                <p>
+                  To request removal of your account or to disconnect your Google Sign-In authorization, please email our admissions office at{' '}
+                  <a
+                    href="mailto:admissions@learnora.in"
+                    className="text-[#1B365D] underline hover:text-[#0F213B]"
+                  >
+                    admissions@learnora.in
+                  </a>{' '}
+                  or technical support at{' '}
+                  <a
+                    href="mailto:baidyaanik18@gmail.com"
+                    className="text-[#1B365D] underline hover:text-[#0F213B]"
+                  >
+                    baidyaanik18@gmail.com
+                  </a>
+                  . Valid deletion requests are completed within 7 working days.
+                </p>
               </section>
 
               {/* Section 6 */}
-              <section 
-                id="contact" 
-                ref={sectionsRef.contact}
-                className="space-y-4 scroll-mt-28 font-normal pb-12"
+              <section
+                id="contact"
+                ref={sectionRefs.contact}
+                className="scroll-mt-6 space-y-3"
               >
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-amber-500/5 flex items-center justify-center border border-amber-500/10">
-                    <Mail className="w-4 h-4 text-amber-500" />
-                  </div>
-                  <h2 className="text-xl font-sans font-bold text-slate-950 dark:text-white">
-                    6. Support & Contact
-                  </h2>
+                <h2 className="font-[Georgia,'Times_New_Roman',serif] text-[20px] font-bold text-[#1B365D] border-b border-[#D8D5CC] pb-1.5">
+                  6. Contact Information
+                </h2>
+                <p>
+                  {highlight(
+                    'Questions regarding this privacy policy, your stored records, or certificate verification rules may be directed to the appropriate office below:'
+                  )}
+                </p>
+
+                <div className="overflow-x-auto border border-[#B8B4A8] mt-2">
+                  <table className="w-full border-collapse text-[13px]">
+                    <tbody>
+                      <tr className="border-b border-[#D8D5CC] bg-[#F8F7F4]">
+                        <th className="w-[38%] sm:w-[220px] text-left font-bold text-[#222222] px-4 py-2.5 border-r border-[#D8D5CC] align-top">
+                          Admissions Office
+                        </th>
+                        <td className="px-4 py-2.5">
+                          <a
+                            href="mailto:admissions@learnora.in"
+                            className="text-[#1B365D] underline hover:text-[#0F213B]"
+                          >
+                            admissions@learnora.in
+                          </a>
+                        </td>
+                      </tr>
+                      <tr className="border-b border-[#D8D5CC] bg-white">
+                        <th className="text-left font-bold text-[#222222] px-4 py-2.5 border-r border-[#D8D5CC] align-top">
+                          Administration &amp; Data Requests
+                        </th>
+                        <td className="px-4 py-2.5">
+                          <a
+                            href="mailto:admin@learnora.in"
+                            className="text-[#1B365D] underline hover:text-[#0F213B]"
+                          >
+                            admin@learnora.in
+                          </a>
+                        </td>
+                      </tr>
+                      <tr className="bg-[#F8F7F4]">
+                        <th className="text-left font-bold text-[#222222] px-4 py-2.5 border-r border-[#D8D5CC] align-top">
+                          Technical Support
+                        </th>
+                        <td className="px-4 py-2.5">
+                          <a
+                            href="mailto:baidyaanik18@gmail.com"
+                            className="text-[#1B365D] underline hover:text-[#0F213B]"
+                          >
+                            baidyaanik18@gmail.com
+                          </a>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
                 </div>
-                <div className="text-slate-600 dark:text-slate-300 text-sm leading-relaxed space-y-3">
-                  <p>
-                    For feedback, privacy audits, or queries regarding verification procedures:
-                  </p>
-                  
-                  {/* Styled Box */}
-                  <div className="bg-white dark:bg-[#0F0F13] border border-slate-200/50 dark:border-white/[0.04] p-5 rounded-2xl space-y-3">
-                    <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2">
-                      <div>
-                        <span className="text-xs font-sans font-bold text-slate-400 block">Admissions Email</span>
-                        <a href="mailto:admissions@learnora.in" className="text-sm font-semibold text-amber-500 hover:underline">admissions@learnora.in</a>
-                      </div>
-                      <div>
-                        <span className="text-xs font-sans font-bold text-slate-400 block sm:text-right">Admin Email</span>
-                        <a href="mailto:admin@learnora.in" className="text-sm font-semibold text-amber-500 hover:underline sm:text-right block">admin@learnora.in</a>
-                      </div>
-                    </div>
-                    <div className="h-px bg-slate-100 dark:bg-white/5" />
-                    <div>
-                      <span className="text-xs font-sans font-bold text-slate-400 block">Developer Support Line</span>
-                      <a href="mailto:baidyaanik18@gmail.com" className="text-sm font-semibold text-amber-500 hover:underline">baidyaanik18@gmail.com</a>
-                    </div>
-                  </div>
+
+                <div className="pt-4 print:hidden">
+                  <button
+                    type="button"
+                    onClick={scrollToTop}
+                    className="text-[12px] text-[#1B365D] underline hover:text-[#0F213B] cursor-pointer"
+                  >
+                    &uarr; Back to top of page
+                  </button>
                 </div>
               </section>
-
-            </div>
+            </article>
           </div>
-
-          {/* RIGHT COLUMN: At a Glance panel (3 cols on large screens) */}
-          <aside className="lg:col-span-3 sticky top-28 self-start space-y-6">
-            
-            {/* At a Glance Summary Card */}
-            <div className="bg-white dark:bg-[#0F0F13]/90 border border-slate-200/60 dark:border-white/[0.04] rounded-2xl p-5 shadow-sm space-y-4">
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-amber-500" />
-                <h4 className="text-xs font-sans font-bold text-slate-400 uppercase tracking-normal">
-                  At a Glance Summary
-                </h4>
-              </div>
-              
-              <ul className="space-y-3 text-xs text-slate-600 dark:text-slate-300">
-                <li className="flex gap-2.5">
-                  <span className="font-sans text-amber-500 font-bold">01</span>
-                  <span><strong>Google Sign-In Scope</strong> is used strictly for display configurations and secure sandbox setups.</span>
-                </li>
-                <li className="flex gap-2.5">
-                  <span className="font-sans text-amber-500 font-bold">02</span>
-                  <span><strong>We Never Share</strong> profile data with advertisers, third parties, or marketing registries.</span>
-                </li>
-                <li className="flex gap-2.5">
-                  <span className="font-sans text-amber-500 font-bold">03</span>
-                  <span><strong>Complete Data Control</strong> allows users to request account deletion anytime via email.</span>
-                </li>
-              </ul>
-            </div>
-
-            {/* Admin Support Ticket Box */}
-            <div className="bg-white dark:bg-[#0F0F13]/90 border border-slate-200/60 dark:border-white/[0.04] rounded-2xl p-5 shadow-sm space-y-4">
-              <h4 className="text-xs font-bold text-amber-600 dark:text-amber-400 font-sans tracking-normal uppercase">
-                Privacy Concierge Desk
-              </h4>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                Need details regarding our security posture, database hashing, or Google API certification parameters? Get direct admin feedback.
-              </p>
-              <a 
-                href="mailto:admin@learnora.in"
-                className="block text-center w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-amber-500/10 dark:hover:bg-amber-500/20 text-white dark:text-amber-400 font-bold text-xs transition-all cursor-pointer border border-slate-200/50 dark:border-amber-500/20"
-              >
-                Contact Data Officer
-              </a>
-            </div>
-
-          </aside>
-
         </div>
       </main>
 
-      {/* Footer Branding Area */}
-      <footer className="bg-white dark:bg-[#09090C] border-t border-slate-200/50 dark:border-white/[0.04] py-8 transition-colors mt-12">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <p className="text-xs text-slate-400 font-sans">
-            © 2026 Learnora.in • Distributed Academy Sandboxes. All rights reserved.
-          </p>
-          <button
-            onClick={onBack}
-            className="text-xs font-bold text-amber-500 hover:text-amber-600 transition-colors cursor-pointer flex items-center gap-1"
-          >
-            Return to Academy Home <ArrowLeft className="w-3.5 h-3.5 rotate-180" />
-          </button>
+      {/* Classic Footer */}
+      <footer className="bg-[#DFDCD4] border-t border-[#C5C2B8] text-[12px] text-[#444444] mt-6 print:bg-white print:border-t print:border-[#CCCCCC]">
+        <div className="max-w-[960px] mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            &copy; {new Date().getFullYear()} Learnora Academic Institute &middot; Thakurnagar. All rights reserved.
+          </div>
+          <div className="flex items-center gap-3 print:hidden">
+            <button
+              type="button"
+              onClick={onBack}
+              className="text-[#1B365D] underline hover:text-[#0F213B] cursor-pointer"
+            >
+              Main Portal
+            </button>
+            <span aria-hidden="true">|</span>
+            <a
+              href="mailto:admin@learnora.in"
+              className="text-[#1B365D] underline hover:text-[#0F213B]"
+            >
+              Contact Data Officer
+            </a>
+          </div>
         </div>
       </footer>
-
     </div>
   );
 }

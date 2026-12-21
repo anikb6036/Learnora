@@ -498,33 +498,42 @@ export function useFirebaseState<T>(key: string, defaultValue: T): [T, React.Dis
   return [state, setFirebaseState, isLoaded];
 }
 
-// Export tool implementation for external analytics (generates structured CSVs for user download)
+// Export tool implementation for external analytics (generates structured CSVs safely)
 export function exportToCSV(data: any[], filename: string): void {
   if (data.length === 0) return;
   const headers = Object.keys(data[0]);
-  const rows = data.map(item =>
-    headers
-      .map(header => {
-        let val = item[header];
-        if (val === undefined || val === null) return '""';
-        if (typeof val === 'object') {
-          val = JSON.stringify(val);
-        }
-        // Escape quotes
-        const formatted = String(val).replace(/"/g, '""');
-        return `"${formatted}"`;
-      })
-      .join(',')
-  );
+  const sanitizeCell = (raw: string): string => {
+    const trimmedStart = raw.replace(/^\s+/, '');
+    const neutralized =
+      /^[=+\-@\t\r]/.test(raw) || /^[=+\-@]/.test(trimmedStart) ? `'${raw}` : raw;
+    return `"${neutralized.replace(/"/g, '""')}"`;
+  };
+  const rows = [
+    headers.map(h => sanitizeCell(h)).join(','),
+    ...data.map(item =>
+      headers
+        .map(header => {
+          let val = item[header];
+          if (val === undefined || val === null) return '""';
+          if (typeof val === 'object') {
+            val = JSON.stringify(val);
+          }
+          return sanitizeCell(String(val));
+        })
+        .join(',')
+    )
+  ];
 
-  const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows].join('\n');
-  const encodedUri = encodeURI(csvContent);
+  const csvContent = rows.join('\n');
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
-  link.setAttribute('href', encodedUri);
+  link.setAttribute('href', url);
   link.setAttribute('download', `${filename}.csv`);
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export const INITIAL_EVOLUTION_BANK: EvolutionBankItem[] = [

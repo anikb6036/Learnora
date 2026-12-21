@@ -522,3 +522,33 @@ export interface CourseCertificate {
   issuedById?: string;
   issuedByName?: string;
 }
+
+export interface PublicCertificateRecord {
+  certificateNumber: string;
+  studentName: string;
+  courseName: string;
+  courseCode?: string;
+  batchName?: string;
+  durationLabel?: string;
+  instructorName: string;
+  directorName?: string;
+  completionDate: string; // YYYY-MM-DD
+  templateStyle?: CertificateTemplateStyle;
+  revoked: boolean;
+  issuedAt: string;
+  issuedByName?: string;
+}
+
+export type CertificateVerifyStatus = 'verified' | 'revoked' | 'not_found';
+export type CertificateVerifyMethod = 'manual' | 'qr' | 'link';
+
+export interface CertificateVerifyLogEntry {
+  id: string;
+  certificateNumber: string;
+  studentName?: string;
+  courseName?: string;
+  status: CertificateVerifyStatus;
+  method: CertificateVerifyMethod;
+  verifiedAt: string;
+  verifierLabel: string;
+}

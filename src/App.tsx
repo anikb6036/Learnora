@@ -25,20 +25,17 @@ import {
 import { ThemeProvider, useTheme } from './components/ThemeContext';
 import { AssignmentPipeline } from './components/AssignmentPipeline';
 import { compressImage } from './imageUtils';
+import { authFetch } from './utils/authFetch';
 
 const sendSystemEmail = async (to: string, subject: string, text: string, html?: string): Promise<{ success: boolean; error?: string }> => {
   try {
-    const res = await fetch('/api/send-email', {
+    const res = await authFetch('/api/send-email', {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({ 
-        to, 
-        subject, 
-        text, 
-        html,
-        systemBypassKey: 'learnora_internal_dispatch_secure_v1'
+      body: JSON.stringify({
+        to,
+        subject,
+        text,
+        html
       })
     });
     const data = await res.json();
@@ -75,6 +72,7 @@ import CookiePolicy from './components/CookiePolicy';
 import CourseDetailsPage from './components/CourseDetailsPage';
 import { AllCoursesPage } from './components/AllCoursesPage';
 import { CertificateGenerator } from './components/CertificateGenerator';
+import { CertificateVerifyPage } from './components/CertificateVerifyPage';
 import Logo from './components/Logo';
 import AdmissionsExamModal from './components/AdmissionsExamModal';
 import { DEFAULT_ADMISSION_EXAM_CONFIG } from './components/AdmissionExamBuilderModal';
@@ -471,7 +469,8 @@ function AppContent() {
   });
   const [initialVerifyCode, setInitialVerifyCode] = useState<string | null>(() => {
     if (typeof window !== 'undefined') {
-      return new URLSearchParams(window.location.search).get('verify');
+      const params = new URLSearchParams(window.location.search);
+      return params.get('code') || params.get('verify');
     }
     return null;
   });
@@ -1132,8 +1131,27 @@ function AppContent() {
     prevRouteStateRef.current = { isLoggedIn, showPortal, onboardingTab, activeTab };
 
     const path = currentPath;
-    if (!path.startsWith('/course/') && path !== '/privacy' && path !== '/terms' && path !== '/cookies') {
+    if (
+      !path.startsWith('/course/') &&
+      path !== '/privacy' &&
+      path !== '/terms' &&
+      path !== '/cookies' &&
+      path !== '/verify'
+    ) {
       lastNonCoursePathRef.current = path;
+    }
+
+    const hasVerifyQuery =
+      typeof window !== 'undefined' &&
+      (window.location.search.includes('verify=') || window.location.search.includes('code='));
+
+    if (!isLoggedIn && path === '/certificates' && hasVerifyQuery) {
+      const params = new URLSearchParams(window.location.search);
+      const qCode = params.get('verify') || params.get('code') || '';
+      const nextUrl = qCode ? `/verify?code=${encodeURIComponent(qCode)}` : '/verify';
+      window.history.replaceState(null, '', nextUrl);
+      setCurrentPath('/verify');
+      return;
     }
 
     const isPublicOverlayPath =
@@ -1141,6 +1159,7 @@ function AppContent() {
       path === '/terms' ||
       path === '/cookies' ||
       path === '/all-courses' ||
+      path === '/verify' ||
       (!isLoggedIn && path.startsWith('/course/'));
 
     if (isPublicOverlayPath) {
@@ -4006,6 +4025,27 @@ function AppContent() {
     return <CookiePolicy onBack={() => { window.history.pushState({}, '', currentUser ? '/dashboard' : '/'); }} />;
   }
 
+  if (currentPath === '/verify') {
+    const queryCode =
+      typeof window !== 'undefined'
+        ? new URLSearchParams(window.location.search).get('code') ||
+          new URLSearchParams(window.location.search).get('verify') ||
+          initialVerifyCode
+        : initialVerifyCode;
+    return (
+      <CertificateVerifyPage
+        certificates={certificates}
+        certificatesLoaded={certificatesLoaded}
+        initialCode={queryCode}
+        verifierLabel={currentUser ? `${currentUser.name} (${currentUser.role})` : 'Public Visitor'}
+        onBack={() => {
+          window.history.pushState({}, '', currentUser ? '/dashboard' : '/');
+          window.scrollTo(0, 0);
+        }}
+      />
+    );
+  }
+
   if (currentPath === '/all-courses') {
     return (
       <AllCoursesPage
@@ -4037,6 +4077,7 @@ function AppContent() {
       <CourseDetailsPage
         courseId={courseId}
         courses={courses}
+        users={users}
         isDark={isDark}
         onBack={() => {
           const backTarget =
@@ -5038,6 +5079,11 @@ function AppContent() {
                         >
                           {onboardingTab === 'fastReg' ? 'Continue' : 'Login'}
                         </button>
+                        {onboardingTab === 'authLogin' && (
+                          <p className="text-[11px] text-slate-500 text-center leading-relaxed pt-1">
+                            Use <span className="font-semibold text-slate-700">Continue with Google</span> below for full cloud access to protected records and payments.
+                          </p>
+                        )}
                       </form>
 
                       <div className="w-full flex items-center justify-center gap-4 py-1">

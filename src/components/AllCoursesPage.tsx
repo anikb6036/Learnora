@@ -290,7 +290,7 @@ export const AllCoursesPage: React.FC<AllCoursesPageProps> = ({
                         {course.name}
                       </h2>
 
-                      <p className="text-[10px] sm:text-xs text-slate-500 dark:text-zinc-400 mt-1 sm:mt-1.5 line-clamp-2 leading-relaxed">
+                      <p className="text-[10px] sm:text-xs text-slate-500 dark:text-zinc-400 mt-1 sm:mt-1.5 line-clamp-2 leading-relaxed whitespace-pre-wrap break-words">
                         {course.description ||
                           'Deep dive career pathway designed with comprehensive roadmap and 1-on-1 cohort sessions.'}
                       </p>

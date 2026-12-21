@@ -6,9 +6,13 @@ import {
   Copy,
   Download,
   Eye,
+  FileSpreadsheet,
   FileText,
+  History,
   Lock,
+  Plus,
   Printer,
+  RefreshCw,
   RotateCcw,
   Search,
   ShieldCheck,
@@ -19,6 +23,7 @@ import {
 import { AnimatePresence, motion } from 'motion/react';
 import {
   CertificateTemplateStyle,
+  CertificateVerifyLogEntry,
   ClassSchedule,
   Course,
   CourseCertificate,
@@ -49,6 +54,13 @@ import {
   printCertificate,
   renderCertificateToCanvas,
 } from '../utils/certificateRenderer';
+import {
+  fetchCertificateVerifyLogs,
+  syncPublicCertificateRecord,
+} from '../utils/certificateVerifySync';
+import { exportToCSV } from '../utils';
+import { auth, db } from '../firebase';
+import { collection, deleteDoc, doc, getDocs, setDoc } from 'firebase/firestore';
 import { MODAL_BACKDROP_MOTION, MODAL_SPRING_MOTION } from '../utils/modalMotion';
 
 interface CertificateGeneratorProps {
@@ -136,6 +148,7 @@ export const CertificateGenerator: React.FC<CertificateGeneratorProps> = ({
   onClearVerifyCode,
 }) => {
   const isStaff = ['admin', 'sub-admin', 'instructor'].includes(currentUser.role);
+  const isAdmin = ['admin', 'sub-admin'].includes(currentUser.role);
 
   const [previewCert, setPreviewCert] = useState<CourseCertificate | null>(null);
   const [previewStyle, setPreviewStyle] = useState<CertificateTemplateStyle>('classic-ivory');
@@ -146,6 +159,27 @@ export const CertificateGenerator: React.FC<CertificateGeneratorProps> = ({
   // Verification lookup state
   const [showVerifier, setShowVerifier] = useState<boolean>(Boolean(initialVerifyCode));
   const [verifyQuery, setVerifyQuery] = useState<string>(initialVerifyCode || '');
+
+  // Admin verification history log state
+  const [showVerifyLogs, setShowVerifyLogs] = useState<boolean>(false);
+  const [verifyLogs, setVerifyLogs] = useState<CertificateVerifyLogEntry[]>([]);
+  const [verifyLogsLoading, setVerifyLogsLoading] = useState<boolean>(false);
+  const [verifyLogsSearch, setVerifyLogsSearch] = useState<string>('');
+  const syncedCertSignaturesRef = useRef<Set<string>>(new Set());
+
+  // Verified Admin staff access allowlist (/staff/{uid})
+  const isVerifiedSuperAdmin =
+    currentUser.role === 'admin' &&
+    auth.currentUser?.email?.toLowerCase() === 'baidyaanik18@gmail.com';
+  const [showStaffAllowlist, setShowStaffAllowlist] = useState<boolean>(false);
+  const [staffEntries, setStaffEntries] = useState<
+    { uid: string; role: 'admin' | 'sub-admin' | 'instructor'; label?: string; email?: string; addedAt: string }[]
+  >([]);
+  const [staffLoading, setStaffLoading] = useState<boolean>(false);
+  const [newStaffUid, setNewStaffUid] = useState<string>('');
+  const [newStaffLabel, setNewStaffLabel] = useState<string>('');
+  const [newStaffEmail, setNewStaffEmail] = useState<string>('');
+  const [newStaffRole, setNewStaffRole] = useState<'instructor' | 'sub-admin'>('instructor');
 
   // Staff issuance form state
   const [selectedStudentId, setSelectedStudentId] = useState<string>('');
@@ -163,6 +197,164 @@ export const CertificateGenerator: React.FC<CertificateGeneratorProps> = ({
       setVerifyQuery(initialVerifyCode);
     }
   }, [initialVerifyCode]);
+
+  // Backfill persisted certificates into privacy-safe public verification registry (once per state)
+  useEffect(() => {
+    if (!isStaff || certificates.length === 0) return;
+    certificates.forEach((cert) => {
+      const sig = `${cert.certificateNumber}::${cert.revoked ? '1' : '0'}::${cert.templateStyle || 'classic-ivory'}::${cert.issuedAt}`;
+      if (syncedCertSignaturesRef.current.has(sig)) return;
+      syncedCertSignaturesRef.current.add(sig);
+      syncPublicCertificateRecord(cert).then((ok) => {
+        if (!ok) {
+          syncedCertSignaturesRef.current.delete(sig);
+        }
+      });
+    });
+  }, [isStaff, certificates]);
+
+  const loadVerifyLogs = async () => {
+    if (!isAdmin) return;
+    setVerifyLogsLoading(true);
+    try {
+      const entries = await fetchCertificateVerifyLogs(100);
+      setVerifyLogs(entries);
+    } finally {
+      setVerifyLogsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (isAdmin && showVerifyLogs) {
+      loadVerifyLogs();
+    }
+  }, [isAdmin, showVerifyLogs]);
+
+  const loadStaffAllowlist = async () => {
+    if (!isVerifiedSuperAdmin) return;
+    setStaffLoading(true);
+    try {
+      const snap = await getDocs(collection(db, 'staff'));
+      setStaffEntries(
+        snap.docs.map(
+          (d) =>
+            d.data() as {
+              uid: string;
+              role: 'admin' | 'sub-admin' | 'instructor';
+              label?: string;
+              email?: string;
+              addedAt: string;
+            }
+        )
+      );
+    } catch {
+      showNotice('error', 'Could not load staff allowlist. Ensure you are signed in with Google as Admin.');
+    } finally {
+      setStaffLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (isVerifiedSuperAdmin && showStaffAllowlist) {
+      loadStaffAllowlist();
+    }
+  }, [isVerifiedSuperAdmin, showStaffAllowlist]);
+
+  const handleAddStaffEntry = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const uid = newStaffUid.trim();
+    if (!/^[A-Za-z0-9_-]{1,120}$/.test(uid)) {
+      showNotice('error', 'Please enter a valid Firebase Auth UID (letters, numbers, dashes, or underscores).');
+      return;
+    }
+    const payload: {
+      uid: string;
+      role: 'admin' | 'sub-admin' | 'instructor';
+      addedAt: string;
+      addedBy: string;
+      label?: string;
+      email?: string;
+    } = {
+      uid,
+      role: newStaffRole,
+      addedAt: new Date().toISOString(),
+      addedBy: currentUser.name,
+    };
+    if (newStaffLabel.trim()) payload.label = newStaffLabel.trim().slice(0, 160);
+    if (newStaffEmail.trim()) payload.email = newStaffEmail.trim().slice(0, 200);
+    try {
+      await setDoc(doc(db, 'staff', uid), payload);
+      setNewStaffUid('');
+      setNewStaffLabel('');
+      setNewStaffEmail('');
+      showNotice('success', `Authorized staff UID ${uid} (${newStaffRole}).`);
+      loadStaffAllowlist();
+    } catch {
+      showNotice('error', 'Failed to authorize staff UID. Check your Google Admin sign-in.');
+    }
+  };
+
+  const handleRemoveStaffEntry = async (uid: string) => {
+    try {
+      await deleteDoc(doc(db, 'staff', uid));
+      showNotice('success', `Removed staff write access for UID ${uid}.`);
+      loadStaffAllowlist();
+    } catch {
+      showNotice('error', 'Failed to remove staff UID.');
+    }
+  };
+
+  const handleExportCertificatesCsv = () => {
+    const issuedOnly = filteredRegistry.filter((r) => r.isPersistedRecord);
+    if (issuedOnly.length === 0) {
+      showNotice('error', 'No issued certificates to export.');
+      return;
+    }
+    const rows = issuedOnly.map(({ certificate }) => ({
+      CertificateNo: certificate.certificateNumber,
+      StudentName: certificate.studentName,
+      Course: certificate.courseName,
+      Batch: certificate.batchName || 'Standard Track',
+      CompletionDate: certificate.completionDate,
+      IssuedAt: certificate.issuedAt,
+      FinalScore: certificate.finalScore ?? '',
+      Grade: certificate.gradeLabel || '',
+      Instructor: certificate.instructorName,
+      IssuedBy: certificate.issuedByName || '',
+      Status: certificate.revoked ? 'Revoked' : 'Active',
+    }));
+    exportToCSV(rows, `learnora-certificates-${getTodayIsoDate()}`);
+    showNotice('success', `Exported ${rows.length} issued certificate record(s) to CSV.`);
+  };
+
+  const handleExportVerifyLogsCsv = () => {
+    const q = verifyLogsSearch.trim().toLowerCase();
+    const list = q
+      ? verifyLogs.filter(
+          (l) =>
+            l.certificateNumber.toLowerCase().includes(q) ||
+            (l.studentName || '').toLowerCase().includes(q) ||
+            (l.courseName || '').toLowerCase().includes(q) ||
+            l.status.toLowerCase().includes(q) ||
+            l.verifierLabel.toLowerCase().includes(q)
+        )
+      : verifyLogs;
+    if (list.length === 0) {
+      showNotice('error', 'No verification log entries to export.');
+      return;
+    }
+    const rows = list.map((l) => ({
+      Timestamp: l.verifiedAt,
+      CertificateNo: l.certificateNumber,
+      Recipient: l.studentName || '',
+      Course: l.courseName || '',
+      Method: l.method,
+      Status: l.status,
+      CheckedBy: l.verifierLabel,
+    }));
+    exportToCSV(rows, `learnora-verification-logs-${getTodayIsoDate()}`);
+    showNotice('success', `Exported ${rows.length} verification log entr(ies) to CSV.`);
+  };
 
   const showNotice = (type: 'success' | 'error', text: string) => {
     setStatusNotice({ type, text });
@@ -433,6 +625,7 @@ export const CertificateGenerator: React.FC<CertificateGeneratorProps> = ({
     }
 
     showNotice('success', `Certificate ${newCert.certificateNumber} issued to ${stu.name}.`);
+    syncPublicCertificateRecord(newCert);
     handleOpenPreview(newCert);
   };
 
@@ -458,6 +651,8 @@ export const CertificateGenerator: React.FC<CertificateGeneratorProps> = ({
       return [issuedRecord, ...filtered];
     });
 
+    syncPublicCertificateRecord(issuedRecord);
+
     if (onSendEmail && issuedRecord.studentEmail) {
       onSendEmail(
         issuedRecord.studentEmail,
@@ -472,6 +667,7 @@ export const CertificateGenerator: React.FC<CertificateGeneratorProps> = ({
 
   const handleToggleRevoke = (cert: CourseCertificate) => {
     const nextRevoked = !cert.revoked;
+    const updatedCert: CourseCertificate = { ...cert, revoked: nextRevoked };
     onSaveCertificates((prev) => {
       const exists = prev.some((c) => c.id === cert.id || c.certificateNumber === cert.certificateNumber);
       if (exists) {
@@ -481,8 +677,9 @@ export const CertificateGenerator: React.FC<CertificateGeneratorProps> = ({
             : c
         );
       }
-      return [{ ...cert, revoked: nextRevoked }, ...prev];
+      return [updatedCert, ...prev];
     });
+    syncPublicCertificateRecord(updatedCert);
     showNotice(
       'success',
       nextRevoked
@@ -527,17 +724,39 @@ export const CertificateGenerator: React.FC<CertificateGeneratorProps> = ({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            setShowVerifier((prev) => !prev);
-            if (showVerifier && onClearVerifyCode) onClearVerifyCode();
-          }}
-          className="px-4 py-2 rounded-lg border border-slate-200 dark:border-white/15 bg-transparent hover:bg-slate-100/60 dark:hover:bg-white/5 text-xs font-semibold text-slate-700 dark:text-zinc-200 inline-flex items-center gap-2 transition cursor-pointer whitespace-nowrap shrink-0 self-start sm:self-auto"
-        >
-          <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-          {showVerifier ? 'Hide Verification Lookup' : 'Verify Credential ID'}
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          {isVerifiedSuperAdmin && (
+            <button
+              type="button"
+              onClick={() => setShowStaffAllowlist((prev) => !prev)}
+              className="px-4 py-2 rounded-lg border border-slate-200 dark:border-white/15 bg-transparent hover:bg-slate-100/60 dark:hover:bg-white/5 text-xs font-semibold text-slate-700 dark:text-zinc-200 inline-flex items-center gap-2 transition cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <Lock className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+              {showStaffAllowlist ? 'Hide Staff Access' : 'Staff Access'}
+            </button>
+          )}
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => setShowVerifyLogs((prev) => !prev)}
+              className="px-4 py-2 rounded-lg border border-slate-200 dark:border-white/15 bg-transparent hover:bg-slate-100/60 dark:hover:bg-white/5 text-xs font-semibold text-slate-700 dark:text-zinc-200 inline-flex items-center gap-2 transition cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <History className="w-4 h-4 text-sky-600 dark:text-sky-400" />
+              {showVerifyLogs ? 'Hide Verify Log' : 'Verification History'}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              setShowVerifier((prev) => !prev);
+              if (showVerifier && onClearVerifyCode) onClearVerifyCode();
+            }}
+            className="px-4 py-2 rounded-lg border border-slate-200 dark:border-white/15 bg-transparent hover:bg-slate-100/60 dark:hover:bg-white/5 text-xs font-semibold text-slate-700 dark:text-zinc-200 inline-flex items-center gap-2 transition cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            {showVerifier ? 'Hide Verification Lookup' : 'Verify Credential ID'}
+          </button>
+        </div>
       </div>
 
       {/* Status Notice */}
@@ -983,15 +1202,25 @@ export const CertificateGenerator: React.FC<CertificateGeneratorProps> = ({
                   Students who cleared all milestones or received completion sign-off appear here automatically.
                 </p>
               </div>
-              <div className="relative w-full sm:w-64">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={registrySearch}
-                  onChange={(e) => setRegistrySearch(e.target.value)}
-                  placeholder="Search student, course, ID..."
-                  className="w-full pl-9 pr-3 py-1.5 text-xs border border-slate-300 dark:border-white/15 rounded-lg bg-transparent text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500/40"
-                />
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative w-full sm:w-64">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={registrySearch}
+                    onChange={(e) => setRegistrySearch(e.target.value)}
+                    placeholder="Search student, course, ID..."
+                    className="w-full pl-9 pr-3 py-1.5 text-xs border border-slate-300 dark:border-white/15 rounded-lg bg-transparent text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500/40"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={handleExportCertificatesCsv}
+                  className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-white/15 text-xs font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-100/60 dark:hover:bg-white/5 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                  Export CSV
+                </button>
               </div>
             </div>
 
@@ -1138,6 +1367,232 @@ export const CertificateGenerator: React.FC<CertificateGeneratorProps> = ({
               </table>
             </div>
           </div>
+
+          {/* Verified Admin-only Staff Write Access Allowlist (/staff/{uid}) */}
+          {isVerifiedSuperAdmin && showStaffAllowlist && (
+            <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-transparent p-4 sm:p-5 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                    <Lock className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                    <span>Authorized Staff Access Allowlist ({staffEntries.length})</span>
+                  </h2>
+                  <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
+                    Only listed faculty and sub-admin Google Sign-In UIDs can issue certificates or edit courses under the tightened database rules.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={staffLoading}
+                  onClick={loadStaffAllowlist}
+                  className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-white/15 text-xs font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-100/60 dark:hover:bg-white/5 inline-flex items-center gap-1.5 cursor-pointer self-start"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${staffLoading ? 'animate-spin' : ''}`} />
+                  Refresh
+                </button>
+              </div>
+
+              <form onSubmit={handleAddStaffEntry} className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+                <input
+                  type="text"
+                  required
+                  value={newStaffUid}
+                  onChange={(e) => setNewStaffUid(e.target.value)}
+                  placeholder="Firebase Auth UID"
+                  className="px-3 py-2 text-xs font-mono border border-slate-300 dark:border-white/15 rounded-lg bg-transparent text-slate-900 dark:text-white"
+                />
+                <input
+                  type="text"
+                  value={newStaffLabel}
+                  onChange={(e) => setNewStaffLabel(e.target.value)}
+                  placeholder="Name (optional)"
+                  className="px-3 py-2 text-xs border border-slate-300 dark:border-white/15 rounded-lg bg-transparent text-slate-900 dark:text-white"
+                />
+                <select
+                  value={newStaffRole}
+                  onChange={(e) => setNewStaffRole(e.target.value as 'instructor' | 'sub-admin')}
+                  className="px-3 py-2 text-xs border border-slate-300 dark:border-white/15 rounded-lg bg-white dark:bg-zinc-900 text-slate-900 dark:text-white"
+                >
+                  <option value="instructor">Instructor</option>
+                  <option value="sub-admin">Sub-Admin</option>
+                </select>
+                <button
+                  type="submit"
+                  className="px-3 py-2 rounded-lg bg-slate-900 hover:bg-black dark:bg-white dark:hover:bg-zinc-200 text-white dark:text-slate-900 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Authorize Staff
+                </button>
+              </form>
+
+              {staffEntries.length > 0 && (
+                <div className="divide-y divide-slate-200/70 dark:divide-white/10 border-t border-slate-200/70 dark:border-white/10">
+                  {staffEntries.map((entry) => (
+                    <div key={entry.uid} className="py-2.5 flex items-center justify-between gap-3 text-xs">
+                      <div className="min-w-0">
+                        <span className="font-semibold text-slate-900 dark:text-white">
+                          {entry.label || entry.email || 'Authorized Staff'}
+                        </span>
+                        <span className="ml-2 uppercase text-[10px] font-bold text-amber-700 dark:text-amber-400">
+                          {entry.role}
+                        </span>
+                        <span className="block font-mono text-[11px] text-slate-500 dark:text-zinc-400 truncate">
+                          {entry.uid}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveStaffEntry(entry.uid)}
+                        className="p-1.5 rounded-md border border-slate-200 dark:border-white/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer shrink-0"
+                        title="Revoke write access"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Admin-only Certificate Verification History Log */}
+          {isAdmin && showVerifyLogs && (
+            <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-transparent overflow-hidden">
+              <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                    <History className="w-4 h-4 text-sky-600 dark:text-sky-400" />
+                    <span>Verification History Log ({verifyLogs.length})</span>
+                  </h2>
+                  <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
+                    Audit trail of recent public and staff certificate verification lookups.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <div className="relative w-full sm:w-56">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={verifyLogsSearch}
+                      onChange={(e) => setVerifyLogsSearch(e.target.value)}
+                      placeholder="Filter cert NO. or status..."
+                      className="w-full pl-8 pr-3 py-1.5 text-xs border border-slate-300 dark:border-white/15 rounded-lg bg-transparent text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-sky-500/40"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleExportVerifyLogsCsv}
+                    className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-white/15 text-xs font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-100/60 dark:hover:bg-white/5 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                  >
+                    <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                    Export CSV
+                  </button>
+                  <button
+                    type="button"
+                    disabled={verifyLogsLoading}
+                    onClick={loadVerifyLogs}
+                    className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-white/15 text-xs font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-100/60 dark:hover:bg-white/5 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${verifyLogsLoading ? 'animate-spin' : ''}`} />
+                    Refresh
+                  </button>
+                </div>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse min-w-[700px]">
+                  <thead>
+                    <tr className="border-b border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-500 dark:text-zinc-400">
+                      <th className="px-4 py-3">Timestamp</th>
+                      <th className="px-4 py-3">Certificate NO.</th>
+                      <th className="px-4 py-3">Recipient & Course</th>
+                      <th className="px-4 py-3">Method</th>
+                      <th className="px-4 py-3">Result</th>
+                      <th className="px-4 py-3">Checked By</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {verifyLogsLoading ? (
+                      <tr>
+                        <td colSpan={6} className="py-10 text-center text-xs text-slate-500 dark:text-zinc-400">
+                          Loading verification history...
+                        </td>
+                      </tr>
+                    ) : (() => {
+                      const q = verifyLogsSearch.trim().toLowerCase();
+                      const filtered = q
+                        ? verifyLogs.filter(
+                            (l) =>
+                              l.certificateNumber.toLowerCase().includes(q) ||
+                              (l.studentName || '').toLowerCase().includes(q) ||
+                              (l.courseName || '').toLowerCase().includes(q) ||
+                              l.status.toLowerCase().includes(q) ||
+                              l.verifierLabel.toLowerCase().includes(q)
+                          )
+                        : verifyLogs;
+                      if (filtered.length === 0) {
+                        return (
+                          <tr>
+                            <td colSpan={6} className="py-10 text-center text-xs text-slate-500 dark:text-zinc-400">
+                              No verification checks recorded yet. Lookups on the public Verify page appear here automatically.
+                            </td>
+                          </tr>
+                        );
+                      }
+                      return filtered.map((entry) => (
+                        <tr
+                          key={entry.id}
+                          className="border-b border-slate-200/70 dark:border-white/10 text-xs"
+                        >
+                          <td className="px-4 py-3 text-slate-600 dark:text-zinc-400 tabular-nums whitespace-nowrap">
+                            {new Date(entry.verifiedAt).toLocaleString()}
+                          </td>
+                          <td className="px-4 py-3 font-mono text-[11px] text-slate-800 dark:text-zinc-200">
+                            {entry.certificateNumber}
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="font-medium text-slate-800 dark:text-zinc-200">
+                              {entry.studentName || '—'}
+                            </div>
+                            {entry.courseName && (
+                              <div className="text-[11px] text-slate-500 dark:text-zinc-400">
+                                {entry.courseName}
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-4 py-3 uppercase text-[11px] font-semibold text-slate-600 dark:text-zinc-400">
+                            {entry.method === 'qr'
+                              ? 'QR Scan'
+                              : entry.method === 'link'
+                              ? 'Direct Link'
+                              : 'Manual'}
+                          </td>
+                          <td className="px-4 py-3">
+                            <span
+                              className={`font-semibold ${
+                                entry.status === 'verified'
+                                  ? 'text-emerald-700 dark:text-emerald-400'
+                                  : 'text-rose-600 dark:text-rose-400'
+                              }`}
+                            >
+                              {entry.status === 'verified'
+                                ? 'Verified'
+                                : entry.status === 'revoked'
+                                ? 'Revoked'
+                                : 'Not Found'}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 text-slate-600 dark:text-zinc-400">
+                            {entry.verifierLabel}
+                          </td>
+                        </tr>
+                      ));
+                    })()}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
         </div>
       )}
 

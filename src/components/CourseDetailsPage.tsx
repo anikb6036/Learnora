@@ -4,12 +4,13 @@ import {
   Award, Users, Calendar, HelpCircle, Play, 
   ChevronDown, ChevronUp, Layers, Briefcase, GraduationCap 
 } from 'lucide-react';
-import { Course } from '../types';
+import { Course, UserAccount } from '../types';
 import { getCoursePrerequisiteMeta } from '../utils/prerequisiteUtils';
 
 interface CourseDetailsPageProps {
   courseId: string;
   courses: Course[];
+  users?: UserAccount[];
   onBack: () => void;
   onEnroll: (course: Course) => void;
   isDark?: boolean;
@@ -132,7 +133,7 @@ const PROGRAM_PROFILES: Record<string, Partial<Course>> = {
   }
 };
 
-export default function CourseDetailsPage({ courseId, courses, onBack, onEnroll, isDark }: CourseDetailsPageProps) {
+export default function CourseDetailsPage({ courseId, courses, users = [], onBack, onEnroll, isDark }: CourseDetailsPageProps) {
   const normalizedSlug = courseId ? decodeURIComponent(courseId).toLowerCase().trim() : '';
   const profileMatch = PROGRAM_PROFILES[normalizedSlug];
 
@@ -140,9 +141,28 @@ export default function CourseDetailsPage({ courseId, courses, onBack, onEnroll,
     c => c.id === courseId || c.code === courseId || c.name.toLowerCase() === normalizedSlug || c.code?.toLowerCase() === normalizedSlug
   );
 
-  const selectedCourse: Course = profileMatch 
-    ? ({ ...courses[0], ...profileMatch } as Course)
-    : matchedFromCourses || courses[0];
+  // Always prefer real published courses over static fallback profiles
+  const selectedCourse: Course | undefined = matchedFromCourses
+    ? matchedFromCourses
+    : profileMatch
+    ? ({ ...profileMatch } as Course)
+    : undefined;
+
+  const enrolledCount = selectedCourse
+    ? users.filter(u => {
+        if (u.role !== 'student') return false;
+        const uCourse = (u.course || '').trim().toLowerCase();
+        const uBatch = (u.batch || '').trim().toLowerCase();
+        const cName = (selectedCourse.name || '').trim().toLowerCase();
+        const cCode = (selectedCourse.code || '').trim().toLowerCase();
+        const cBatch = (selectedCourse.batchNumber || '').trim().toLowerCase();
+        return (
+          (cName && uCourse === cName) ||
+          (cCode && uCourse === cCode) ||
+          (cBatch && (uBatch === cBatch || uBatch === `batch ${cBatch}`))
+        );
+      }).length
+    : 0;
 
   const [expandedSyllabusIdx, setExpandedSyllabusIdx] = useState<number | null>(0);
 
@@ -224,30 +244,12 @@ export default function CourseDetailsPage({ courseId, courses, onBack, onEnroll,
             <span className="px-3 py-1 bg-transparent border border-indigo-200/60 dark:border-indigo-500/20 text-indigo-700 dark:text-indigo-400 font-bold text-xs rounded-lg uppercase tracking-wider">
               {selectedCourse.code || 'COHORT_REG'}
             </span>
-            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-zinc-200">
-              <span className="inline-flex items-center gap-0.5" aria-label="Rated 4.9 out of 5 stars">
-                {[0, 1, 2, 3, 4].map((idx) => (
-                  <svg
-                    key={idx}
-                    viewBox="0 0 24 24"
-                    className="w-4 h-4 shrink-0"
-                    aria-hidden="true"
-                  >
-                    <polygon
-                      points="12,1.8 15.1,8.1 22,9.1 17,14 18.2,20.9 12,17.6 5.8,20.9 7,14 2,9.1 8.9,8.1"
-                      fill={idx < 4 ? '#FF5500' : 'none'}
-                      stroke="#FF5500"
-                      strokeWidth="1.75"
-                      strokeLinejoin="miter"
-                    />
-                  </svg>
-                ))}
-              </span>
-              <span className="text-[#FF5500] dark:text-[#FF6B2B]">4.9 / 5.0 Rating</span>
-            </span>
             <span className="text-slate-400 text-xs">•</span>
-            <span className="text-xs text-slate-500 dark:text-zinc-400 font-medium flex items-center gap-1">
-              <Users className="w-3.5 h-3.5" /> 120+ Enrolled Students
+            <span className="text-xs text-slate-600 dark:text-zinc-300 font-medium flex items-center gap-1.5 tabular-nums">
+              <Users className="w-3.5 h-3.5" />
+              {enrolledCount > 0
+                ? `${enrolledCount} Enrolled ${enrolledCount === 1 ? 'Student' : 'Students'}`
+                : 'New Cohort — Open for Enrollment'}
             </span>
           </div>
 
@@ -255,7 +257,7 @@ export default function CourseDetailsPage({ courseId, courses, onBack, onEnroll,
             {selectedCourse.name}
           </h1>
 
-          <p className="text-sm sm:text-base text-slate-600 dark:text-zinc-400 max-w-4xl leading-relaxed font-normal">
+          <p className="text-sm sm:text-base text-slate-600 dark:text-zinc-400 max-w-4xl leading-relaxed font-normal whitespace-pre-wrap break-words">
             {selectedCourse.description || "A comprehensive, industry-aligned career program structured with live interactive sessions, proctored evaluations, continuous project milestones, and dedicated 1-on-1 mentorship."}
           </p>
         </div>
@@ -346,7 +348,7 @@ export default function CourseDetailsPage({ courseId, courses, onBack, onEnroll,
 
                       {isOpen && (
                         <div className="px-5 pb-5 pt-1 border-t border-slate-200/60 dark:border-zinc-700/40 text-sm text-slate-600 dark:text-zinc-300 leading-relaxed space-y-3 animate-fadeIn">
-                          <p className="text-xs sm:text-sm">{step.desc || step.description}</p>
+                          <p className="text-xs sm:text-sm whitespace-pre-wrap break-words">{step.desc || step.description}</p>
                           <div className="flex flex-wrap items-center gap-2 pt-2">
                             <span className="px-2.5 py-1 bg-transparent border border-slate-200 dark:border-zinc-700 text-[11px] font-bold rounded-lg text-slate-700 dark:text-zinc-300">
                               ✓ Live Lecture & Notes

@@ -2,32 +2,111 @@
   "entities": {
     "User": {
       "title": "User",
-      "description": "Represents a user (admin, student, instructor).",
+      "description": "Represents a user profile scoped to its owner (admin, sub-admin, student, instructor).",
       "type": "object",
       "properties": {
-        "name": { "type": "string" },
-        "email": { "type": "string" },
-        "role": { "type": "string" },
-        "phone": { "type": "string" }
-      }
+        "name": { "type": "string", "maxLength": 160 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "role": { "type": "string", "enum": ["admin", "sub-admin", "instructor", "student"] },
+        "phone": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["name", "role"]
+    },
+    "StaffAccess": {
+      "title": "StaffAccess",
+      "description": "Admin-managed allowlist granting faculty and sub-admin Firebase Auth UIDs write access to protected records.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 120, "pattern": "^[A-Za-z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["admin", "sub-admin", "instructor"] },
+        "label": { "type": "string", "maxLength": 160 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "addedAt": { "type": "string", "minLength": 4, "maxLength": 64 },
+        "addedBy": { "type": "string", "maxLength": 160 }
+      },
+      "required": ["uid", "role", "addedAt"]
     },
     "Course": {
       "title": "Course",
-      "description": "A course at the coaching center",
+      "description": "Public course catalog entry at Learnora.",
       "type": "object",
       "properties": {
-        "title": { "type": "string" }
+        "title": { "type": "string", "maxLength": 200 },
+        "name": { "type": "string", "maxLength": 200 }
       }
+    },
+    "CertificateVerification": {
+      "title": "CertificateVerification",
+      "description": "Privacy-safe public certificate verification record keyed by normalized Certificate Number. Explicitly excludes studentId, studentUniversalId, studentEmail, finalScore, and issuedById.",
+      "type": "object",
+      "properties": {
+        "certificateNumber": { "type": "string", "minLength": 4, "maxLength": 80, "pattern": "^[A-Za-z0-9\\-_]+$" },
+        "studentName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "courseName": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "courseCode": { "type": "string", "maxLength": 60 },
+        "batchName": { "type": "string", "maxLength": 80 },
+        "durationLabel": { "type": "string", "maxLength": 80 },
+        "instructorName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "directorName": { "type": "string", "maxLength": 160 },
+        "completionDate": { "type": "string", "minLength": 4, "maxLength": 32 },
+        "templateStyle": { "type": "string", "enum": ["classic-ivory", "academic-navy", "obsidian-gold", "royal-ribbon"] },
+        "revoked": { "type": "boolean" },
+        "issuedAt": { "type": "string", "minLength": 4, "maxLength": 64 },
+        "issuedByName": { "type": "string", "maxLength": 160 }
+      },
+      "required": ["certificateNumber", "studentName", "courseName", "instructorName", "completionDate", "revoked", "issuedAt"]
+    },
+    "CertificateVerifyLog": {
+      "title": "CertificateVerifyLog",
+      "description": "Append-only audit log entry recorded whenever someone verifies a certificate number.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 4, "maxLength": 100, "pattern": "^[A-Za-z0-9\\-_]+$" },
+        "certificateNumber": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "studentName": { "type": "string", "maxLength": 160 },
+        "courseName": { "type": "string", "maxLength": 200 },
+        "status": { "type": "string", "enum": ["verified", "revoked", "not_found"] },
+        "method": { "type": "string", "enum": ["manual", "qr", "link"] },
+        "verifiedAt": { "type": "string", "minLength": 4, "maxLength": 64 },
+        "verifierLabel": { "type": "string", "minLength": 1, "maxLength": 120 }
+      },
+      "required": ["id", "certificateNumber", "status", "method", "verifiedAt", "verifierLabel"]
+    },
+    "AppState": {
+      "title": "AppState",
+      "description": "Synchronized application state document stored under allowlisted keys.",
+      "type": "object",
+      "properties": {
+        "data": { "description": "JSON state payload" },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["data"]
     }
   },
   "firestore": {
-    "users": {
-        "schema": "User",
-        "description": "All system users"
+    "/staff/{uid}": {
+      "schema": { "$ref": "StaffAccess" },
+      "description": "Admin-managed allowlist of faculty and sub-admin Firebase Auth UIDs."
     },
-    "courses": {
-        "schema": "Course",
-        "description": "Available courses"
+    "/certificate_verifications/{certNumber}": {
+      "schema": { "$ref": "CertificateVerification" },
+      "description": "Public single-document lookup for verifying issued certificates without exposing PII or scores."
+    },
+    "/certificate_verify_logs/{logId}": {
+      "schema": { "$ref": "CertificateVerifyLog" },
+      "description": "Append-only audit log of certificate verification checks; readable only by allowlisted staff or admin."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "User" },
+      "description": "User profiles isolated per authenticated owner."
+    },
+    "/courses/{courseId}": {
+      "schema": { "$ref": "Course" },
+      "description": "Public course catalog entries."
+    },
+    "/app_state/{stateId}": {
+      "schema": { "$ref": "AppState" },
+      "description": "Application state blobs gated by key allowlist, authentication, and staff role checks."
     }
   }
 }

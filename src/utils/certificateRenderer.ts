@@ -391,9 +391,9 @@ const drawSeal = (
 
 export const buildVerifyUrl = (certificateNumber: string): string => {
   if (typeof window !== 'undefined' && window.location?.origin) {
-    return `${window.location.origin}/certificates?verify=${encodeURIComponent(certificateNumber)}`;
+    return `${window.location.origin}/verify?code=${encodeURIComponent(certificateNumber)}`;
   }
-  return `https://learnora.in/certificates?verify=${encodeURIComponent(certificateNumber)}`;
+  return `https://learnora.in/verify?code=${encodeURIComponent(certificateNumber)}`;
 };
 
 const drawTrackedCenteredText = (

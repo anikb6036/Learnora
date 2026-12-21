@@ -9,6 +9,7 @@ import { UserAccount, ClassSchedule, StudentBatch, Course, MasterCourse, Progres
 import { Calendar, Clock, MapPin, Users, Plus, CheckCircle, Ban, Filter, Search, User, Trash2, GraduationCap, Sparkles, Pencil, Download, BookOpen, GitBranch, GitCommit, X, Image as ImageIcon, Upload, Video, ExternalLink, Settings, CreditCard, Repeat, FileText, Award, ShieldCheck, Check, UserCheck, ChevronDown } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { MODAL_BACKDROP_MOTION, MODAL_SPRING_MOTION } from '../utils/modalMotion';
+import { authFetch } from '../utils/authFetch';
 import GoogleSignInButton from './GoogleSignInButton';
 import ClassNotesModal from './ClassNotesModal';
 import AdmissionExamBuilderModal from './AdmissionExamBuilderModal';
@@ -440,7 +441,7 @@ export default function ScheduleManager({
     setAiInfo(null);
 
     try {
-      const response = await fetch("/api/generate-course-data", {
+      const response = await authFetch("/api/generate-course-data", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -2669,7 +2670,7 @@ export default function ScheduleManager({
                                     )}
                                   </span>
                                 </div>
-                                <p className="text-sm text-slate-500 dark:text-zinc-400 leading-relaxed mt-1">{linked.description}</p>
+                                <p className="text-sm text-slate-500 dark:text-zinc-400 leading-relaxed mt-1 whitespace-pre-wrap break-words">{linked.description}</p>
                               </div>
 
                               {/* Linked Admission Exam Summary */}
@@ -2716,7 +2717,7 @@ export default function ScheduleManager({
                                               <div className="text-sm font-bold text-slate-800 dark:text-zinc-200">
                                                 {rm.title.toLowerCase().startsWith("month") || rm.title.toLowerCase().startsWith("week") ? rm.title : `${singleUnitLabel} ${rm.month}: ${rm.title}`}
                                               </div>
-                                              <div className="text-xs text-slate-600 dark:text-zinc-400 mt-1 leading-snug">{rm.description}</div>
+                                              <div className="text-xs text-slate-600 dark:text-zinc-400 mt-1 leading-snug whitespace-pre-wrap break-words">{rm.description}</div>
                                             </div>
                                           ))
                                         ) : (

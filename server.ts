@@ -1,9 +1,47 @@
 import express from "express";
 import http from "http";
 import path from "path";
+import fs from "fs";
 import dotenv from 'dotenv';
+import { getApp, getApps, initializeApp } from "firebase-admin/app";
+import { getAuth, type DecodedIdToken } from "firebase-admin/auth";
 
 dotenv.config();
+
+// Initialize Firebase Admin for stateless ID token verification only (needs no IAM role)
+let firebaseProjectId = process.env.FIREBASE_PROJECT_ID || "";
+try {
+  const cfgPath = path.resolve(process.cwd(), "firebase-applet-config.json");
+  if (!firebaseProjectId && fs.existsSync(cfgPath)) {
+    const parsedCfg = JSON.parse(fs.readFileSync(cfgPath, "utf8"));
+    if (typeof parsedCfg.projectId === "string") {
+      firebaseProjectId = parsedCfg.projectId;
+    }
+  }
+} catch {
+  // Ignore missing config fallback
+}
+
+const adminApp = getApps().length
+  ? getApp()
+  : firebaseProjectId
+  ? initializeApp({ projectId: firebaseProjectId })
+  : null;
+
+const verifyFirebaseBearerToken = async (
+  req: express.Request
+): Promise<DecodedIdToken | null> => {
+  if (!adminApp) return null;
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith("Bearer ")) return null;
+  const idToken = authHeader.slice(7).trim();
+  if (!idToken) return null;
+  try {
+    return await getAuth(adminApp).verifyIdToken(idToken);
+  } catch {
+    return null;
+  }
+};
 
 // Simple in-memory store for OTPs (In production, use Redis or a DB)
 const otpStore: Record<string, { code: string, expiresAt: number, attempts: number, lastSentAt: number }> = {};
@@ -712,6 +750,10 @@ async function startServer() {
 
   // Gemini AI Route to Generate Course Description & Roadmap
   app.post("/api/generate-course-data", generateCourseLimiter, async (req, res) => {
+    const verifiedCaller = await verifyFirebaseBearerToken(req);
+    if (!verifiedCaller) {
+      return res.status(401).json({ error: "Please sign in with Google to generate course roadmaps." });
+    }
     const { courseName, durationMonths } = req.body;
     if (!courseName || typeof courseName !== 'string') {
       return res.status(400).json({ error: "courseName is required and must be a string." });
@@ -844,20 +886,25 @@ async function startServer() {
 
   app.post("/api/razorpay/create-order", paymentLimiter, async (req, res) => {
     try {
+      const verifiedCaller = await verifyFirebaseBearerToken(req);
+      if (!verifiedCaller) {
+        return res.status(401).json({ error: "Please sign in with Google before initiating payment." });
+      }
       const { amount } = req.body;
-      if (!amount) {
-        return res.status(400).json({ error: "Amount is required" });
+      const numericAmount = Number(amount);
+      if (!Number.isFinite(numericAmount) || numericAmount <= 0 || numericAmount > 1000000) {
+        return res.status(400).json({ error: "A valid payment amount is required." });
       }
 
-      const key_id = cleanEnv(process.env.RAZORPAY_KEY_ID) || "rzp_live_T4e7WuxNwDgNEt";
-      const key_secret = cleanEnv(process.env.RAZORPAY_KEY_SECRET) || "JF09JxiNEWmMlqmZweW1i0X";
+      const key_id = cleanEnv(process.env.RAZORPAY_KEY_ID);
+      const key_secret = cleanEnv(process.env.RAZORPAY_KEY_SECRET);
 
       if (!key_id || !key_secret) {
-        return res.status(500).json({ error: "Razorpay credentials are not configured." });
+        return res.status(503).json({ error: "Payment gateway is not configured on the server." });
       }
 
       // Convert amount to paise safely
-      const amountInPaise = Math.round(Number(amount) * 100);
+      const amountInPaise = Math.round(numericAmount * 100);
 
       const orderData = {
         amount: amountInPaise,
@@ -903,7 +950,7 @@ async function startServer() {
   });
 
   app.post("/api/send-email", emailLimiter, async (req, res) => {
-    const { to, subject, text, html, recaptchaToken, challengeToken, challengeAnswer, secondaryEmail, systemBypassKey } = req.body;
+    const { to, subject, text, html, recaptchaToken, challengeToken, challengeAnswer, secondaryEmail } = req.body;
     
     // 1. Honeypot check to block automated script spam
     if (secondaryEmail) {
@@ -952,11 +999,11 @@ async function startServer() {
     }
 
     const email = to; // for backwards compat in logging
-    const isSystemBypass = systemBypassKey === 'learnora_internal_dispatch_secure_v1';
+    const verifiedCaller = await verifyFirebaseBearerToken(req);
 
-    // 2. Enforce Human Verification Challenge (reCAPTCHA or math challenge fallback)
-    if (isSystemBypass) {
-      console.log(`[Email Dispatch] Trusted internal system bypass applied for dispatch to ${to}`);
+    // 2. Enforce Verified Sign-In Token OR Human Verification Challenge (reCAPTCHA / math challenge)
+    if (verifiedCaller) {
+      console.log(`[Email Dispatch] Verified signed-in dispatch to ${to}`);
     } else if (recaptchaToken) {
       const isVerified = await verifyRecaptcha(recaptchaToken);
       if (!isVerified) {
