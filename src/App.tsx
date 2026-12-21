@@ -5200,7 +5200,7 @@ function AppContent() {
         )
       ) : (
         /* Core UI Application Shell */
-        <div className="h-screen flex flex-col md:flex-row relative z-0 overflow-hidden font-sans bg-white dark:bg-[#070708]">
+        <div className="h-dvh flex flex-col md:flex-row relative z-0 overflow-hidden font-sans bg-white dark:bg-[#070708]">
 
           
           {/* Mobile Top Bar (Logo + Install + Role Pill, no hamburger menu) */}
@@ -8010,7 +8010,7 @@ function AppContent() {
             return (
               <nav
                 aria-label="Mobile Navigation"
-                className="fixed bottom-3 left-3 right-3 z-40 md:hidden bg-white/95 dark:bg-[#141416]/95 backdrop-blur-md rounded-[26px] border border-slate-200/80 dark:border-white/10 shadow-[0_10px_32px_rgba(15,23,42,0.08)] px-2 py-2"
+                className="fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] left-3 right-3 z-40 md:hidden bg-white/80 dark:bg-[#141416]/80 backdrop-blur-md rounded-[26px] border border-slate-200/80 dark:border-white/10 shadow-[0_10px_32px_rgba(15,23,42,0.08)] px-2 py-2"
               >
                 <div className={`grid ${navItems.length === 2 ? 'grid-cols-2' : 'grid-cols-5'} items-center`}>
                   {navItems.map((item) => {
