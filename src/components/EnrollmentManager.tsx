@@ -39,6 +39,39 @@ interface EnrollmentManagerProps {
   onImpersonateStudent?: (student: UserAccount) => void;
 }
 
+function ProfileAvatar({ name, src }: { name: string; src?: string }) {
+  const [failed, setFailed] = useState(false);
+  const initial = (name || '?').trim().charAt(0).toUpperCase();
+
+  if (src && !failed) {
+    return (
+      <img
+        src={src}
+        alt={name}
+        onError={() => setFailed(true)}
+        referrerPolicy="no-referrer"
+        className="w-8 h-8 rounded-full object-cover border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-zinc-900 shrink-0"
+      />
+    );
+  }
+
+  return (
+    <div
+      aria-hidden="true"
+      className="w-8 h-8 rounded-full border border-slate-200 dark:border-white/10 bg-[#F2F0EA] dark:bg-zinc-800 text-slate-700 dark:text-zinc-200 flex items-center justify-center text-[12px] font-semibold shrink-0"
+    >
+      {initial}
+    </div>
+  );
+}
+
+function formatJoinedLabel(dateStr?: string): string {
+  if (!dateStr) return '—';
+  const joined = new Date(dateStr);
+  if (isNaN(joined.getTime())) return '—';
+  return joined.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
 export default function EnrollmentManager({
   currentUser,
   students,
@@ -383,381 +416,329 @@ export default function EnrollmentManager({
 
   return (
     <div className="space-y-6">
-      {/* Metrics Row */}
-      {currentUser.role !== 'student' && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {/* Card 1: Total Enrolled */}
-          <div className="relative overflow-hidden bg-white dark:bg-[#09090b] rounded-2xl border border-slate-200/60 dark:border-white/5 p-6 transition-all duration-200 hover:shadow-md group">
-            <div className="absolute top-0 right-0 w-24 h-24 bg-indigo-500/5 rounded-full -mr-6 -mt-6 transition-transform duration-300 group-hover:scale-110" />
-            <div className="flex justify-between items-start">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-zinc-500 font-sans">Total Enrolled</p>
-                <p className="text-4xl font-extrabold text-slate-900 dark:text-white mt-2.5 tracking-tight font-sans">
+      {/* Metrics Summary Strip */}
+      {currentUser.role !== 'student' && (() => {
+        const unassignedCount = students.filter(
+          s => !s.assignedInstructorId || !instructors.some(i => i.id === s.assignedInstructorId)
+        ).length;
+        const avgClasses =
+          students.length > 0
+            ? (students.reduce((acc, s) => acc + getEnrolledClasses(s.id).length, 0) / students.length).toFixed(1)
+            : '0.0';
+
+        return (
+          <div className="bg-white dark:bg-[#09090b] border border-slate-200 dark:border-white/10 rounded-md overflow-hidden">
+            <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-slate-200 dark:divide-white/10">
+              <div className="px-6 py-5">
+                <p className="text-[13px] font-medium text-slate-600 dark:text-zinc-400">
+                  Total enrolled students
+                </p>
+                <p className="text-[32px] font-bold text-slate-900 dark:text-white mt-1 leading-tight tabular-nums font-[Georgia,'Times_New_Roman',serif]">
                   {students.length}
                 </p>
-              </div>
-              <div className="p-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/30 text-indigo-600 dark:text-indigo-400">
-                <Users className="w-5 h-5" />
-              </div>
-            </div>
-            <div className="mt-4 pt-4 border-t border-slate-100 dark:border-white/5 flex items-center gap-1.5 text-xs font-medium text-indigo-600 dark:text-indigo-400">
-              <span>Durable Cloud Sync Active</span>
-            </div>
-          </div>
-
-          {/* Card 2: No Primary Mentor Assigned */}
-          <div className="relative overflow-hidden bg-white dark:bg-[#09090b] rounded-2xl border border-slate-200/60 dark:border-white/5 p-6 transition-all duration-200 hover:shadow-md group">
-            <div className="absolute top-0 right-0 w-24 h-24 bg-amber-500/5 rounded-full -mr-6 -mt-6 transition-transform duration-300 group-hover:scale-110" />
-            <div className="flex justify-between items-start">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-zinc-500 font-sans font-sans">Pending Mentor Assignment</p>
-                <p className="text-4xl font-extrabold text-slate-900 dark:text-white mt-2.5 tracking-tight font-sans">
-                  {students.filter(s => !s.assignedInstructorId || !instructors.some(i => i.id === s.assignedInstructorId)).length}
+                <p className="text-[12px] text-slate-500 dark:text-zinc-500 mt-1.5">
+                  Registered across all batches
                 </p>
               </div>
-              <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 text-amber-600 dark:text-amber-400">
-                <UserX className="w-5 h-5" />
-              </div>
-            </div>
-            <div className="mt-4 pt-4 border-t border-slate-100 dark:border-white/5 flex items-center gap-1.5 text-xs text-slate-500 dark:text-zinc-400 font-medium">
-              <ShieldAlert className="w-3.5 h-3.5 text-amber-500 flex-shrink-0" />
-              <span>Requires administrator review</span>
-            </div>
-          </div>
 
-          {/* Card 3: Average Courses / Student */}
-          <div className="relative overflow-hidden bg-white dark:bg-[#09090b] rounded-2xl border border-slate-200/60 dark:border-white/5 p-6 transition-all duration-200 hover:shadow-md group">
-            <div className="absolute top-0 right-0 w-24 h-24 bg-emerald-500/5 rounded-full -mr-6 -mt-6 transition-transform duration-300 group-hover:scale-110" />
-            <div className="flex justify-between items-start">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-zinc-500 font-sans">Average Classes / Student</p>
-                <p className="text-4xl font-extrabold text-slate-900 dark:text-white mt-2.5 tracking-tight font-sans">
-                  {students.length > 0
-                    ? (students.reduce((acc, s) => acc + getEnrolledClasses(s.id).length, 0) / students.length).toFixed(1)
-                    : '0.0'}
+              <div className="px-6 py-5">
+                <p className="text-[13px] font-medium text-slate-600 dark:text-zinc-400">
+                  Pending mentor assignment
+                </p>
+                <p className="text-[32px] font-bold text-slate-900 dark:text-white mt-1 leading-tight tabular-nums font-[Georgia,'Times_New_Roman',serif]">
+                  {unassignedCount}
+                </p>
+                <p className="text-[12px] text-slate-500 dark:text-zinc-500 mt-1.5">
+                  {unassignedCount > 0 ? 'Needs an instructor assigned' : 'All students have an instructor'}
                 </p>
               </div>
-              <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-[#062016] text-emerald-600 dark:text-emerald-400">
-                <BookOpen className="w-5 h-5" />
+
+              <div className="px-6 py-5">
+                <p className="text-[13px] font-medium text-slate-600 dark:text-zinc-400">
+                  Average classes per student
+                </p>
+                <p className="text-[32px] font-bold text-slate-900 dark:text-white mt-1 leading-tight tabular-nums font-[Georgia,'Times_New_Roman',serif]">
+                  {avgClasses}
+                </p>
+                <p className="text-[12px] text-slate-500 dark:text-zinc-500 mt-1.5">
+                  Based on active class schedules
+                </p>
               </div>
             </div>
-            <div className="mt-4 pt-4 border-t border-slate-100 dark:border-white/5 flex items-center gap-1.5 text-xs text-slate-500 dark:text-zinc-400 font-medium">
-              <span>Active course curriculums</span>
-            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
-      {['admin', 'sub-admin'].includes(currentUser.role) && (
-        <div className="p-6 md:p-8 rounded-3xl border border-slate-200/80 dark:border-white/10 bg-gradient-to-b from-slate-50/50 to-white dark:from-[#09090b] dark:to-[#070708] shadow-xs mb-6">
-          <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
-            <div>
-              <div className="flex items-center gap-2.5 font-sans">
-                <h3 className="text-lg font-bold text-slate-900 dark:text-white">
-                  Fast Student Admissions
+      {['admin', 'sub-admin'].includes(currentUser.role) && (() => {
+        const pendingRequests = registrationRequests.filter(r => r.status === 'pending');
+
+        return (
+          <section className="bg-white dark:bg-[#09090b] border border-slate-200 dark:border-white/10 rounded-md overflow-hidden mb-6">
+            <div className="px-6 py-4 border-b border-slate-200 dark:border-white/10 bg-[#F7F6F2] dark:bg-white/[0.02] flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
+              <div>
+                <h3 className="text-[19px] font-bold text-slate-900 dark:text-white font-[Georgia,'Times_New_Roman',serif]">
+                  Student Admission Requests
                 </h3>
-                {registrationRequests.filter(r => r.status === 'pending').length > 0 && (
-                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 animate-pulse">
-                    {registrationRequests.filter(r => r.status === 'pending').length} pending
-                  </span>
-                )}
+                <p className="text-[13px] text-slate-600 dark:text-zinc-400 mt-0.5 leading-relaxed">
+                  Review applications submitted through the public registration form. Approving an application creates the student account and sends their confirmation details.
+                </p>
               </div>
-              <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1 max-w-2xl leading-relaxed">
-                Approve or manage fast-registration requests from the public portal. Approved submissions will automatically provision secure accounts and send notification records.
-              </p>
+              <span className="text-[12px] font-semibold text-slate-600 dark:text-zinc-300 whitespace-nowrap shrink-0 tabular-nums">
+                {pendingRequests.length === 0
+                  ? '0 pending'
+                  : `${pendingRequests.length} awaiting review`}
+              </span>
             </div>
-          </div>
 
-          {registrationRequests.filter(r => r.status === 'pending').length === 0 ? (
-            <div className="py-12 px-6 text-center border border-dashed border-slate-200 dark:border-white/10 rounded-2xl bg-white/40 dark:bg-[#070708]/30">
-              <div className="w-12 h-12 rounded-full bg-slate-50 dark:bg-zinc-900 border border-slate-200/40 dark:border-white/5 flex items-center justify-center mx-auto mb-3.5 text-slate-400">
-                <Check className="w-5 h-5 text-emerald-500" />
+            {pendingRequests.length === 0 ? (
+              <div className="px-6 py-9 text-[13px] text-slate-600 dark:text-zinc-400 leading-relaxed">
+                <p className="font-semibold text-slate-800 dark:text-zinc-200">
+                  No pending applications right now.
+                </p>
+                <p className="mt-1 max-w-xl">
+                  When a new student submits the public registration form, their application details will be listed here for you to schedule an interview, decline, or approve.
+                </p>
               </div>
-              <h4 className="text-sm font-bold text-slate-900 dark:text-zinc-200 font-sans">All Registration Queues Cleared</h4>
-              <p className="text-xs text-slate-500 dark:text-zinc-550 mt-1 max-w-sm mx-auto leading-relaxed">
-                There are no pending tickets in the portal queue. External registrations will appear here in real-time.
-              </p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              {registrationRequests.filter(r => r.status === 'pending').map(req => (
-                <div
-                  key={req.id}
-                  className="p-5 rounded-2xl bg-white dark:bg-[#09090b] border border-slate-200/60 dark:border-white/5 flex flex-col justify-between gap-4 shadow-2xs hover:shadow-xs transition duration-200"
-                >
-                  <div>
-                    <div className="flex justify-between items-start gap-2 pb-3 border-b border-slate-100 dark:border-white/5">
-                      <div className="flex items-center gap-3">
-                        {req.avatarUrl ? (
-                          <img 
-                            src={req.avatarUrl} 
-                            alt={req.name} 
-                            className="w-10 h-10 rounded-full object-cover border border-slate-200 dark:border-white/10 shadow-xs flex-shrink-0"
-                            referrerPolicy="no-referrer"
-                          />
-                        ) : (
-                          <div className="w-10 h-10 rounded-full bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-white/10 flex items-center justify-center text-slate-400 dark:text-slate-500 flex-shrink-0 font-bold">
-                            <User className="w-5 h-5" />
+            ) : (
+              <div className="divide-y divide-slate-200 dark:divide-white/10">
+                {pendingRequests.map(req => {
+                  const matchedCourse = req.course
+                    ? courses.find(
+                        c =>
+                          c.name.trim().toLowerCase() === req.course!.trim().toLowerCase() &&
+                          (!req.batch || (c.batchNumber || '').trim().toLowerCase() === req.batch.trim().toLowerCase())
+                      ) || courses.find(c => c.name.trim().toLowerCase() === req.course!.trim().toLowerCase())
+                    : undefined;
+                  const requiresExam =
+                    req.requiresAdmissionExam !== undefined
+                      ? req.requiresAdmissionExam
+                      : matchedCourse?.requiresAdmissionExam !== undefined
+                      ? matchedCourse.requiresAdmissionExam
+                      : true;
+
+                  const prereqMeta = getCoursePrerequisiteMeta(req.course, req.batch, courses, masterCourses);
+                  const knownCompleted = getKnownStudentCompletedCourses(req.email, students, registrationRequests, courses);
+                  const prereqValidation = prereqMeta.hasPrerequisites
+                    ? validateStudentPrerequisites({
+                        meta: prereqMeta,
+                        declaredCompletedCourses: req.completedCourses || [],
+                        knownCompletedCourses: knownCompleted,
+                        lastQualification: req.lastQualification,
+                        prerequisiteConfirmed: req.prerequisiteVerified ?? true,
+                      })
+                    : null;
+
+                  const examSummary = !requiresExam
+                    ? 'Not required (direct enrollment)'
+                    : req.examPassed
+                    ? `Passed (${req.examScore ?? 0}%)`
+                    : typeof req.examScore === 'number'
+                    ? `Score ${req.examScore}% (below pass mark)`
+                    : 'Pending attempt';
+
+                  const interviewLabel =
+                    req.interviewStatus === 'scheduled'
+                      ? 'Scheduled'
+                      : req.interviewStatus === 'completed'
+                      ? 'Completed'
+                      : req.interviewStatus === 'cancelled'
+                      ? 'Cancelled'
+                      : 'Not scheduled';
+
+                  return (
+                    <div key={req.id} className="px-6 py-5 space-y-4">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="flex items-center gap-3">
+                          {req.avatarUrl ? (
+                            <img
+                              src={req.avatarUrl}
+                              alt={req.name}
+                              className="w-10 h-10 rounded-full object-cover border border-slate-200 dark:border-white/10 shrink-0"
+                              referrerPolicy="no-referrer"
+                            />
+                          ) : (
+                            <div className="w-10 h-10 rounded-full bg-slate-100 dark:bg-zinc-900 border border-slate-200 dark:border-white/10 flex items-center justify-center text-slate-500 dark:text-zinc-400 shrink-0 text-sm font-semibold">
+                              {(req.name || '?').slice(0, 1).toUpperCase()}
+                            </div>
+                          )}
+                          <div>
+                            <p className="text-[15px] font-bold text-slate-900 dark:text-white leading-snug">
+                              {req.name}
+                            </p>
+                            <p className="text-[12px] text-slate-500 dark:text-zinc-400 tabular-nums">
+                              Submitted {req.submittedDate} &middot; Status: <span className="font-semibold text-amber-700 dark:text-amber-400">Pending</span>
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenInterviewScheduler(req)}
+                            className="px-3 py-1.5 border border-slate-300 dark:border-white/15 bg-white dark:bg-transparent hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-zinc-200 rounded-md text-xs font-semibold cursor-pointer whitespace-nowrap"
+                          >
+                            Schedule Interview
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onRejectRequest(req.id)}
+                            className="px-3 py-1.5 border border-rose-300 dark:border-rose-900/50 bg-white dark:bg-transparent hover:bg-rose-50 dark:hover:bg-rose-950/30 text-rose-700 dark:text-rose-400 rounded-md text-xs font-semibold cursor-pointer whitespace-nowrap"
+                          >
+                            Decline
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onApproveRequest(req.id)}
+                            className="px-3.5 py-1.5 bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 rounded-md text-xs font-semibold cursor-pointer whitespace-nowrap"
+                          >
+                            Approve &amp; Enroll
+                          </button>
+                        </div>
+                      </div>
+
+                      <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-2.5 text-[13px] border-t border-slate-100 dark:border-white/5 pt-3.5">
+                        <div>
+                          <dt className="text-[11px] font-semibold text-slate-500 dark:text-zinc-500">Email</dt>
+                          <dd className="text-slate-800 dark:text-zinc-200 truncate">{req.email}</dd>
+                        </div>
+                        {req.phone && (
+                          <div>
+                            <dt className="text-[11px] font-semibold text-slate-500 dark:text-zinc-500">Phone</dt>
+                            <dd className="text-slate-800 dark:text-zinc-200 tabular-nums">{req.phone}</dd>
+                          </div>
+                        )}
+                        {req.course && (
+                          <div>
+                            <dt className="text-[11px] font-semibold text-slate-500 dark:text-zinc-500">Course</dt>
+                            <dd className="text-slate-900 dark:text-white font-semibold">{req.course}</dd>
                           </div>
                         )}
                         <div>
-                          <p className="text-sm font-bold text-slate-900 dark:text-white leading-tight font-sans">{req.name}</p>
-                          <p className="text-[10px] text-slate-400 dark:text-zinc-500 mt-0.5 font-sans">Submitted: {req.submittedDate}</p>
+                          <dt className="text-[11px] font-semibold text-slate-500 dark:text-zinc-500">Assigned Mentor</dt>
+                          <dd className="text-slate-800 dark:text-zinc-200">{getInstructorName(req.assignedInstructorId)}</dd>
                         </div>
-                      </div>
-                      <span className="text-[10px] uppercase tracking-wider font-extrabold px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 flex-shrink-0">
-                        PENDING
-                      </span>
-                    </div>
-
-                    <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-sans">
-                      <div className="flex items-center gap-2 bg-slate-50/50 dark:bg-zinc-900/30 p-2 rounded-xl border border-slate-100 dark:border-white/5">
-                        <Mail className="w-3.5 h-3.5 text-indigo-500 flex-shrink-0" />
-                        <span className="truncate text-slate-600 dark:text-zinc-300 font-medium">{req.email}</span>
-                      </div>
-                      {req.phone && (
-                        <div className="flex items-center gap-2 bg-slate-50/50 dark:bg-zinc-900/30 p-2 rounded-xl border border-slate-100 dark:border-white/5">
-                          <Phone className="w-3.5 h-3.5 text-indigo-500 flex-shrink-0" />
-                          <span className="text-slate-600 dark:text-zinc-300 font-medium">{req.phone}</span>
-                        </div>
-                      )}
-                      {req.gender && (
-                        <div className="flex items-center gap-2 bg-slate-50/50 dark:bg-zinc-900/30 p-2 rounded-xl border border-slate-100 dark:border-white/5">
-                          <User className="w-3.5 h-3.5 text-indigo-500 flex-shrink-0" />
-                          <span className="text-slate-600 dark:text-zinc-300 font-medium">Gender: <strong className="text-slate-800 dark:text-white font-semibold">{req.gender}</strong></span>
-                        </div>
-                      )}
-                      {req.dob && (
-                        <div className="flex items-center gap-2 bg-slate-50/50 dark:bg-zinc-900/30 p-2 rounded-xl border border-slate-100 dark:border-white/5">
-                          <Calendar className="w-3.5 h-3.5 text-indigo-500 flex-shrink-0" />
-                          <span className="text-slate-600 dark:text-zinc-300 font-medium">DOB: <strong className="text-slate-800 dark:text-white font-semibold">{req.dob}</strong></span>
-                        </div>
-                      )}
-                      {req.fatherName && (
-                        <div className="flex items-center gap-2 bg-slate-50/50 dark:bg-zinc-900/30 p-2 rounded-xl border border-slate-100 dark:border-white/5">
-                          <User className="w-3.5 h-3.5 text-indigo-500 flex-shrink-0" />
-                          <span className="text-slate-600 dark:text-zinc-300 font-medium">Father: <strong className="text-slate-800 dark:text-white font-semibold">{req.fatherName}</strong></span>
-                        </div>
-                      )}
-                      {req.address && (
-                        <div className="flex items-center gap-2 bg-slate-50/50 dark:bg-zinc-900/30 p-2 rounded-xl border border-slate-100 dark:border-white/5 sm:col-span-2">
-                          <MapPin className="w-3.5 h-3.5 text-indigo-500 flex-shrink-0" />
-                          <span className="truncate text-slate-600 dark:text-zinc-300 font-medium">Address: <strong className="text-slate-800 dark:text-white font-semibold">{req.address}</strong></span>
-                        </div>
-                      )}
-                      {req.lastQualification && (
-                        <div className="flex items-center gap-2 bg-slate-50/50 dark:bg-zinc-900/30 p-2 rounded-xl border border-slate-100 dark:border-white/5">
-                          <GraduationCap className="w-3.5 h-3.5 text-indigo-500 flex-shrink-0" />
-                          <span className="text-slate-600 dark:text-zinc-300 font-medium">Degree: <strong className="text-slate-800 dark:text-white font-semibold">{req.lastQualification}</strong></span>
-                        </div>
-                      )}
-                      {req.course && (
-                        <div className="flex items-center gap-2 bg-emerald-500/5 dark:bg-emerald-500/5 p-2 rounded-xl border border-emerald-500/10 sm:col-span-2">
-                          <BookOpen className="w-3.5 h-3.5 text-emerald-500 flex-shrink-0" />
-                          <span className="text-slate-600 dark:text-zinc-300 font-medium">Course: <strong className="text-emerald-600 dark:text-emerald-400 font-bold">{req.course}</strong></span>
-                        </div>
-                      )}
-                      <div className="flex items-center gap-2 bg-slate-50/50 dark:bg-zinc-900/30 p-2 rounded-xl border border-slate-100 dark:border-white/5 sm:col-span-2">
-                        <User className="w-3.5 h-3.5 text-slate-500 flex-shrink-0" />
-                        <span className="text-slate-600 dark:text-zinc-300 font-medium">Mentor Slot: <strong className="text-slate-800 dark:text-white font-semibold">{getInstructorName(req.assignedInstructorId)}</strong></span>
-                      </div>
-                      {(() => {
-                        const matchedCourse = req.course
-                          ? courses.find(
-                              c =>
-                                c.name.trim().toLowerCase() === req.course!.trim().toLowerCase() &&
-                                (!req.batch || (c.batchNumber || '').trim().toLowerCase() === req.batch.trim().toLowerCase())
-                            ) || courses.find(c => c.name.trim().toLowerCase() === req.course!.trim().toLowerCase())
-                          : undefined;
-                        const requiresExam =
-                          req.requiresAdmissionExam !== undefined
-                            ? req.requiresAdmissionExam
-                            : matchedCourse?.requiresAdmissionExam !== undefined
-                            ? matchedCourse.requiresAdmissionExam
-                            : true;
-
-                        const prereqMeta = getCoursePrerequisiteMeta(req.course, req.batch, courses, masterCourses);
-                        const knownCompleted = getKnownStudentCompletedCourses(req.email, students, registrationRequests, courses);
-                        const prereqValidation = prereqMeta.hasPrerequisites
-                          ? validateStudentPrerequisites({
-                              meta: prereqMeta,
-                              declaredCompletedCourses: req.completedCourses || [],
-                              knownCompletedCourses: knownCompleted,
-                              lastQualification: req.lastQualification,
-                              prerequisiteConfirmed: req.prerequisiteVerified ?? true,
-                            })
-                          : null;
-
-                        return (
-                          <>
-                            {!requiresExam ? (
-                              <div className="flex items-center gap-2 bg-emerald-50/70 dark:bg-emerald-500/10 p-2 rounded-xl border border-emerald-200/70 dark:border-emerald-500/20 sm:col-span-2">
-                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
-                                <span className="text-emerald-700 dark:text-emerald-300 font-semibold">
-                                  Admission Exam: <strong>No Exam Required (Direct Enrollment)</strong>
-                                </span>
-                              </div>
-                            ) : req.examPassed ? (
-                              <div className="flex items-center gap-2 bg-emerald-50/70 dark:bg-emerald-500/10 p-2 rounded-xl border border-emerald-200/70 dark:border-emerald-500/20 sm:col-span-2">
-                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
-                                <span className="text-emerald-700 dark:text-emerald-300 font-semibold">
-                                  Admission Exam: <strong>Passed ({req.examScore ?? 0}%)</strong>
-                                </span>
-                              </div>
-                            ) : typeof req.examScore === 'number' ? (
-                              <div className="flex items-center gap-2 bg-rose-50/70 dark:bg-rose-500/10 p-2 rounded-xl border border-rose-200/70 dark:border-rose-500/20 sm:col-span-2">
-                                <AlertTriangle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 flex-shrink-0" />
-                                <span className="text-rose-700 dark:text-rose-300 font-semibold">
-                                  Admission Exam: <strong>Score {req.examScore}% (Below pass mark)</strong>
-                                </span>
-                              </div>
-                            ) : (
-                              <div className="flex items-center gap-2 bg-amber-50/70 dark:bg-amber-500/10 p-2 rounded-xl border border-amber-200/70 dark:border-amber-500/20 sm:col-span-2">
-                                <Clock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 flex-shrink-0" />
-                                <span className="text-amber-700 dark:text-amber-300 font-semibold">
-                                  Admission Exam: <strong>Pending Student Attempt</strong>
-                                </span>
-                              </div>
-                            )}
-
-                            {prereqMeta.hasPrerequisites && prereqValidation && (
-                              <div className={`flex items-center gap-2 p-2 rounded-xl border sm:col-span-2 ${
-                                prereqValidation.valid
-                                  ? 'bg-emerald-50/70 dark:bg-emerald-500/10 border-emerald-200/70 dark:border-emerald-500/20'
-                                  : 'bg-amber-50/70 dark:bg-amber-500/10 border-amber-200/70 dark:border-amber-500/20'
-                              }`}>
-                                <ShieldCheck className={`w-3.5 h-3.5 flex-shrink-0 ${
-                                  prereqValidation.valid ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'
-                                }`} />
-                                <span className={`font-semibold ${
-                                  prereqValidation.valid ? 'text-emerald-700 dark:text-emerald-300' : 'text-amber-700 dark:text-amber-300'
-                                }`}>
-                                  Prerequisites ({prereqMeta.level}):{' '}
-                                  <strong>
-                                    {prereqValidation.valid
-                                      ? `Verified${req.completedCourses?.length ? ` (${req.completedCourses.join(', ')})` : ''}`
-                                      : prereqValidation.errors[0]}
-                                  </strong>
-                                </span>
-                              </div>
-                            )}
-                          </>
-                        );
-                      })()}
-                    </div>
-
-                    {/* Interview Schedule information */}
-                    <div className="p-3.5 rounded-xl bg-slate-50/50 dark:bg-zinc-900/40 border border-slate-100 dark:border-white/5 space-y-2 mt-3 font-sans">
-                      <div className="flex items-center justify-between">
-                        <p className="text-[10px] uppercase tracking-wider font-extrabold text-slate-400 dark:text-zinc-500">Admission Interview</p>
-                        {req.interviewStatus === 'scheduled' ? (
-                          <span className="text-[10px] font-bold text-blue-600 bg-blue-500/10 border border-blue-500/20 px-2 py-0.5 rounded-full">
-                            Scheduled
-                          </span>
-                        ) : req.interviewStatus === 'completed' ? (
-                          <span className="text-[10px] font-bold text-emerald-600 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full">
-                            Completed
-                          </span>
-                        ) : req.interviewStatus === 'cancelled' ? (
-                          <span className="text-[10px] font-bold text-rose-600 bg-rose-500/10 border border-rose-500/20 px-2 py-0.5 rounded-full">
-                            Cancelled
-                          </span>
-                        ) : (
-                          <span className="text-[10px] font-bold text-slate-500 bg-slate-500/10 border border-slate-500/20 px-2 py-0.5 rounded-full">
-                            Not Scheduled
-                          </span>
+                        {req.lastQualification && (
+                          <div>
+                            <dt className="text-[11px] font-semibold text-slate-500 dark:text-zinc-500">Qualification</dt>
+                            <dd className="text-slate-800 dark:text-zinc-200">{req.lastQualification}</dd>
+                          </div>
                         )}
-                      </div>
-
-                      {req.interviewStatus && req.interviewStatus !== 'not_scheduled' ? (
-                        <div className="text-xs space-y-1.5 pt-1">
-                          {req.interviewDate && (
-                            <p className="flex items-center gap-1.5 text-slate-600 dark:text-zinc-300 font-medium">
-                              <Calendar className="w-3.5 h-3.5 text-indigo-500 flex-shrink-0" />
-                              <span>Date: <strong className="text-slate-850 dark:text-white">{req.interviewDate}</strong></span>
-                            </p>
-                          )}
-                          {req.interviewTime && (
-                            <p className="flex items-center gap-1.5 text-slate-600 dark:text-zinc-300 font-medium">
-                              <Clock className="w-3.5 h-3.5 text-indigo-500 flex-shrink-0" />
-                              <span>Time: <strong className="text-slate-850 dark:text-white">{req.interviewTime}</strong></span>
-                            </p>
-                          )}
-                          {req.interviewNotes && (
-                            <p className="text-xs bg-white dark:bg-black/20 p-2 rounded-lg text-slate-550 dark:text-zinc-400 font-sans italic border border-slate-150/50 dark:border-white/5 leading-relaxed">
-                              "{req.interviewNotes}"
-                            </p>
-                          )}
+                        {req.fatherName && (
+                          <div>
+                            <dt className="text-[11px] font-semibold text-slate-500 dark:text-zinc-500">Father&apos;s Name</dt>
+                            <dd className="text-slate-800 dark:text-zinc-200">{req.fatherName}</dd>
+                          </div>
+                        )}
+                        {req.gender && (
+                          <div>
+                            <dt className="text-[11px] font-semibold text-slate-500 dark:text-zinc-500">Gender</dt>
+                            <dd className="text-slate-800 dark:text-zinc-200">{req.gender}</dd>
+                          </div>
+                        )}
+                        {req.dob && (
+                          <div>
+                            <dt className="text-[11px] font-semibold text-slate-500 dark:text-zinc-500">Date of Birth</dt>
+                            <dd className="text-slate-800 dark:text-zinc-200 tabular-nums">{req.dob}</dd>
+                          </div>
+                        )}
+                        <div>
+                          <dt className="text-[11px] font-semibold text-slate-500 dark:text-zinc-500">Admission Exam</dt>
+                          <dd
+                            className={`font-medium ${
+                              !requiresExam || req.examPassed
+                                ? 'text-emerald-700 dark:text-emerald-400'
+                                : typeof req.examScore === 'number'
+                                ? 'text-rose-700 dark:text-rose-400'
+                                : 'text-amber-700 dark:text-amber-400'
+                            }`}
+                          >
+                            {examSummary}
+                          </dd>
                         </div>
-                      ) : (
-                        <p className="text-xs text-slate-400 dark:text-zinc-500 leading-snug pt-0.5">
-                          No interview details configured. Use the scheduler to record feedback or interview slots.
-                        </p>
-                      )}
+                        <div>
+                          <dt className="text-[11px] font-semibold text-slate-500 dark:text-zinc-500">Interview</dt>
+                          <dd className="text-slate-800 dark:text-zinc-200">
+                            {interviewLabel}
+                            {req.interviewStatus && req.interviewStatus !== 'not_scheduled' && req.interviewDate
+                              ? ` · ${req.interviewDate}${req.interviewTime ? `, ${req.interviewTime}` : ''}`
+                              : ''}
+                          </dd>
+                        </div>
+                        <div className="sm:col-span-2 lg:col-span-1">
+                          <dt className="text-[11px] font-semibold text-slate-500 dark:text-zinc-500">Draft Login</dt>
+                          <dd className="text-slate-800 dark:text-zinc-200 font-mono text-[12px]">
+                            {req.username} / {req.password}
+                          </dd>
+                        </div>
+                        {req.address && (
+                          <div className="sm:col-span-2 lg:col-span-3">
+                            <dt className="text-[11px] font-semibold text-slate-500 dark:text-zinc-500">Address</dt>
+                            <dd className="text-slate-800 dark:text-zinc-200">{req.address}</dd>
+                          </div>
+                        )}
+                        {prereqMeta.hasPrerequisites && prereqValidation && (
+                          <div className="sm:col-span-2 lg:col-span-3">
+                            <dt className="text-[11px] font-semibold text-slate-500 dark:text-zinc-500">
+                              Prerequisites ({prereqMeta.level})
+                            </dt>
+                            <dd
+                              className={`font-medium ${
+                                prereqValidation.valid
+                                  ? 'text-emerald-700 dark:text-emerald-400'
+                                  : 'text-amber-700 dark:text-amber-400'
+                              }`}
+                            >
+                              {prereqValidation.valid
+                                ? `Verified${req.completedCourses?.length ? ` (${req.completedCourses.join(', ')})` : ''}`
+                                : prereqValidation.errors[0]}
+                            </dd>
+                          </div>
+                        )}
+                        {req.interviewNotes && req.interviewStatus && req.interviewStatus !== 'not_scheduled' && (
+                          <div className="sm:col-span-2 lg:col-span-3">
+                            <dt className="text-[11px] font-semibold text-slate-500 dark:text-zinc-500">Interview Notes</dt>
+                            <dd className="text-slate-700 dark:text-zinc-300 italic">
+                              &ldquo;{req.interviewNotes}&rdquo;
+                            </dd>
+                          </div>
+                        )}
+                      </dl>
                     </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        );
+      })()}
 
-                    <div className="p-3 rounded-xl bg-indigo-50/30 dark:bg-indigo-950/10 border border-indigo-100/40 dark:border-indigo-950/30 mt-3 text-xs font-sans">
-                      <p className="font-bold text-indigo-600 dark:text-indigo-400 text-xs">Security Credentials Drafted:</p>
-                      <div className="flex justify-between text-slate-500 dark:text-zinc-400 border-t border-indigo-100/30 dark:border-indigo-950/20 mt-1.5 pt-1.5">
-                        <span>Username: <strong className="text-slate-800 dark:text-white font-mono">{req.username}</strong></span>
-                        <span>Password: <strong className="text-slate-800 dark:text-white font-mono">{req.password}</strong></span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex gap-2 justify-end pt-3 border-t border-slate-100 dark:border-white/5 font-sans">
-                    <button
-                      type="button"
-                      onClick={() => handleOpenInterviewScheduler(req)}
-                      className="px-3 py-1.5 border border-slate-200 dark:border-white/5 hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-zinc-350 transition rounded-xl text-xs font-semibold cursor-pointer flex items-center gap-1"
-                    >
-                      <Clock className="w-3.5 h-3.5 text-indigo-500" />
-                      Interview
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onRejectRequest(req.id)}
-                      className="px-3 py-1.5 border border-rose-200 dark:border-rose-950/30 hover:border-rose-350 dark:hover:border-rose-800 hover:bg-rose-50 dark:hover:bg-rose-950/20 text-rose-600 dark:text-rose-400 transition rounded-xl text-xs font-semibold cursor-pointer"
-                    >
-                      Decline
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onApproveRequest(req.id)}
-                      className="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-600 text-white dark:text-zinc-950 font-bold rounded-xl text-xs flex items-center gap-1 transition shadow-2xs hover:shadow-xs cursor-pointer"
-                    >
-                      <Check className="w-3.5 h-3.5" /> Enroll Student
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-
-      <div className="bg-white dark:bg-[#070708] rounded-3xl border border-slate-200/80 dark:border-white/10 shadow-sm p-6 md:p-8">
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
+      <section className="bg-white dark:bg-[#09090b] rounded-md border border-slate-200 dark:border-white/10 overflow-hidden">
+        <div className="px-6 py-5 border-b border-slate-200 dark:border-white/10 bg-[#F7F6F2] dark:bg-white/[0.02] flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-slate-900 dark:text-white mb-1 tracking-tight flex items-center gap-2.5 font-sans">
-              <User className="w-5 h-5 text-indigo-500" />
-              Student Enrollment & Profiles
+            <h1 className="text-[21px] font-bold text-slate-900 dark:text-white leading-snug font-[Georgia,'Times_New_Roman',serif]">
+              Student Enrollment &amp; Profiles
             </h1>
-            <p className="text-xs text-slate-500 dark:text-zinc-400 font-sans">
-              Archive records, modify primary instructors, or view courses specific to each student.
+            <p className="text-[13px] text-slate-600 dark:text-zinc-400 mt-0.5 leading-relaxed">
+              Manage student records, assigned instructors, payment status, and staff accounts.
             </p>
           </div>
 
           {['admin', 'sub-admin', 'instructor'].includes(currentUser.role) && (
             <button
+              type="button"
               onClick={() => setShowAddForm(!showAddForm)}
-              className="px-4 py-2.5 bg-slate-950 hover:bg-slate-900 text-white dark:bg-white dark:text-slate-950 dark:hover:bg-slate-100 rounded-xl text-xs font-bold tracking-tight transition duration-200 cursor-pointer select-none flex items-center gap-2 shadow-sm font-sans"
+              className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100 rounded-md text-[13px] font-semibold transition-colors cursor-pointer select-none whitespace-nowrap shrink-0"
             >
-              <UserPlus className="w-4 h-4" />
-              {showAddForm ? 'Hide Registration Panel' : ['admin', 'sub-admin'].includes(currentUser.role) ? 'Register Account' : 'Register Student'}
+              {showAddForm
+                ? 'Close Form'
+                : ['admin', 'sub-admin'].includes(currentUser.role)
+                ? '+ Register Account'
+                : '+ Register Student'}
             </button>
           )}
         </div>
+
+        <div className="px-6 pt-5">
 
         {/* Dynamic Add Student Form */}
         <AnimatePresence>
@@ -1476,566 +1457,465 @@ export default function EnrollmentManager({
           )}
         </AnimatePresence>
 
-        {/* Modern Segmented Tab Selector */}
-        <div className="flex p-1 bg-slate-100/70 dark:bg-[#070708] rounded-2xl border border-slate-200/40 dark:border-white/5 mb-8 w-fit font-sans">
+        {/* Directory Underline Tabs */}
+        <div
+          role="tablist"
+          aria-label="Directory views"
+          className="flex flex-wrap items-center gap-6 border-b border-slate-200 dark:border-white/10 mb-5"
+        >
           <button
             type="button"
+            role="tab"
+            aria-selected={activeListView === 'students'}
             onClick={() => { setActiveListView('students'); setSearchTerm(''); }}
-            className={`px-4 py-2.5 rounded-xl text-xs font-bold transition duration-200 cursor-pointer flex items-center gap-2 ${
+            className={`pb-2.5 -mb-px text-[13px] border-b-2 transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
               activeListView === 'students'
-                ? 'bg-white dark:bg-[#161618] text-indigo-600 dark:text-white shadow-xs border border-slate-200/30 dark:border-white/5'
-                : 'text-slate-500 hover:text-slate-800 dark:text-zinc-400 dark:hover:text-zinc-200'
+                ? 'border-slate-900 dark:border-white text-slate-900 dark:text-white font-semibold'
+                : 'border-transparent text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-200 font-medium'
             }`}
           >
-            <Users className="w-3.5 h-3.5" />
-            <span>{currentUser.role === 'student' ? 'My Student Profile' : 'Students'}</span>
-            {currentUser.role !== 'student' && (
-              <span className={`text-[10px] px-1.5 py-0.5 rounded-md font-mono ${activeListView === 'students' ? 'bg-indigo-50 text-indigo-600 dark:bg-zinc-800 dark:text-zinc-300' : 'bg-slate-200/55 text-slate-500 dark:bg-zinc-800/40 dark:text-zinc-400'}`}>
-                {students.length}
-              </span>
-            )}
+            {currentUser.role === 'student' ? 'My Student Profile' : `Students (${students.length})`}
           </button>
-          
+
           {['admin', 'sub-admin'].includes(currentUser.role) && (
             <button
               type="button"
+              role="tab"
+              aria-selected={activeListView === 'instructors'}
               onClick={() => { setActiveListView('instructors'); setSearchTerm(''); }}
-              className={`px-4 py-2.5 rounded-xl text-xs font-bold transition duration-200 cursor-pointer flex items-center gap-2 ${
+              className={`pb-2.5 -mb-px text-[13px] border-b-2 transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
                 activeListView === 'instructors'
-                  ? 'bg-white dark:bg-[#161618] text-indigo-600 dark:text-white shadow-xs border border-slate-200/30 dark:border-white/5'
-                  : 'text-slate-500 hover:text-slate-800 dark:text-zinc-400 dark:hover:text-zinc-200'
+                  ? 'border-slate-900 dark:border-white text-slate-900 dark:text-white font-semibold'
+                  : 'border-transparent text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-200 font-medium'
               }`}
             >
-              <UserCheck className="w-3.5 h-3.5" />
-              <span>Instructors</span>
-              <span className={`text-[10px] px-1.5 py-0.5 rounded-md font-mono ${activeListView === 'instructors' ? 'bg-indigo-50 text-indigo-600 dark:bg-zinc-800 dark:text-zinc-300' : 'bg-slate-200/55 text-slate-500 dark:bg-zinc-800/40 dark:text-zinc-400'}`}>
-                {instructors.length}
-              </span>
+              Instructors ({instructors.length})
             </button>
           )}
 
           {currentUser.role === 'admin' && (
             <button
               type="button"
+              role="tab"
+              aria-selected={activeListView === 'sub-admins'}
               onClick={() => { setActiveListView('sub-admins'); setSearchTerm(''); }}
-              className={`px-4 py-2.5 rounded-xl text-xs font-bold transition duration-200 cursor-pointer flex items-center gap-2 ${
+              className={`pb-2.5 -mb-px text-[13px] border-b-2 transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
                 activeListView === 'sub-admins'
-                  ? 'bg-white dark:bg-[#161618] text-indigo-600 dark:text-white shadow-xs border border-slate-200/30 dark:border-white/5'
-                  : 'text-slate-500 hover:text-slate-800 dark:text-zinc-400 dark:hover:text-zinc-200'
+                  ? 'border-slate-900 dark:border-white text-slate-900 dark:text-white font-semibold'
+                  : 'border-transparent text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-200 font-medium'
               }`}
             >
-              <ShieldAlert className="w-3.5 h-3.5" />
-              <span>Admins & Sub-Admins</span>
-              <span className={`text-[10px] px-1.5 py-0.5 rounded-md font-mono ${activeListView === 'sub-admins' ? 'bg-indigo-50 text-indigo-600 dark:bg-zinc-800 dark:text-zinc-300' : 'bg-slate-200/55 text-slate-500 dark:bg-zinc-800/40 dark:text-zinc-400'}`}>
-                {subAdmins?.length || 0}
-              </span>
+              Admins &amp; Sub-Admins ({subAdmins?.length || 0})
             </button>
           )}
         </div>
 
-        {/* Universal Filter Toolbar */}
+        {/* Search & Filter Row */}
         {currentUser.role !== 'student' && (
-          <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center mb-6 font-sans">
-            <div className="relative flex-1 max-w-sm">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-3" />
+          <div className="flex flex-col lg:flex-row gap-2.5 items-stretch lg:items-center mb-5">
+            <div className="relative flex-1 lg:max-w-xs">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 placeholder={
                   activeListView === 'students'
-                    ? "Search students by name or email ID..."
+                    ? 'Search by name, email, or ID'
                     : activeListView === 'instructors'
-                      ? "Search instructors by name, email, or specialization topic..."
-                      : "Search admins or sub-admins by name or email..."
+                    ? 'Search by name, email, or subject'
+                    : 'Search by name or email'
                 }
                 value={searchTerm}
                 onChange={e => setSearchTerm(e.target.value)}
-                className="w-full pl-9 pr-4 py-2 border border-slate-200 dark:border-white/5 bg-white dark:bg-[#0f0f12] rounded-lg text-xs text-slate-850 dark:text-gray-150 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-amber-500/25 dark:focus:ring-white/20 transition-all shadow-2xs"
+                className="w-full h-9 pl-9 pr-3 border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0f0f12] rounded-md text-[13px] text-slate-900 dark:text-zinc-100 placeholder-slate-400 dark:placeholder-zinc-500 focus:outline-none focus:border-slate-500 dark:focus:border-white/40 transition-colors"
               />
             </div>
 
             {activeListView === 'students' && (
               <div className="flex flex-wrap items-center gap-2">
-                <div className="relative">
-                  <select
-                    value={selectedInstructorId}
-                    onChange={e => setSelectedInstructorId(e.target.value)}
-                    className="appearance-none pl-3 pr-8 py-2 block border border-slate-200 dark:border-white/5 rounded-lg text-xs bg-white dark:bg-[#0f0f12] text-slate-600 dark:text-gray-300 cursor-pointer focus:outline-none focus:ring-1 focus:ring-amber-500/25 dark:focus:ring-white/20 font-medium transition shadow-2xs"
-                  >
-                    <option value="all">Mentor: All</option>
-                    {instructors.map(ins => (
-                      <option key={ins.id} value={ins.id}>
-                        {ins.name}
-                      </option>
-                    ))}
-                  </select>
-                  <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-slate-400">
-                    <svg className="fill-current h-3 w-3" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z"/></svg>
-                  </div>
-                </div>
+                <select
+                  aria-label="Filter by mentor"
+                  value={selectedInstructorId}
+                  onChange={e => setSelectedInstructorId(e.target.value)}
+                  className="h-9 px-3 border border-slate-300 dark:border-white/15 rounded-md text-[13px] bg-white dark:bg-[#0f0f12] text-slate-700 dark:text-zinc-200 cursor-pointer focus:outline-none focus:border-slate-500 dark:focus:border-white/40"
+                >
+                  <option value="all">All mentors</option>
+                  {instructors.map(ins => (
+                    <option key={ins.id} value={ins.id}>
+                      {ins.name}
+                    </option>
+                  ))}
+                </select>
 
-                <div className="relative">
-                  <select
-                    value={selectedCourseName}
-                    onChange={e => setSelectedCourseName(e.target.value)}
-                    className="appearance-none pl-3 pr-8 py-2 block border border-slate-200 dark:border-white/5 rounded-lg text-xs bg-white dark:bg-[#0f0f12] text-slate-600 dark:text-gray-300 cursor-pointer focus:outline-none focus:ring-1 focus:ring-amber-500/25 dark:focus:ring-white/20 font-medium transition shadow-2xs"
-                  >
-                    <option value="all">Course: All</option>
-                    {Array.from(new Set(courses.map(c => c.name))).map(courseName => (
-                      <option key={courseName} value={courseName}>
-                        {courseName}
-                      </option>
-                    ))}
-                  </select>
-                  <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-slate-400">
-                    <svg className="fill-current h-3 w-3" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z"/></svg>
-                  </div>
-                </div>
+                <select
+                  aria-label="Filter by course"
+                  value={selectedCourseName}
+                  onChange={e => setSelectedCourseName(e.target.value)}
+                  className="h-9 px-3 max-w-[260px] border border-slate-300 dark:border-white/15 rounded-md text-[13px] bg-white dark:bg-[#0f0f12] text-slate-700 dark:text-zinc-200 cursor-pointer focus:outline-none focus:border-slate-500 dark:focus:border-white/40"
+                >
+                  <option value="all">All courses</option>
+                  {Array.from(new Set(courses.map(c => c.name))).map(courseName => (
+                    <option key={courseName} value={courseName}>
+                      {courseName}
+                    </option>
+                  ))}
+                </select>
 
-                <div className="relative">
-                  <select
-                    value={selectedBatchName}
-                    onChange={e => setSelectedBatchName(e.target.value)}
-                    className="appearance-none pl-3 pr-8 py-2 block border border-slate-200 dark:border-white/5 rounded-lg text-xs bg-white dark:bg-[#0f0f12] text-slate-600 dark:text-gray-300 cursor-pointer focus:outline-none focus:ring-1 focus:ring-amber-500/25 dark:focus:ring-white/20 font-medium transition shadow-2xs"
-                  >
-                    <option value="all">Batch: All</option>
-                    {Array.from(new Set(courses.map(c => c.batchNumber).filter(Boolean))).map(batch => (
-                      <option key={batch} value={batch}>
-                        {batch}
-                      </option>
-                    ))}
-                  </select>
-                  <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-slate-400">
-                    <svg className="fill-current h-3 w-3" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z"/></svg>
-                  </div>
-                </div>
+                <select
+                  aria-label="Filter by batch"
+                  value={selectedBatchName}
+                  onChange={e => setSelectedBatchName(e.target.value)}
+                  className="h-9 px-3 border border-slate-300 dark:border-white/15 rounded-md text-[13px] bg-white dark:bg-[#0f0f12] text-slate-700 dark:text-zinc-200 cursor-pointer focus:outline-none focus:border-slate-500 dark:focus:border-white/40"
+                >
+                  <option value="all">All batches</option>
+                  {Array.from(new Set(courses.map(c => c.batchNumber).filter(Boolean))).map(batch => (
+                    <option key={batch} value={batch}>
+                      {batch}
+                    </option>
+                  ))}
+                </select>
 
-                <div className="relative">
-                  <select
-                    value={attendanceFilter}
-                    onChange={e => setAttendanceFilter(e.target.value as any)}
-                    className="appearance-none pl-3 pr-8 py-2 block border border-slate-200 dark:border-white/5 rounded-lg text-xs bg-white dark:bg-[#0f0f12] text-slate-600 dark:text-gray-300 cursor-pointer focus:outline-none focus:ring-1 focus:ring-amber-500/25 dark:focus:ring-white/20 font-medium transition shadow-2xs"
-                  >
-                    <option value="all">Attendance: All</option>
-                    <option value="good">Attendance: Good (≥80%)</option>
-                    <option value="low">Attendance: Low (&lt;80%)</option>
-                    <option value="none">Attendance: No Records</option>
-                  </select>
-                  <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-slate-400">
-                    <svg className="fill-current h-3 w-3" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z"/></svg>
-                  </div>
-                </div>
+                <select
+                  aria-label="Filter by attendance"
+                  value={attendanceFilter}
+                  onChange={e => setAttendanceFilter(e.target.value as any)}
+                  className="h-9 px-3 border border-slate-300 dark:border-white/15 rounded-md text-[13px] bg-white dark:bg-[#0f0f12] text-slate-700 dark:text-zinc-200 cursor-pointer focus:outline-none focus:border-slate-500 dark:focus:border-white/40"
+                >
+                  <option value="all">All attendance</option>
+                  <option value="good">Good (80% or higher)</option>
+                  <option value="low">Low (below 80%)</option>
+                  <option value="none">No records</option>
+                </select>
               </div>
             )}
           </div>
         )}
 
         {activeListView === 'students' ? (
-          <div className="rounded-xl border border-slate-200 dark:border-white/10 overflow-hidden bg-white dark:bg-[#080809] animate-fade-in font-sans shadow-sm">
-            <div className="overflow-x-auto">
-              <div className="min-w-[800px]">
-                {/* Table Header Row */}
-                <div className="grid grid-cols-12 gap-4 px-5 py-3 border-b border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.02] text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider select-none items-center">
-              <div className="col-span-4 md:col-span-4">Student Profile</div>
-              <div className="col-span-2 md:col-span-2">Status</div>
-              <div className="col-span-2 md:col-span-2">Attendance</div>
-              <div className="col-span-4 md:col-span-2">Advisor</div>
-              <div className="hidden md:block md:col-span-2 text-right">
-                {['admin', 'sub-admin'].includes(currentUser.role) ? 'Registered & Actions' : 'Registered'}
-              </div>
-            </div>
+          <div className="border-t border-slate-200 dark:border-white/10 -mx-6 px-0 overflow-x-auto">
+            <table className="w-full min-w-[920px] border-collapse text-left">
+              <thead>
+                <tr className="border-b border-slate-200 dark:border-white/10 bg-[#FAF9F6] dark:bg-white/[0.02] text-[12px] font-semibold text-slate-600 dark:text-zinc-400">
+                  <th className="pl-6 pr-4 py-3 font-semibold w-[28%]">Student</th>
+                  <th className="px-4 py-3 font-semibold w-[20%]">Course &amp; Batch</th>
+                  <th className="px-4 py-3 font-semibold w-[16%]">Fees &amp; Phone</th>
+                  <th className="px-4 py-3 font-semibold w-[12%]">Attendance</th>
+                  <th className="px-4 py-3 font-semibold w-[13%]">Advisor</th>
+                  <th className="pl-4 pr-6 py-3 font-semibold text-right w-[11%]">
+                    {['admin', 'sub-admin'].includes(currentUser.role) ? 'Actions' : 'Joined'}
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200/80 dark:divide-white/10">
+                {filteredStudents.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="px-6 py-10 text-center text-[13px] text-slate-500 dark:text-zinc-400">
+                      No students match the current search or filters.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredStudents.map(student => {
+                    const enrolled = getEnrolledClasses(student.id);
+                    const studentAccess = getStudentPaymentAccess(student, courses);
+                    const isMonthly = studentAccess.paymentMode === 'monthly';
+                    const isPaidNow = studentAccess.isPaidForCurrentCycle;
+                    const displayFee = studentAccess.payableAmount;
+                    const canManage = ['admin', 'sub-admin'].includes(currentUser.role);
 
-            <div className="divide-y divide-slate-100 dark:divide-white/5">
-              {filteredStudents.length === 0 ? (
-                <div className="p-12 text-center text-[13px] text-slate-500 dark:text-slate-400">
-                  No student registrations found matching filters.
-                </div>
-              ) : (
-                filteredStudents.map(student => {
-                  const enrolled = getEnrolledClasses(student.id);
-                  const getRelativeTime = (dateStr?: string) => {
-                    if (!dateStr) return 'about 23 hours ago';
-                    try {
-                      const joined = new Date(dateStr);
-                      const now = new Date('2026-06-15T01:47:11-07:00');
-                      const diffMs = now.getTime() - joined.getTime();
-                      if (isNaN(diffMs)) return 'about 23 hours ago';
-                      const diffHrs = Math.floor(diffMs / (1000 * 60 * 60));
-                      if (diffHrs < 24) {
-                        return `about ${diffHrs > 0 ? diffHrs : 5} hours ago`;
-                      }
-                      const diffDays = Math.floor(diffHrs / 24);
-                      if (diffDays < 30) {
-                        return `about ${diffDays} day${diffDays > 1 ? 's' : ''} ago`;
-                      }
-                      const diffMonths = Math.floor(diffDays / 30);
-                      return `about ${diffMonths} month${diffMonths > 1 ? 's' : ''} ago`;
-                    } catch (e) {
-                      return 'about 2 days ago';
-                    }
-                  };
-                  
-                  const joinedRelative = getRelativeTime(student.joinedDate);
-                  
-                  return (
-                    <div
-                      key={student.id}
-                      className="grid grid-cols-12 gap-4 px-5 py-3.5 hover:bg-slate-50/50 dark:hover:bg-white/[0.01] transition duration-150 items-center text-xs group relative"
-                    >
-                      {/* Name & Avatar */}
-                      <div className="col-span-4 md:col-span-4 flex items-center gap-3.5 min-w-0">
-                        <img
-                          src={student.avatarUrl || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100'}
-                          alt={student.name}
-                          referrerPolicy="no-referrer"
-                          className="w-9 h-9 rounded-full object-cover border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-zinc-800 flex-shrink-0"
-                        />
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2 mb-0.5">
-                            <p className="font-medium text-slate-900 dark:text-slate-100 text-[13px] truncate" title={student.name}>
-                              {student.name}
+                    const studentRecords = progressRecords.filter(r => r.studentId === student.id);
+                    const totalClasses = studentRecords.length;
+                    const presentClasses = studentRecords.filter(r => r.attendanceStatus === 'present').length;
+                    const attendanceRate = totalClasses > 0 ? (presentClasses / totalClasses) * 100 : null;
+
+                    return (
+                      <tr
+                        key={student.id}
+                        className="hover:bg-[#FAF9F6]/70 dark:hover:bg-white/[0.015] transition-colors align-top"
+                      >
+                        {/* Student Identity */}
+                        <td className="pl-6 pr-4 py-3.5">
+                          <div className="flex items-start gap-3 min-w-0">
+                            <ProfileAvatar name={student.name} src={student.avatarUrl} />
+                            <div className="min-w-0">
+                              <p className="text-[14px] font-semibold text-slate-900 dark:text-white leading-snug">
+                                {student.name}
+                              </p>
+                              <p className="text-[12px] text-slate-500 dark:text-zinc-400 mt-0.5 break-all">
+                                {student.email}
+                              </p>
+                              <p className="text-[11px] text-slate-500 dark:text-zinc-500 mt-0.5 font-mono tabular-nums whitespace-nowrap">
+                                ID {student.universalId || student.id.slice(0, 6)}
+                              </p>
+                            </div>
+                          </div>
+                        </td>
+
+                        {/* Course & Batch */}
+                        <td className="px-4 py-3.5">
+                          <p className="text-[13px] font-medium text-slate-800 dark:text-zinc-200 leading-snug">
+                            {student.course || 'Not enrolled'}
+                          </p>
+                          <p className="text-[12px] text-slate-500 dark:text-zinc-400 mt-0.5 tabular-nums">
+                            {student.batch || '—'}
+                            {enrolled.length > 0 ? ` · ${enrolled.length} ${enrolled.length === 1 ? 'class' : 'classes'}` : ''}
+                          </p>
+                        </td>
+
+                        {/* Fees & Phone */}
+                        <td className="px-4 py-3.5">
+                          {isPaidNow ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (canManage) setPaymentSettleStudent(student);
+                              }}
+                              className={`text-[13px] font-medium text-emerald-700 dark:text-emerald-400 text-left tabular-nums ${
+                                canManage ? 'hover:underline cursor-pointer' : 'cursor-default'
+                              }`}
+                              title={
+                                canManage
+                                  ? isMonthly
+                                    ? `Month ${studentAccess.currentBillingCycle} paid · Next due ${studentAccess.nextPaymentDueDate || 'N/A'} — click to update`
+                                    : `Click to update payment status (Ref: ${student.paymentId || 'N/A'})`
+                                  : `Transaction Ref: ${student.paymentId || 'N/A'}`
+                              }
+                            >
+                              ₹{(student.paidAmount || displayFee).toLocaleString('en-IN')} paid{isMonthly ? ` (M${studentAccess.currentBillingCycle})` : ''}
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (canManage) setPaymentSettleStudent(student);
+                              }}
+                              className={`text-[13px] font-medium text-left tabular-nums ${
+                                studentAccess.lockReason === 'monthly-due'
+                                  ? 'text-rose-700 dark:text-rose-400'
+                                  : 'text-amber-800 dark:text-amber-400'
+                              } ${canManage ? 'hover:underline cursor-pointer' : 'cursor-default'}`}
+                              title={
+                                canManage
+                                  ? isMonthly
+                                    ? `Click to record Month ${studentAccess.currentBillingCycle} payment`
+                                    : 'Click to mark fee as paid'
+                                  : 'Payment pending'
+                              }
+                            >
+                              {isMonthly
+                                ? `${studentAccess.lockReason === 'monthly-due' ? `M${studentAccess.currentBillingCycle} due` : 'Unpaid'} · ₹${displayFee.toLocaleString('en-IN')}/mo`
+                                : `Unpaid · ₹${displayFee.toLocaleString('en-IN')}`}
+                            </button>
+                          )}
+                          {student.phone && (
+                            <p className="text-[12px] text-slate-500 dark:text-zinc-400 mt-0.5 tabular-nums whitespace-nowrap">
+                              {student.phone}
                             </p>
-                            {student.course && (
-                              <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300 whitespace-nowrap">
-                                {student.course}
-                              </span>
-                            )}
-                          </div>
-                          <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-                            <span className="truncate" title={student.email}>{student.email}</span>
-                            <span className="opacity-50">·</span>
-                            <span className="font-mono">ID: {student.universalId || student.id.slice(0, 6)}</span>
-                            {student.batch && (
-                              <>
-                                <span className="opacity-50">·</span>
-                                <span>{student.batch}</span>
-                              </>
-                            )}
-                          </div>
-                        </div>
-                      </div>
+                          )}
+                        </td>
 
-                      {/* Status Column */}
-                      <div className="col-span-2 md:col-span-2 flex flex-col items-start gap-1">
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-[12px] font-medium text-slate-700 dark:text-slate-300">Registered</span>
-                        </div>
-                        {(() => {
-                          const studentAccess = getStudentPaymentAccess(student, courses);
-                          const isMonthly = studentAccess.paymentMode === 'monthly';
-                          const isPaidNow = studentAccess.isPaidForCurrentCycle;
-                          const displayFee = studentAccess.payableAmount;
+                        {/* Attendance */}
+                        <td className="px-4 py-3.5 tabular-nums">
+                          {attendanceRate === null ? (
+                            <>
+                              <p className="text-[13px] text-slate-500 dark:text-zinc-400">No records</p>
+                              <p className="text-[12px] text-slate-400 dark:text-zinc-500 mt-0.5">0 sessions</p>
+                            </>
+                          ) : (
+                            <>
+                              <p
+                                className={`text-[13px] font-medium ${
+                                  attendanceRate < 80
+                                    ? 'text-rose-700 dark:text-rose-400'
+                                    : attendanceRate < 90
+                                    ? 'text-amber-800 dark:text-amber-400'
+                                    : 'text-emerald-700 dark:text-emerald-400'
+                                }`}
+                              >
+                                {Math.round(attendanceRate)}% ({attendanceRate < 80 ? 'Low' : attendanceRate < 90 ? 'Fair' : 'Good'})
+                              </p>
+                              <p className="text-[12px] text-slate-500 dark:text-zinc-400 mt-0.5">
+                                {presentClasses} of {totalClasses}
+                              </p>
+                            </>
+                          )}
+                        </td>
 
-                          if (isPaidNow) {
-                            return (
+                        {/* Advisor */}
+                        <td className="px-4 py-3.5 relative">
+                          <p className="text-[13px] font-medium text-slate-800 dark:text-zinc-200 leading-snug">
+                            {student.assignedInstructorId ? getInstructorName(student.assignedInstructorId) : 'Not assigned'}
+                          </p>
+                          <p className="text-[12px] text-slate-500 dark:text-zinc-400 mt-0.5 tabular-nums whitespace-nowrap">
+                            {formatJoinedLabel(student.joinedDate)}
+                          </p>
+
+                          {enrollmentStudentId === student.id && (
+                            <div className="absolute z-50 mt-2 bg-white dark:bg-[#111113] border border-slate-200 dark:border-white/15 p-3 rounded-md shadow-lg w-56 max-h-48 overflow-y-auto left-4">
+                              <div className="flex justify-between items-center mb-1.5 text-[12px] text-slate-600 dark:text-zinc-300 border-b border-slate-200 dark:border-white/10 pb-1">
+                                <span className="font-semibold">Assign Class</span>
+                                <button
+                                  type="button"
+                                  onClick={() => setEnrollmentStudentId(null)}
+                                  className="text-rose-700 dark:text-rose-400 hover:underline cursor-pointer"
+                                >
+                                  Close
+                                </button>
+                              </div>
+                              {schedules
+                                .filter(cl => !cl.enrolledStudentIds.includes(student.id))
+                                .map(cl => (
+                                  <button
+                                    key={cl.id}
+                                    type="button"
+                                    onClick={() => {
+                                      onEnrollStudentInClass(student.id, cl.id);
+                                      setEnrollmentStudentId(null);
+                                    }}
+                                    className="w-full text-left py-1.5 hover:bg-slate-50 dark:hover:bg-white/5 text-[12px] text-slate-700 dark:text-zinc-200 truncate block cursor-pointer"
+                                  >
+                                    {cl.subject}: {cl.title}
+                                  </button>
+                                ))}
+                              {schedules.filter(cl => !cl.enrolledStudentIds.includes(student.id)).length === 0 && (
+                                <p className="py-2 text-[12px] text-slate-500 text-center">Enrolled in all classes</p>
+                              )}
+                            </div>
+                          )}
+                        </td>
+
+                        {/* Actions */}
+                        <td className="pl-4 pr-6 py-3.5 text-right whitespace-nowrap">
+                          {canManage ? (
+                            <div className="inline-flex items-center gap-3 text-[12px]">
                               <button
                                 type="button"
                                 onClick={() => {
-                                  if (['admin', 'sub-admin'].includes(currentUser.role)) {
-                                    setPaymentSettleStudent(student);
+                                  setEditingStudent(student);
+                                  setEditName(student.name || '');
+                                  setEditEmail(student.email || '');
+                                  setEditAssignedInstructorId(student.assignedInstructorId || '');
+                                  setEditFatherName(student.fatherName || '');
+                                  setEditAddress(student.address || '');
+                                  setEditLastQualification(student.lastQualification || '');
+                                  setEditGender(student.gender || '');
+                                  setEditDob(student.dob || '');
+                                  setEditAvatarUrl(student.avatarUrl || '');
+                                  setEditUsername(student.username || '');
+                                  setEditPassword(student.password || '');
+                                  setEditBatch(student.batch || 'Batch A');
+                                  setEditCourse(student.course || '');
+                                  setEditCompletedCourses(student.completedCourses || []);
+                                  setEditCustomPrereqCourse('');
+                                  setEditPrereqOverride(false);
+                                  setEditPrereqError('');
+                                  setEditPaymentStatus(student.paymentStatus || 'pending');
+                                  setEditPhoneError('');
+                                  setEditFatherPhoneError('');
+
+                                  if (student.phone) {
+                                    const match = COUNTRY_PHONE_CONFIGS.find(cfg => student.phone?.startsWith(cfg.code));
+                                    setEditPhonePrefix(match ? match.code : '+91');
+                                    setEditPhoneRaw(match ? student.phone.slice(match.code.length) : student.phone);
+                                  } else {
+                                    setEditPhoneRaw('');
+                                    setEditPhonePrefix('+91');
+                                  }
+
+                                  if (student.fatherPhone) {
+                                    const match = COUNTRY_PHONE_CONFIGS.find(cfg => student.fatherPhone?.startsWith(cfg.code));
+                                    setEditFatherPhonePrefix(match ? match.code : '+91');
+                                    setEditFatherPhoneRaw(match ? student.fatherPhone.slice(match.code.length) : student.fatherPhone);
+                                  } else {
+                                    setEditFatherPhoneRaw('');
+                                    setEditFatherPhonePrefix('+91');
                                   }
                                 }}
-                                className={`text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1 text-left ${
-                                  ['admin', 'sub-admin'].includes(currentUser.role) ? 'hover:text-emerald-600 dark:hover:text-emerald-400 cursor-pointer' : ''
-                                }`}
-                                title={
-                                  ['admin', 'sub-admin'].includes(currentUser.role)
-                                    ? isMonthly
-                                      ? `Monthly Month ${studentAccess.currentBillingCycle} Paid • Next due: ${studentAccess.nextPaymentDueDate || 'N/A'} — Click to lock for next month`
-                                      : `Click to mark as UNPAID (Ref: ${student.paymentId || 'N/A'})`
-                                    : `Transaction Ref: ${student.paymentId || 'N/A'}`
-                                }
+                                className="font-medium text-slate-800 dark:text-zinc-200 hover:underline cursor-pointer"
+                                title="Edit student details"
                               >
-                                <span>
-                                  ₹{(student.paidAmount || displayFee).toLocaleString('en-IN')} Paid
-                                  {isMonthly ? ` • M${studentAccess.currentBillingCycle}` : ''}
-                                </span>
-                                {['admin', 'sub-admin'].includes(currentUser.role) && <Pencil className="w-2.5 h-2.5 opacity-75 shrink-0" />}
+                                Edit
                               </button>
-                            );
-                          }
-
-                          return (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                if (['admin', 'sub-admin'].includes(currentUser.role)) {
-                                  setPaymentSettleStudent(student);
-                                }
-                              }}
-                              className={`text-[11px] font-medium flex items-center gap-1 text-left ${
-                                studentAccess.lockReason === 'monthly-due'
-                                  ? 'text-rose-600 dark:text-rose-400 hover:text-rose-700'
-                                  : 'text-amber-600 dark:text-amber-400 hover:text-amber-700'
-                              } ${['admin', 'sub-admin'].includes(currentUser.role) ? 'cursor-pointer' : ''}`}
-                              title={
-                                ['admin', 'sub-admin'].includes(currentUser.role)
-                                  ? isMonthly
-                                    ? `Click to settle Month ${studentAccess.currentBillingCycle} & unlock panel`
-                                    : 'Click to settle fees & mark as PAID'
-                                  : 'Payment Pending'
-                              }
-                            >
-                              <span>
-                                {isMonthly
-                                  ? `${studentAccess.lockReason === 'monthly-due' ? `M${studentAccess.currentBillingCycle} Due` : 'Monthly Unpaid'} (₹${displayFee.toLocaleString('en-IN')}/mo)`
-                                  : `Unpaid (₹${displayFee.toLocaleString('en-IN')})`}
-                              </span>
-                              {['admin', 'sub-admin'].includes(currentUser.role) && <Pencil className="w-2.5 h-2.5 opacity-75 shrink-0" />}
-                            </button>
-                          );
-                        })()}
-                        {student.phone && (
-                          <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5" title={student.phone}>
-                            {student.phone}
-                          </span>
-                        )}
-                      </div>
-
-                      {/* Attendance Column */}
-                      <div className="col-span-2 md:col-span-2 flex flex-col justify-center gap-1.5 pr-2">
-                        {(() => {
-                          const studentRecords = progressRecords.filter(r => r.studentId === student.id);
-                          const totalClasses = studentRecords.length;
-                          const presentClasses = studentRecords.filter(r => r.attendanceStatus === 'present').length;
-                          const attendanceRate = totalClasses > 0 ? (presentClasses / totalClasses) * 100 : null;
-
-                          if (attendanceRate === null) {
-                            return (
-                              <div className="flex flex-col">
-                                <span className="text-[12px] font-medium text-slate-500 dark:text-slate-400">
-                                  No Session
-                                </span>
-                                <span className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">0 records</span>
-                              </div>
-                            );
-                          }
-                          
-                          let textClass = "text-emerald-700 dark:text-emerald-400";
-                          let label = "Good";
-                          
-                          if (attendanceRate < 80) {
-                            textClass = "text-rose-600 dark:text-rose-400";
-                            label = "Low";
-                          } else if (attendanceRate < 90) {
-                            textClass = "text-amber-600 dark:text-amber-400";
-                            label = "Avg";
-                          }
-
-                          return (
-                            <div className="w-full flex items-center justify-between text-[11px]">
-                              <span className={`font-medium ${textClass}`}>{Math.round(attendanceRate)}% {label}</span>
-                              <span className="text-slate-400 dark:text-slate-500">{presentClasses}/{totalClasses}</span>
-                            </div>
-                          );
-                        })()}
-                      </div>
-
-                      {/* Advisor & Courses Column */}
-                      <div className="col-span-4 md:col-span-2 min-w-0 flex flex-col gap-1 items-start justify-center">
-                        <p className="text-[12px] font-medium text-slate-900 dark:text-slate-100 truncate w-full">
-                          {student.assignedInstructorId ? getInstructorName(student.assignedInstructorId) : 'Not Assigned'}
-                        </p>
-                        <div className="flex items-center gap-2">
-                          {['admin', 'sub-admin'].includes(currentUser.role) && onImpersonateStudent && (
-                            <button
-                              onClick={() => onImpersonateStudent(student)}
-                              className="text-[11px] text-indigo-600 dark:text-indigo-400 hover:underline font-medium cursor-pointer"
-                              title="Emergency View Student Account"
-                            >
-                              Impersonate
-                            </button>
-                          )}
-                          {enrolled.length > 0 && (
-                             <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                               {enrolled.length} enrolled
-                             </span>
-                          )}
-                        </div>
-
-                        {/* Interactive Assign Classes Dropdown popover */}
-                        {enrollmentStudentId === student.id && (
-                          <div className="absolute z-50 mt-8 bg-white dark:bg-[#0F0F11] border border-slate-200 dark:border-white/10 p-3 rounded-xl shadow-xl w-52 max-h-48 overflow-y-auto left-auto right-4 md:right-auto">
-                            <div className="flex justify-between items-center mb-1 text-xs text-slate-500 border-b dark:border-white/10 pb-1">
-                              <span>Choose Course:</span>
-                              <button onClick={() => setEnrollmentStudentId(null)} className="text-rose-500 hover:underline cursor-pointer">Close</button>
-                            </div>
-                            {schedules
-                              .filter(cl => !cl.enrolledStudentIds.includes(student.id))
-                              .map(cl => (
+                              {onImpersonateStudent && (
                                 <button
-                                  key={cl.id}
-                                  onClick={() => {
-                                    onEnrollStudentInClass(student.id, cl.id);
-                                    setEnrollmentStudentId(null);
-                                  }}
-                                  className="w-full text-left py-1.5 hover:bg-slate-50 dark:hover:bg-slate-900 text-[11px] text-slate-700 dark:text-slate-300 truncate block cursor-pointer transition-colors"
+                                  type="button"
+                                  onClick={() => onImpersonateStudent(student)}
+                                  className="font-medium text-[#1B365D] dark:text-sky-400 hover:underline cursor-pointer"
+                                  title="Open student account view"
                                 >
-                                  {cl.subject}: {cl.title}
+                                  View
                                 </button>
-                              ))}
-                            {schedules.filter(cl => !cl.enrolledStudentIds.includes(student.id)).length === 0 && (
-                              <p className="p-1 pt-2 text-[11px] text-slate-400 text-center">Enrolled in everything</p>
-                            )}
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Registered Date & Actions column */}
-                      <div className="hidden md:flex md:col-span-2 flex-col items-end justify-center text-right gap-1.5">
-                        <span className="text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap">
-                          {joinedRelative}
-                        </span>
-
-                        {['admin', 'sub-admin'].includes(currentUser.role) && (
-                          <div className="flex items-center justify-end gap-1 whitespace-nowrap">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setEditingStudent(student);
-                                setEditName(student.name || '');
-                                setEditEmail(student.email || '');
-                                setEditAssignedInstructorId(student.assignedInstructorId || '');
-                                setEditFatherName(student.fatherName || '');
-                                setEditAddress(student.address || '');
-                                setEditLastQualification(student.lastQualification || '');
-                                setEditGender(student.gender || '');
-                                setEditDob(student.dob || '');
-                                setEditAvatarUrl(student.avatarUrl || '');
-                                setEditUsername(student.username || '');
-                                setEditPassword(student.password || '');
-                                setEditBatch(student.batch || 'Batch A');
-                                setEditCourse(student.course || '');
-                                setEditCompletedCourses(student.completedCourses || []);
-                                setEditCustomPrereqCourse('');
-                                setEditPrereqOverride(false);
-                                setEditPrereqError('');
-                                setEditPaymentStatus(student.paymentStatus || 'pending');
-                                setEditPhoneError('');
-                                setEditFatherPhoneError('');
-
-                                if (student.phone) {
-                                  const match = COUNTRY_PHONE_CONFIGS.find(cfg => student.phone?.startsWith(cfg.code));
-                                  setEditPhonePrefix(match ? match.code : '+91');
-                                  setEditPhoneRaw(match ? student.phone.slice(match.code.length) : student.phone);
-                                } else {
-                                  setEditPhoneRaw('');
-                                  setEditPhonePrefix('+91');
-                                }
-
-                                if (student.fatherPhone) {
-                                  const match = COUNTRY_PHONE_CONFIGS.find(cfg => student.fatherPhone?.startsWith(cfg.code));
-                                  setEditFatherPhonePrefix(match ? match.code : '+91');
-                                  setEditFatherPhoneRaw(match ? student.fatherPhone.slice(match.code.length) : student.fatherPhone);
-                                } else {
-                                  setEditFatherPhoneRaw('');
-                                  setEditFatherPhonePrefix('+91');
-                                }
-                              }}
-                              className="px-1.5 py-0.5 rounded-md text-[11px] font-semibold bg-transparent text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 transition cursor-pointer"
-                              title="Edit Student Details"
-                            >
-                              Edit
-                            </button>
-                            {onImpersonateStudent && (
+                              )}
                               <button
                                 type="button"
-                                onClick={() => onImpersonateStudent(student)}
-                                className="px-1.5 py-0.5 rounded-md text-[11px] font-semibold bg-transparent text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/10 transition cursor-pointer"
-                                title="Emergency View Student Account"
+                                onClick={() => setUserToDelete({ id: student.id, name: student.name, role: 'student' })}
+                                className="font-medium text-rose-700 dark:text-rose-400 hover:underline cursor-pointer"
+                                title="Remove student record"
                               >
-                                View
+                                Delete
                               </button>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => setUserToDelete({ id: student.id, name: student.name, role: 'student' })}
-                              className="px-1.5 py-0.5 rounded-md text-[11px] font-semibold bg-transparent text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer"
-                              title="Remove Student Record"
-                            >
-                              Delete
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-            </div>
-            </div>
+                            </div>
+                          ) : (
+                            <span className="text-[12px] text-slate-500 dark:text-zinc-400 tabular-nums">
+                              {formatJoinedLabel(student.joinedDate)}
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
           </div>
         ) : activeListView === 'instructors' ? (
-          <div className="rounded-xl border border-slate-200 dark:border-white/10 overflow-hidden bg-white dark:bg-[#080809] animate-fade-in font-sans shadow-sm">
-            <div className="overflow-x-auto">
-              <div className="min-w-[800px]">
-                {/* Table Header Row */}
-                <div className="grid grid-cols-12 gap-4 px-5 py-3 border-b border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.02] text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider select-none items-center">
-              <div className="col-span-4">Instructor</div>
-              <div className="col-span-2">Status</div>
-              <div className="col-span-3">Specialization</div>
-              <div className="col-span-3 text-right">Joined &amp; Actions</div>
-            </div>
-
-            <div className="divide-y divide-slate-100 dark:divide-white/5">
-              {filteredInstructors.length === 0 ? (
-                <div className="p-12 text-center text-[13px] text-slate-500 dark:text-slate-400">
-                  No instructors registered.
-                </div>
-              ) : (
-                filteredInstructors.map(ins => {
-                  // Helper to format dynamic relative time
-                  const getRelativeTime = (dateStr?: string) => {
-                    if (!dateStr) return 'about 23 hours ago';
-                    try {
-                      const joined = new Date(dateStr);
-                      const now = new Date('2026-06-12T07:05:49-07:00');
-                      const diffMs = now.getTime() - joined.getTime();
-                      if (isNaN(diffMs)) return 'about 23 hours ago';
-                      const diffHrs = Math.floor(diffMs / (1000 * 60 * 60));
-                      if (diffHrs < 24) {
-                        return `about ${diffHrs > 0 ? diffHrs : 5} hours ago`;
-                      }
-                      const diffDays = Math.floor(diffHrs / 24);
-                      if (diffDays < 30) {
-                        return `about ${diffDays} day${diffDays > 1 ? 's' : ''} ago`;
-                      }
-                      const diffMonths = Math.floor(diffDays / 30);
-                      return `about ${diffMonths} month${diffMonths > 1 ? 's' : ''} ago`;
-                    } catch (e) {
-                      return 'about 2 days ago';
-                    }
-                  };
-
-                  const joinedRelative = getRelativeTime(ins.joinedDate);
-                  return (
-                    <div
+          <div className="border-t border-slate-200 dark:border-white/10 -mx-6 px-0 overflow-x-auto">
+            <table className="w-full min-w-[760px] border-collapse text-left">
+              <thead>
+                <tr className="border-b border-slate-200 dark:border-white/10 bg-[#FAF9F6] dark:bg-white/[0.02] text-[12px] font-semibold text-slate-600 dark:text-zinc-400">
+                  <th className="pl-6 pr-4 py-3 font-semibold w-[30%]">Instructor</th>
+                  <th className="px-4 py-3 font-semibold w-[22%]">Specialization</th>
+                  <th className="px-4 py-3 font-semibold w-[20%]">Publishing Access</th>
+                  <th className="px-4 py-3 font-semibold w-[12%]">Joined</th>
+                  <th className="pl-4 pr-6 py-3 font-semibold text-right w-[16%]">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200/80 dark:divide-white/10">
+                {filteredInstructors.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="px-6 py-10 text-center text-[13px] text-slate-500 dark:text-zinc-400">
+                      No instructors match the current search.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredInstructors.map(ins => (
+                    <tr
                       key={ins.id}
-                      className="grid grid-cols-12 gap-4 px-5 py-3.5 hover:bg-slate-50/50 dark:hover:bg-white/[0.01] transition duration-150 items-center text-xs group relative"
+                      className="hover:bg-[#FAF9F6]/70 dark:hover:bg-white/[0.015] transition-colors align-top"
                     >
-                      {/* Profile Column */}
-                      <div className="col-span-4 flex items-center gap-3.5 min-w-0">
-                        <img
-                          src={ins.avatarUrl || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100'}
-                          alt={ins.name}
-                          referrerPolicy="no-referrer"
-                          className="w-9 h-9 rounded-full object-cover border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-zinc-800 flex-shrink-0"
-                        />
-                        <div className="min-w-0 flex-1">
-                          <p className="font-medium text-slate-900 dark:text-slate-100 text-[13px] truncate" title={ins.name}>
-                            {ins.name}
-                          </p>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate" title={ins.email}>
-                            {ins.email}
-                          </p>
+                      <td className="pl-6 pr-4 py-3.5">
+                        <div className="flex items-start gap-3 min-w-0">
+                          <ProfileAvatar name={ins.name} src={ins.avatarUrl} />
+                          <div className="min-w-0">
+                            <p className="text-[14px] font-semibold text-slate-900 dark:text-white leading-snug">
+                              {ins.name}
+                            </p>
+                            <p className="text-[12px] text-slate-500 dark:text-zinc-400 mt-0.5 break-all">
+                              {ins.email}
+                            </p>
+                            <p className="text-[11px] text-slate-500 dark:text-zinc-500 mt-0.5">
+                              Username: {ins.username}
+                            </p>
+                          </div>
                         </div>
-                      </div>
+                      </td>
 
-                      {/* STATUS Column */}
-                      <div className="col-span-2 flex flex-col items-start gap-1">
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400">
-                          Faculty
-                        </span>
+                      <td className="px-4 py-3.5">
+                        <p className="text-[13px] font-medium text-slate-800 dark:text-zinc-200">
+                          {ins.specialization || 'General Mentor'}
+                        </p>
+                        <p className="text-[12px] text-slate-500 dark:text-zinc-400 mt-0.5">Faculty</p>
+                      </td>
+
+                      <td className="px-4 py-3.5">
                         {['admin', 'sub-admin'].includes(currentUser.role) && onUpdateStudent ? (
                           <button
                             type="button"
@@ -2045,53 +1925,43 @@ export default function EnrollmentManager({
                                 canPublishCourses: ins.canPublishCourses === false ? true : false,
                               })
                             }
-                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border transition cursor-pointer ${
+                            className={`text-[13px] font-medium hover:underline cursor-pointer text-left ${
                               ins.canPublishCourses !== false
-                                ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/20 hover:bg-emerald-100'
-                                : 'bg-slate-100 dark:bg-white/5 text-slate-500 dark:text-zinc-400 border-slate-200 dark:border-white/10 hover:bg-slate-200'
+                                ? 'text-emerald-700 dark:text-emerald-400'
+                                : 'text-slate-600 dark:text-zinc-400'
                             }`}
-                            title="Click to toggle course publishing permission for this instructor"
+                            title="Click to toggle course publishing permission"
                           >
-                            {ins.canPublishCourses !== false ? 'Can Publish Courses' : 'Publish Locked'}
+                            {ins.canPublishCourses !== false ? 'Can publish courses' : 'Publishing disabled'}
                           </button>
                         ) : (
-                          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                            ins.canPublishCourses !== false
-                              ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
-                              : 'bg-slate-100 dark:bg-white/5 text-slate-500 dark:text-zinc-400'
-                          }`}>
-                            {ins.canPublishCourses !== false ? 'Can Publish Courses' : 'Publish Locked'}
+                          <span
+                            className={`text-[13px] font-medium ${
+                              ins.canPublishCourses !== false
+                                ? 'text-emerald-700 dark:text-emerald-400'
+                                : 'text-slate-600 dark:text-zinc-400'
+                            }`}
+                          >
+                            {ins.canPublishCourses !== false ? 'Can publish courses' : 'Publishing disabled'}
                           </span>
                         )}
-                      </div>
+                      </td>
 
-                      {/* SUBJECT/Specialization Column */}
-                      <div className="col-span-3 min-w-0">
-                        <p className="font-medium text-slate-900 dark:text-slate-100 text-[13px] truncate">
-                          {ins.specialization || 'General Mentor / Coach'}
-                        </p>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                          Username: {ins.username}
-                        </p>
-                      </div>
+                      <td className="px-4 py-3.5 text-[12px] text-slate-500 dark:text-zinc-400 tabular-nums whitespace-nowrap">
+                        {formatJoinedLabel(ins.joinedDate)}
+                      </td>
 
-                      {/* SENT/Joined Column + Actions */}
-                      <div className="col-span-3 flex items-center justify-end text-right gap-2">
-                        <span className="text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap hidden xl:inline">
-                          {joinedRelative}
-                        </span>
-
+                      <td className="pl-4 pr-6 py-3.5 text-right whitespace-nowrap">
                         {['admin', 'sub-admin'].includes(currentUser.role) && (
-                          <div className="flex items-center gap-1 whitespace-nowrap">
+                          <div className="inline-flex items-center gap-3 text-[12px]">
                             {currentUser.role === 'admin' && onChangeUserRole && (
                               <button
                                 type="button"
                                 onClick={() => setRoleChangeTarget({ user: ins, targetRole: 'admin' })}
-                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-200/70 dark:border-indigo-500/20 hover:bg-indigo-100 dark:hover:bg-indigo-500/20 transition cursor-pointer"
-                                title="Change Instructor role to Admin or Sub-Admin"
+                                className="font-medium text-[#1B365D] dark:text-sky-400 hover:underline cursor-pointer"
+                                title="Change role to Admin or Sub-Admin"
                               >
-                                <ArrowLeftRight className="w-3 h-3" />
-                                <span>Make Admin</span>
+                                Promote
                               </button>
                             )}
                             <button
@@ -2106,7 +1976,7 @@ export default function EnrollmentManager({
                                 setEditSpecialization(ins.specialization || '');
                                 setEditAvatarUrl(ins.avatarUrl || '');
                                 setEditInstructorCanPublish(ins.canPublishCourses !== false);
-                                
+
                                 if (ins.phone) {
                                   const match = COUNTRY_PHONE_CONFIGS.find(cfg => ins.phone?.startsWith(cfg.code));
                                   setEditPhonePrefix(match ? match.code : '+91');
@@ -2116,196 +1986,156 @@ export default function EnrollmentManager({
                                   setEditPhonePrefix('+91');
                                 }
                               }}
-                              className="px-2 py-1 rounded-lg text-[10px] font-bold bg-transparent text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 transition cursor-pointer"
-                              title="Edit Instructor Details"
+                              className="font-medium text-slate-800 dark:text-zinc-200 hover:underline cursor-pointer"
+                              title="Edit instructor details"
                             >
                               Edit
                             </button>
                             <button
                               type="button"
                               onClick={() => setUserToDelete({ id: ins.id, name: ins.name, role: 'instructor' })}
-                              className="px-2 py-1 rounded-lg text-[10px] font-bold bg-transparent text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer"
-                              title="Remove Faculty Record"
+                              className="font-medium text-rose-700 dark:text-rose-400 hover:underline cursor-pointer"
+                              title="Remove instructor record"
                             >
                               Delete
                             </button>
                           </div>
                         )}
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-            </div>
-            </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
           </div>
         ) : (
           /* Admins & Sub-Admins list view */
-          <div className="rounded-xl border border-slate-200 dark:border-white/10 overflow-hidden bg-white dark:bg-[#080809] animate-fade-in font-sans shadow-sm">
-            <div className="overflow-x-auto">
-              <div className="min-w-[800px]">
-                {/* Table Header Row */}
-                <div className="grid grid-cols-12 gap-4 px-5 py-3 border-b border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.02] text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider select-none items-center">
-              <div className="col-span-4">Admin Account</div>
-              <div className="col-span-2">Status</div>
-              <div className="col-span-3">Authority Role</div>
-              <div className="col-span-3 text-right">Joined &amp; Actions</div>
-            </div>
-
-            <div className="divide-y divide-slate-100 dark:divide-white/5">
-              {filteredSubAdmins.length === 0 ? (
-                <div className="p-12 text-center text-[13px] text-slate-500 dark:text-slate-400">
-                  No admins or sub-admins found matching search criteria.
-                </div>
-              ) : (
-                filteredSubAdmins.map(sa => {
-                  // Helper to format dynamic relative time
-                  const getRelativeTime = (dateStr?: string) => {
-                    if (!dateStr) return 'about 23 hours ago';
-                    try {
-                      const joined = new Date(dateStr);
-                      const now = new Date('2026-06-12T07:05:49-07:00');
-                      const diffMs = now.getTime() - joined.getTime();
-                      if (isNaN(diffMs)) return 'about 23 hours ago';
-                      const diffHrs = Math.floor(diffMs / (1000 * 60 * 60));
-                      if (diffHrs < 24) {
-                        return `about ${diffHrs > 0 ? diffHrs : 5} hours ago`;
-                      }
-                      const diffDays = Math.floor(diffHrs / 24);
-                      if (diffDays < 30) {
-                        return `about ${diffDays} day${diffDays > 1 ? 's' : ''} ago`;
-                      }
-                      const diffMonths = Math.floor(diffDays / 30);
-                      return `about ${diffMonths} month${diffMonths > 1 ? 's' : ''} ago`;
-                    } catch (e) {
-                      return 'about 2 days ago';
-                    }
-                  };
-
-                  const joinedRelative = getRelativeTime(sa.joinedDate);
-                  const isProtectedAdmin = sa.id === 'admin-1' || sa.id === currentUser.id;
-                  return (
-                    <div
-                      key={sa.id}
-                      className="grid grid-cols-12 gap-4 px-5 py-3.5 hover:bg-slate-50/50 dark:hover:bg-white/[0.01] transition duration-150 items-center text-xs group relative"
-                    >
-                      {/* Profile Column */}
-                      <div className="col-span-4 flex items-center gap-3.5 min-w-0">
-                        <img
-                          src={sa.avatarUrl || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100'}
-                          alt={sa.name}
-                          referrerPolicy="no-referrer"
-                          className="w-9 h-9 rounded-full object-cover border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-zinc-800 flex-shrink-0"
-                        />
-                        <div className="min-w-0 flex-1">
-                          <p className="font-medium text-slate-900 dark:text-slate-100 text-[13px] truncate" title={sa.name}>
-                            {sa.name}
-                          </p>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate" title={sa.email}>
-                            {sa.email}
-                          </p>
-                        </div>
-                      </div>
-
-                      {/* STATUS Column */}
-                      <div className="col-span-2 flex flex-col items-start gap-1">
-                        {sa.role === 'admin' ? (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 dark:bg-purple-500/10 text-purple-700 dark:text-purple-400 border border-purple-200/70 dark:border-purple-500/20">
-                            Super Admin
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
-                            Sub-Admin
-                          </span>
-                        )}
-                        {sa.id === 'admin-1' && (
-                          <span className="text-[10px] text-slate-400 dark:text-zinc-500 font-medium">Primary</span>
-                        )}
-                        {sa.id !== 'admin-1' && sa.id === currentUser.id && (
-                          <span className="text-[10px] text-slate-400 dark:text-zinc-500 font-medium">Active Session</span>
-                        )}
-                      </div>
-
-                      {/* SUBJECT/Authority Column */}
-                      <div className="col-span-3 min-w-0">
-                        <p className="font-medium text-slate-900 dark:text-slate-100 text-[13px] truncate">
-                          {sa.role === 'admin' ? 'Super Administrator (Full Access)' : 'Coordinating Officer / Sub-Admin'}
-                        </p>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                          Username: {sa.username}
-                        </p>
-                      </div>
-
-                      {/* SENT/Joined Column + Actions */}
-                      <div className="col-span-3 flex items-center justify-end text-right gap-2">
-                        <span className="text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap hidden xl:inline">
-                          {joinedRelative}
-                        </span>
-
-                        {currentUser.role === 'admin' && (
-                          <div className="flex items-center gap-1 whitespace-nowrap">
-                            {!isProtectedAdmin && onChangeUserRole && (
-                              <button
-                                type="button"
-                                onClick={() => setRoleChangeTarget({ user: sa, targetRole: 'instructor' })}
-                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-200/70 dark:border-amber-500/20 hover:bg-amber-100 dark:hover:bg-amber-500/20 transition cursor-pointer"
-                                title="Change Admin role to Instructor"
-                              >
-                                <ArrowLeftRight className="w-3 h-3" />
-                                <span>Make Instructor</span>
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setEditingStudent(sa);
-                                setEditRole(sa.role);
-                                setEditName(sa.name || '');
-                                setEditEmail(sa.email || '');
-                                setEditUsername(sa.username || '');
-                                setEditPassword(sa.password || '');
-                                setEditSpecialization(sa.specialization || '');
-                                setEditAvatarUrl(sa.avatarUrl || '');
-                                setEditInstructorCanPublish(sa.canPublishCourses !== false);
-                                
-                                if (sa.phone) {
-                                  const match = COUNTRY_PHONE_CONFIGS.find(cfg => sa.phone?.startsWith(cfg.code));
-                                  setEditPhonePrefix(match ? match.code : '+91');
-                                  setEditPhoneRaw(match ? sa.phone.slice(match.code.length) : sa.phone);
-                                } else {
-                                  setEditPhoneRaw('');
-                                  setEditPhonePrefix('+91');
-                                }
-                              }}
-                              className="px-2 py-1 rounded-lg text-[10px] font-bold bg-transparent text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 transition cursor-pointer"
-                              title={sa.role === 'admin' ? 'Edit Admin Details' : 'Edit Sub-Admin Details'}
-                            >
-                              Edit
-                            </button>
-                            {!isProtectedAdmin && (
-                              <button
-                                type="button"
-                                onClick={() => setUserToDelete({ id: sa.id, name: sa.name, role: 'sub-admin' })}
-                                className="px-2 py-1 rounded-lg text-[10px] font-bold bg-transparent text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer"
-                                title={sa.role === 'admin' ? 'Remove Admin' : 'Remove Sub-Admin'}
-                              >
-                                Delete
-                              </button>
-                            )}
+          <div className="border-t border-slate-200 dark:border-white/10 -mx-6 px-0 overflow-x-auto">
+            <table className="w-full min-w-[760px] border-collapse text-left">
+              <thead>
+                <tr className="border-b border-slate-200 dark:border-white/10 bg-[#FAF9F6] dark:bg-white/[0.02] text-[12px] font-semibold text-slate-600 dark:text-zinc-400">
+                  <th className="pl-6 pr-4 py-3 font-semibold w-[32%]">Account</th>
+                  <th className="px-4 py-3 font-semibold w-[28%]">Role</th>
+                  <th className="px-4 py-3 font-semibold w-[14%]">Joined</th>
+                  <th className="pl-4 pr-6 py-3 font-semibold text-right w-[26%]">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200/80 dark:divide-white/10">
+                {filteredSubAdmins.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="px-6 py-10 text-center text-[13px] text-slate-500 dark:text-zinc-400">
+                      No admins or sub-admins match the current search.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredSubAdmins.map(sa => {
+                    const isProtectedAdmin = sa.id === 'admin-1' || sa.id === currentUser.id;
+                    return (
+                      <tr
+                        key={sa.id}
+                        className="hover:bg-[#FAF9F6]/70 dark:hover:bg-white/[0.015] transition-colors align-top"
+                      >
+                        <td className="pl-6 pr-4 py-3.5">
+                          <div className="flex items-start gap-3 min-w-0">
+                            <ProfileAvatar name={sa.name} src={sa.avatarUrl} />
+                            <div className="min-w-0">
+                              <p className="text-[14px] font-semibold text-slate-900 dark:text-white leading-snug">
+                                {sa.name}
+                              </p>
+                              <p className="text-[12px] text-slate-500 dark:text-zinc-400 mt-0.5 break-all">
+                                {sa.email}
+                              </p>
+                              <p className="text-[11px] text-slate-500 dark:text-zinc-500 mt-0.5">
+                                Username: {sa.username}
+                              </p>
+                            </div>
                           </div>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-            </div>
-            </div>
+                        </td>
+
+                        <td className="px-4 py-3.5">
+                          <p className="text-[13px] font-medium text-slate-800 dark:text-zinc-200">
+                            {sa.role === 'admin' ? 'Super Administrator' : 'Sub-Admin'}
+                          </p>
+                          <p className="text-[12px] text-slate-500 dark:text-zinc-400 mt-0.5">
+                            {sa.id === 'admin-1'
+                              ? 'Primary account · Full access'
+                              : sa.id === currentUser.id
+                              ? 'Current session'
+                              : sa.role === 'admin'
+                              ? 'Full access'
+                              : 'Coordinating officer'}
+                          </p>
+                        </td>
+
+                        <td className="px-4 py-3.5 text-[12px] text-slate-500 dark:text-zinc-400 tabular-nums whitespace-nowrap">
+                          {formatJoinedLabel(sa.joinedDate)}
+                        </td>
+
+                        <td className="pl-4 pr-6 py-3.5 text-right whitespace-nowrap">
+                          {currentUser.role === 'admin' && (
+                            <div className="inline-flex items-center gap-3 text-[12px]">
+                              {!isProtectedAdmin && onChangeUserRole && (
+                                <button
+                                  type="button"
+                                  onClick={() => setRoleChangeTarget({ user: sa, targetRole: 'instructor' })}
+                                  className="font-medium text-[#1B365D] dark:text-sky-400 hover:underline cursor-pointer"
+                                  title="Change role to Instructor"
+                                >
+                                  Make Instructor
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingStudent(sa);
+                                  setEditRole(sa.role);
+                                  setEditName(sa.name || '');
+                                  setEditEmail(sa.email || '');
+                                  setEditUsername(sa.username || '');
+                                  setEditPassword(sa.password || '');
+                                  setEditSpecialization(sa.specialization || '');
+                                  setEditAvatarUrl(sa.avatarUrl || '');
+                                  setEditInstructorCanPublish(sa.canPublishCourses !== false);
+
+                                  if (sa.phone) {
+                                    const match = COUNTRY_PHONE_CONFIGS.find(cfg => sa.phone?.startsWith(cfg.code));
+                                    setEditPhonePrefix(match ? match.code : '+91');
+                                    setEditPhoneRaw(match ? sa.phone.slice(match.code.length) : sa.phone);
+                                  } else {
+                                    setEditPhoneRaw('');
+                                    setEditPhonePrefix('+91');
+                                  }
+                                }}
+                                className="font-medium text-slate-800 dark:text-zinc-200 hover:underline cursor-pointer"
+                                title={sa.role === 'admin' ? 'Edit admin details' : 'Edit sub-admin details'}
+                              >
+                                Edit
+                              </button>
+                              {!isProtectedAdmin && (
+                                <button
+                                  type="button"
+                                  onClick={() => setUserToDelete({ id: sa.id, name: sa.name, role: 'sub-admin' })}
+                                  className="font-medium text-rose-700 dark:text-rose-400 hover:underline cursor-pointer"
+                                  title={sa.role === 'admin' ? 'Remove admin' : 'Remove sub-admin'}
+                                >
+                                  Delete
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
           </div>
         )}
-        {/* Modal - Edit Student Details */}
+        </div>
+      </section>
+
+      {/* Modal - Edit Student Details */}
         <AnimatePresence>
           {editingStudent && (
             <motion.div
@@ -3432,7 +3262,6 @@ export default function EnrollmentManager({
             </motion.div>
           )}
         </AnimatePresence>
-      </div>
     </div>
   );
 }

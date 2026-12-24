@@ -1700,25 +1700,40 @@ export default function ScheduleManager({
         )}
       </AnimatePresence>
 
-      <div className="bg-white dark:bg-[#070708] rounded-3xl border border-slate-200/80 dark:border-white/10 shadow-sm p-6 md:p-8">
-        <div className="border-b border-slate-100 dark:border-white/5 pb-4.5 mb-6">
-          <h1 className="text-[28px] font-bold text-slate-900 dark:text-white mb-1 tracking-tight flex items-center gap-2">
-            <Calendar className="w-5 h-5 text-blue-500" />
-            {showAddForm 
-              ? 'Schedule New Live Class' 
-              : showCourseDashboard 
-                ? 'Courses Publish Dashboard' 
+      <div className="bg-white dark:bg-[#09090b] rounded-md border border-slate-200 dark:border-white/10 overflow-hidden">
+        <div className="px-6 py-5 border-b border-slate-200 dark:border-white/10 bg-[#F7F6F2] dark:bg-white/[0.02] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h1 className="text-[22px] font-bold text-slate-900 dark:text-white leading-snug font-[Georgia,'Times_New_Roman',serif]">
+              {showAddForm
+                ? 'Schedule New Live Class'
+                : showCourseDashboard
+                ? 'Courses Publish Dashboard'
                 : 'Class Sessions & History'}
-          </h1>
-          <p className="text-sm text-slate-500 dark:text-gray-400 mt-0.5 leading-relaxed">
-            {showAddForm 
-              ? 'Create and launch a new live interactive session, complete with lecturer assignments and target batched classrooms.' 
-              : showCourseDashboard 
-                ? 'Deploy curriculum schedules, register primary courses, and manage the student academy directories.' 
-                : 'Manage class workflows, coordinate instructor sessions, and analyze course progress histories.'}
-          </p>
+            </h1>
+            <p className="text-[13px] text-slate-600 dark:text-zinc-400 mt-0.5 leading-relaxed">
+              {showAddForm
+                ? 'Set up a live session, assign an instructor, and select the target student batch.'
+                : showCourseDashboard
+                ? 'Create reusable course templates, open new batches for admission, and assign instructors.'
+                : 'Manage class workflows, coordinate instructor sessions, and review past sessions.'}
+            </p>
+          </div>
+          {showCourseDashboard && (
+            <button
+              type="button"
+              onClick={() => {
+                cancelEditCourse();
+                cancelEditMasterCourse();
+                setShowCourseDashboard(false);
+              }}
+              className="text-[13px] font-medium text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white hover:underline cursor-pointer whitespace-nowrap self-start sm:self-center"
+            >
+              Close publisher
+            </button>
+          )}
         </div>
 
+        <div className="p-6">
         {/* Dynamic Courses Publish Dashboard */}
         <AnimatePresence>
           {showCourseDashboard && (['admin', 'sub-admin'].includes(currentUser.role) || (currentUser.role === 'instructor' && currentUser.canPublishCourses !== false)) && (
@@ -1726,152 +1741,134 @@ export default function ScheduleManager({
               initial={{ height: 0, opacity: 0 }}
               animate={{ height: 'auto', opacity: 1 }}
               exit={{ height: 0, opacity: 0 }}
-              className="overflow-hidden mb-6"
+              className="overflow-hidden mb-8"
             >
-               <div className="p-6 rounded-lg bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 space-y-6">
-                
-                {/* Dashboard Header */}
-                <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 border-b border-slate-200/70 dark:border-white/10 pb-4">
-                  <div className="flex items-center gap-2">
-                    <div>
-                      <h3 className="text-base font-bold text-slate-900 dark:text-zinc-100 font-sans mb-1">
-                        Academy Course & Batch Publisher
-                      </h3>
-                      <p className="text-sm text-slate-500 dark:text-zinc-400 font-sans">
-                        {currentUser.role === 'instructor'
-                          ? 'Viewing courses assigned to you. Any curriculum or batch you publish is automatically assigned to your instructor account.'
-                          : 'Define curriculum templates, publish active course batches, and assign courses to instructors.'}
-                      </p>
-                    </div>
-                  </div>
-                  <button
-                    onClick={() => {
-                      cancelEditCourse();
-                      cancelEditMasterCourse();
-                      setShowCourseDashboard(false);
-                    }}
-                    className="p-1.5 hover:bg-slate-100 dark:hover:bg-white/5 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-white transition cursor-pointer self-end sm:self-auto"
-                    type="button"
-                    title="Close Course Dashboard"
-                  >
-                    <X className="w-4.5 h-4.5" />
-                  </button>
-                </div>
-
-                {/* Sub Tab selection between Define Base Course and Publish Batch */}
-                <div className="flex border-b border-react-tabs border-slate-200/70 dark:border-white/10 pb-0">
+              <div className="space-y-6">
+                {/* Underline Tabs */}
+                <div
+                  role="tablist"
+                  aria-label="Course publishing steps"
+                  className="flex flex-wrap items-center gap-6 border-b border-slate-200 dark:border-white/10"
+                >
                   <button
                     type="button"
+                    role="tab"
+                    aria-selected={courseDashboardSubTab === 'master'}
                     onClick={() => {
                       setCourseDashboardSubTab('master');
                       cancelEditCourse();
                     }}
-                    className={`px-4 py-2 font-medium text-sm border-b-2 transition-all flex items-center gap-2 cursor-pointer ${
+                    className={`pb-2.5 -mb-px text-[14px] border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
                       courseDashboardSubTab === 'master'
-                        ? 'border-amber-500 text-slate-900 dark:text-white font-semibold'
-                        : 'border-transparent text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-white'
+                        ? 'border-slate-900 dark:border-white text-slate-900 dark:text-white font-semibold'
+                        : 'border-transparent text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-200 font-medium'
                     }`}
                   >
-                    <BookOpen className="w-4 h-4" />
-                    Define Course Curriculum
+                    Course Curriculum
                   </button>
                   <button
                     type="button"
+                    role="tab"
+                    aria-selected={courseDashboardSubTab === 'publish'}
                     onClick={() => {
                       setCourseDashboardSubTab('publish');
                       cancelEditMasterCourse();
-                      // Auto-select first visible masterCourse if available
                       if (!selectedMasterId && visibleDashboardMasters.length > 0) {
                         setSelectedMasterId(visibleDashboardMasters[0].id);
                       }
                     }}
-                    className={`px-4 py-2 font-medium text-sm border-b-2 transition-all flex items-center gap-2 cursor-pointer ${
+                    className={`pb-2.5 -mb-px text-[14px] border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
                       courseDashboardSubTab === 'publish'
-                        ? 'border-amber-500 text-slate-900 dark:text-white font-semibold'
-                        : 'border-transparent text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-white'
+                        ? 'border-slate-900 dark:border-white text-slate-900 dark:text-white font-semibold'
+                        : 'border-transparent text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-200 font-medium'
                     }`}
                   >
-                    <GraduationCap className="w-4 h-4" />
-                    Publish Batch Classrooms
+                    Publish a Batch
                   </button>
                 </div>
 
                 {courseDashboardSubTab === 'master' ? (
                   /* TAB 1: DEFINE MASTER CURRICULUM */
                   <form onSubmit={handleMasterCourseFormSubmit} className="space-y-6">
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-                      
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
                       {/* Left Column: Core Definition details */}
-                      <div className="p-5 bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 rounded-lg space-y-3.5">
-                        <div className="border-b border-slate-200 dark:border-white/10 pb-2 mb-1.5">
-                          <h4 className="text-sm font-bold text-slate-800 dark:text-zinc-200 flex items-center gap-1.5 font-sans">
-                            {editingMasterCourse ? 'Edit Master Definition' : 'Add New Curriculum Template'}
-                          </h4>
+                      <div className="lg:col-span-7 space-y-5">
+                        <div className="border-b border-slate-200 dark:border-white/10 pb-2.5">
+                          <h2 className="text-[17px] font-bold text-slate-900 dark:text-white font-[Georgia,'Times_New_Roman',serif]">
+                            {editingMasterCourse ? 'Edit Course Template' : 'New Course Template'}
+                          </h2>
+                          <p className="text-[12px] text-slate-500 dark:text-zinc-400 mt-0.5">
+                            {currentUser.role === 'instructor'
+                              ? 'Templates you create are automatically assigned to your account.'
+                              : 'Save a reusable syllabus that you can publish into one or more batches.'}
+                          </p>
                         </div>
 
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-3 font-sans">
-                          <div className="space-y-1 md:col-span-2">
-                            <div className="flex justify-between items-center">
-                              <label className="text-xs font-semibold text-slate-600 dark:text-zinc-400 block">Course Name</label>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-4">
+                          <div className="space-y-1.5 sm:col-span-2">
+                            <div className="flex justify-between items-baseline gap-2">
+                              <label className="text-[13px] font-semibold text-slate-700 dark:text-zinc-300">
+                                Course name
+                              </label>
                               <button
                                 type="button"
                                 onClick={handleAiGenerateCourse}
                                 disabled={isAiGenerating}
-                                className={`text-[10px] font-bold flex items-center gap-1 px-2 py-0.5 rounded border transition-all cursor-pointer bg-transparent ${
+                                className={`text-[12px] font-medium cursor-pointer hover:underline ${
                                   isAiGenerating
-                                    ? "border-slate-200 dark:border-white/10 text-slate-400 cursor-not-allowed"
-                                    : "hover:bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-400 hover:border-amber-500/50"
+                                    ? 'text-slate-400 cursor-not-allowed no-underline'
+                                    : 'text-[#1B365D] dark:text-sky-400'
                                 }`}
-                                title="Generate description and syllabus milestone roadmap using Gemini"
+                                title="Draft a description and syllabus outline from the course name"
                               >
-                                <Sparkles className={`w-2.5 h-2.5 ${isAiGenerating ? 'animate-spin' : ''}`} />
-                                {isAiGenerating ? 'Generating...' : 'Fill with Gemini AI'}
+                                {isAiGenerating ? 'Drafting syllabus...' : 'Auto-draft syllabus'}
                               </button>
                             </div>
                             <input
                               type="text"
                               required
-                              placeholder="e.g. Mechanical Engineering fundamentals"
+                              placeholder="e.g. Basic Computer & Office Applications"
                               value={newMasterName}
                               onChange={e => setNewMasterName(e.target.value)}
-                              className="w-full px-3 py-1.5 text-xs border border-slate-300 dark:border-white/15 rounded-md bg-transparent dark:bg-transparent text-slate-800 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500/30"
+                              className="w-full h-10 px-3 text-[13px] border border-slate-300 dark:border-white/15 rounded-md bg-white dark:bg-[#0f0f12] text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-zinc-500 focus:outline-none focus:border-slate-500 dark:focus:border-white/40"
                             />
                             {aiError && (
-                              <p className="text-[11px] text-red-500 font-semibold font-sans mt-1 flex items-center gap-1 bg-transparent px-2 py-0.5 rounded border border-red-500/20">
-                                <span>⚠️ {aiError}</span>
+                              <p className="text-[12px] text-rose-700 dark:text-rose-400 mt-1">
+                                {aiError}
                               </p>
                             )}
                             {aiInfo && (
-                              <p className="text-[11px] text-amber-600 dark:text-amber-400 font-semibold font-sans mt-1 flex items-start gap-1 bg-transparent px-2 py-0.5 rounded border border-amber-500/20">
-                                <span>{aiInfo}</span>
+                              <p className="text-[12px] text-slate-600 dark:text-zinc-400 mt-1">
+                                {aiInfo}
                               </p>
                             )}
                           </div>
 
-                          <div className="space-y-1 col-span-1">
-                            <div className="flex items-center justify-between mb-0.5">
-                              <label className="text-xs font-semibold text-slate-600 dark:text-zinc-400 block">
-                                Course Duration ({newMasterDurationUnit === 'weeks' ? 'Weeks' : 'Months'})
+                          <div className="space-y-1.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <label className="text-[13px] font-semibold text-slate-700 dark:text-zinc-300">
+                                Duration ({newMasterDurationUnit === 'weeks' ? 'weeks' : 'months'})
                               </label>
-                              <div className="inline-flex rounded-md bg-transparent border border-slate-200 dark:border-white/10 p-0.5 text-[9px]">
+                              <div className="inline-flex items-center gap-2 text-[12px]">
                                 <button
                                   type="button"
                                   onClick={() => setNewMasterDurationUnit('months')}
-                                  className={`px-1.5 py-0.5 rounded-md font-semibold transition-all ${
+                                  className={`cursor-pointer ${
                                     newMasterDurationUnit === 'months'
-                                      ? 'bg-transparent border border-amber-500/40 text-amber-600 dark:text-amber-400'
-                                      : 'text-slate-500 hover:text-slate-700'
+                                      ? 'font-semibold text-slate-900 dark:text-white underline underline-offset-4'
+                                      : 'text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-200'
                                   }`}
                                 >
                                   Months
                                 </button>
+                                <span className="text-slate-300 dark:text-zinc-600">/</span>
                                 <button
                                   type="button"
                                   onClick={() => setNewMasterDurationUnit('weeks')}
-                                  className={`px-1.5 py-0.5 rounded-md font-semibold transition-all ${
+                                  className={`cursor-pointer ${
                                     newMasterDurationUnit === 'weeks'
-                                      ? 'bg-transparent border border-amber-500/40 text-amber-600 dark:text-amber-400'
-                                      : 'text-slate-500 hover:text-slate-700'
+                                      ? 'font-semibold text-slate-900 dark:text-white underline underline-offset-4'
+                                      : 'text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-200'
                                   }`}
                                 >
                                   Weeks
@@ -1886,13 +1883,13 @@ export default function ScheduleManager({
                               placeholder={newMasterDurationUnit === 'weeks' ? 'e.g. 24' : 'e.g. 6'}
                               value={newMasterDuration}
                               onChange={e => setNewMasterDuration(e.target.value)}
-                              className="w-full px-3 py-1.5 text-xs border border-slate-300 dark:border-white/15 rounded-md bg-transparent dark:bg-transparent text-slate-800 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500/30"
+                              className="w-full h-10 px-3 text-[13px] border border-slate-300 dark:border-white/15 rounded-md bg-white dark:bg-[#0f0f12] text-slate-900 dark:text-white tabular-nums focus:outline-none focus:border-slate-500 dark:focus:border-white/40"
                             />
                           </div>
 
-                          <div className="space-y-1 col-span-1">
-                            <label className="text-xs font-semibold text-slate-600 dark:text-zinc-400 block">
-                              {newMasterPaymentMode === 'monthly' ? 'Monthly Payout Fee (INR / Mo)' : 'Standard Tuition Fee (INR)'}
+                          <div className="space-y-1.5">
+                            <label className="text-[13px] font-semibold text-slate-700 dark:text-zinc-300 block">
+                              {newMasterPaymentMode === 'monthly' ? 'Monthly fee (INR)' : 'Standard fee (INR)'}
                             </label>
                             <input
                               type="number"
@@ -1901,134 +1898,177 @@ export default function ScheduleManager({
                               placeholder="e.g. 14999"
                               value={newMasterFee}
                               onChange={e => setNewMasterFee(e.target.value)}
-                              className="w-full px-3 py-1.5 text-xs border border-slate-300 dark:border-white/15 rounded-md bg-transparent dark:bg-transparent focus:outline-none focus:ring-1 focus:ring-amber-500/30 font-semibold text-emerald-600 dark:text-emerald-400"
+                              className="w-full h-10 px-3 text-[13px] border border-slate-300 dark:border-white/15 rounded-md bg-white dark:bg-[#0f0f12] text-slate-900 dark:text-white font-semibold tabular-nums focus:outline-none focus:border-slate-500 dark:focus:border-white/40"
                             />
                           </div>
 
-                          <div className="md:col-span-2 space-y-1.5">
-                            <label className="text-xs font-semibold text-slate-600 dark:text-zinc-400 block">Default Payment Mode</label>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          <div className="sm:col-span-2 space-y-2">
+                            <label className="text-[13px] font-semibold text-slate-700 dark:text-zinc-300 block">
+                              Default payment plan
+                            </label>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                               <button
                                 type="button"
                                 onClick={() => setNewMasterPaymentMode('one-shot')}
-                                className={`p-2.5 rounded-lg border text-left transition cursor-pointer bg-transparent dark:bg-transparent ${
+                                className={`p-3.5 rounded-md border text-left transition-colors cursor-pointer ${
                                   newMasterPaymentMode === 'one-shot'
-                                    ? 'border-amber-500 text-slate-900 dark:text-white ring-1 ring-amber-500/40'
-                                    : 'border-slate-200 dark:border-white/10 text-slate-600 dark:text-zinc-400 hover:border-slate-300 dark:hover:border-white/20'
+                                    ? 'border-slate-900 dark:border-white bg-[#F7F6F2] dark:bg-white/[0.04]'
+                                    : 'border-slate-300 dark:border-white/15 bg-white dark:bg-transparent hover:bg-slate-50 dark:hover:bg-white/[0.02]'
                                 }`}
                               >
-                                <div className="flex items-center gap-1.5 text-xs font-bold">
-                                  <CreditCard className={`w-3.5 h-3.5 ${newMasterPaymentMode === 'one-shot' ? 'text-amber-600 dark:text-amber-400' : 'text-slate-400'}`} />
-                                  <span>One-Shot Payment</span>
+                                <div className="flex items-center gap-2 text-[13px] font-semibold text-slate-900 dark:text-white">
+                                  <span
+                                    aria-hidden="true"
+                                    className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center shrink-0 ${
+                                      newMasterPaymentMode === 'one-shot'
+                                        ? 'border-slate-900 dark:border-white'
+                                        : 'border-slate-400 dark:border-zinc-500'
+                                    }`}
+                                  >
+                                    {newMasterPaymentMode === 'one-shot' && (
+                                      <span className="w-2 h-2 rounded-full bg-slate-900 dark:bg-white" />
+                                    )}
+                                  </span>
+                                  One-time fee
                                 </div>
-                                <p className="text-[10px] text-slate-500 dark:text-zinc-400 mt-0.5">Single-time payment unlocks complete access</p>
+                                <p className="text-[12px] text-slate-600 dark:text-zinc-400 mt-1 pl-5 leading-snug">
+                                  Paid once for full access to the course.
+                                </p>
                               </button>
+
                               <button
                                 type="button"
                                 onClick={() => setNewMasterPaymentMode('monthly')}
-                                className={`p-2.5 rounded-lg border text-left transition cursor-pointer bg-transparent dark:bg-transparent ${
+                                className={`p-3.5 rounded-md border text-left transition-colors cursor-pointer ${
                                   newMasterPaymentMode === 'monthly'
-                                    ? 'border-emerald-500 text-slate-900 dark:text-white ring-1 ring-emerald-500/40'
-                                    : 'border-slate-200 dark:border-white/10 text-slate-600 dark:text-zinc-400 hover:border-slate-300 dark:hover:border-white/20'
+                                    ? 'border-slate-900 dark:border-white bg-[#F7F6F2] dark:bg-white/[0.04]'
+                                    : 'border-slate-300 dark:border-white/15 bg-white dark:bg-transparent hover:bg-slate-50 dark:hover:bg-white/[0.02]'
                                 }`}
                               >
-                                <div className="flex items-center gap-1.5 text-xs font-bold">
-                                  <Repeat className={`w-3.5 h-3.5 ${newMasterPaymentMode === 'monthly' ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}`} />
-                                  <span>Monthly Payout</span>
+                                <div className="flex items-center gap-2 text-[13px] font-semibold text-slate-900 dark:text-white">
+                                  <span
+                                    aria-hidden="true"
+                                    className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center shrink-0 ${
+                                      newMasterPaymentMode === 'monthly'
+                                        ? 'border-slate-900 dark:border-white'
+                                        : 'border-slate-400 dark:border-zinc-500'
+                                    }`}
+                                  >
+                                    {newMasterPaymentMode === 'monthly' && (
+                                      <span className="w-2 h-2 rounded-full bg-slate-900 dark:bg-white" />
+                                    )}
+                                  </span>
+                                  Monthly fee
                                 </div>
-                                <p className="text-[10px] text-slate-500 dark:text-zinc-400 mt-0.5">Monthly subscription; student panel locks each month until paid</p>
+                                <p className="text-[12px] text-slate-600 dark:text-zinc-400 mt-1 pl-5 leading-snug">
+                                  Billed each month; access pauses until paid.
+                                </p>
                               </button>
                             </div>
                           </div>
 
-                          <div className="md:col-span-2 border-t border-slate-200/70 dark:border-white/10 pt-3 mt-1 space-y-3">
-                            <div className="flex items-center gap-2">
+                          <div className="sm:col-span-2 border-t border-slate-200 dark:border-white/10 pt-4 space-y-3">
+                            <label htmlFor="newMasterTrialEnabled" className="flex items-center gap-2.5 text-[13px] font-medium text-slate-800 dark:text-zinc-200 cursor-pointer select-none">
                               <input
                                 id="newMasterTrialEnabled"
                                 type="checkbox"
                                 checked={newMasterTrialEnabled}
                                 onChange={e => setNewMasterTrialEnabled(e.target.checked)}
-                                className="rounded text-amber-500 focus:ring-amber-500/20 w-3.5 h-3.5 cursor-pointer"
+                                className="rounded border-slate-300 text-slate-900 focus:ring-slate-500 w-4 h-4 cursor-pointer"
                               />
-                              <label htmlFor="newMasterTrialEnabled" className="text-xs font-bold text-slate-700 dark:text-zinc-300 cursor-pointer select-none">
-                                Enable Free Trial Period for Enrolled Students
-                              </label>
-                            </div>
+                              Offer a free trial period for new students
+                            </label>
                             {newMasterTrialEnabled && (
-                              <div className="grid grid-cols-2 gap-4 animate-fadeIn">
-                                <div className="space-y-1">
-                                  <label className="text-xs font-semibold text-slate-600 dark:text-zinc-400 block">Trial Duration (Days)</label>
-                                  <input
-                                    type="number"
-                                    min="1"
-                                    required
-                                    value={newMasterTrialDays}
-                                    onChange={e => setNewMasterTrialDays(e.target.value)}
-                                    className="w-full px-3 py-1.5 text-xs border border-slate-300 dark:border-white/15 rounded-md bg-transparent dark:bg-transparent text-slate-800 dark:text-white focus:outline-none"
-                                  />
-                                </div>
+                              <div className="max-w-[200px] space-y-1 pl-6">
+                                <label className="text-[12px] font-semibold text-slate-600 dark:text-zinc-400 block">
+                                  Trial length (days)
+                                </label>
+                                <input
+                                  type="number"
+                                  min="1"
+                                  required
+                                  value={newMasterTrialDays}
+                                  onChange={e => setNewMasterTrialDays(e.target.value)}
+                                  className="w-full h-9 px-3 text-[13px] border border-slate-300 dark:border-white/15 rounded-md bg-white dark:bg-[#0f0f12] text-slate-900 dark:text-white tabular-nums focus:outline-none focus:border-slate-500 dark:focus:border-white/40"
+                                />
                               </div>
                             )}
                           </div>
 
                           {/* Master Course Admission Exam Setting */}
-                          <div className="md:col-span-2 border-t border-slate-200/70 dark:border-white/10 pt-3 mt-1 space-y-2.5">
-                            <label className="text-xs font-bold text-slate-700 dark:text-zinc-300 flex items-center gap-1.5">
-                              <FileText className="w-3.5 h-3.5 text-amber-500" />
-                              Admission Exam Requirement
+                          <div className="sm:col-span-2 border-t border-slate-200 dark:border-white/10 pt-4 space-y-2.5">
+                            <label className="text-[13px] font-semibold text-slate-800 dark:text-zinc-200 block">
+                              Admission exam
                             </label>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                               <button
                                 type="button"
                                 onClick={() => setNewMasterRequiresExam(true)}
-                                className={`p-2.5 rounded-lg border text-left transition cursor-pointer bg-transparent dark:bg-transparent ${
+                                className={`p-3.5 rounded-md border text-left transition-colors cursor-pointer ${
                                   newMasterRequiresExam
-                                    ? 'border-amber-500 text-slate-900 dark:text-white ring-1 ring-amber-500/40'
-                                    : 'border-slate-200 dark:border-white/10 text-slate-600 dark:text-zinc-400 hover:border-slate-300 dark:hover:border-white/20'
+                                    ? 'border-slate-900 dark:border-white bg-[#F7F6F2] dark:bg-white/[0.04]'
+                                    : 'border-slate-300 dark:border-white/15 bg-white dark:bg-transparent hover:bg-slate-50 dark:hover:bg-white/[0.02]'
                                 }`}
                               >
-                                <div className="text-xs font-bold flex items-center justify-between">
-                                  <span>Exam Required</span>
-                                  {newMasterRequiresExam && <span className="text-[10px] text-amber-700 dark:text-amber-300 bg-transparent border border-amber-500/30 px-1.5 py-0.5 rounded">Selected</span>}
+                                <div className="flex items-center gap-2 text-[13px] font-semibold text-slate-900 dark:text-white">
+                                  <span
+                                    aria-hidden="true"
+                                    className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center shrink-0 ${
+                                      newMasterRequiresExam ? 'border-slate-900 dark:border-white' : 'border-slate-400 dark:border-zinc-500'
+                                    }`}
+                                  >
+                                    {newMasterRequiresExam && <span className="w-2 h-2 rounded-full bg-slate-900 dark:bg-white" />}
+                                  </span>
+                                  Exam required
                                 </div>
-                                <p className="text-[10px] text-slate-500 dark:text-zinc-400 mt-0.5">Applicants take this course's admission exam</p>
+                                <p className="text-[12px] text-slate-600 dark:text-zinc-400 mt-1 pl-5 leading-snug">
+                                  Applicants complete a placement exam.
+                                </p>
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setNewMasterRequiresExam(false)}
-                                className={`p-2.5 rounded-lg border text-left transition cursor-pointer bg-transparent dark:bg-transparent ${
+                                className={`p-3.5 rounded-md border text-left transition-colors cursor-pointer ${
                                   !newMasterRequiresExam
-                                    ? 'border-emerald-500 text-slate-900 dark:text-white ring-1 ring-emerald-500/40'
-                                    : 'border-slate-200 dark:border-white/10 text-slate-600 dark:text-zinc-400 hover:border-slate-300 dark:hover:border-white/20'
+                                    ? 'border-slate-900 dark:border-white bg-[#F7F6F2] dark:bg-white/[0.04]'
+                                    : 'border-slate-300 dark:border-white/15 bg-white dark:bg-transparent hover:bg-slate-50 dark:hover:bg-white/[0.02]'
                                 }`}
                               >
-                                <div className="text-xs font-bold flex items-center justify-between">
-                                  <span>No Exam Needed</span>
-                                  {!newMasterRequiresExam && <span className="text-[10px] text-emerald-700 dark:text-emerald-300 bg-transparent border border-emerald-500/30 px-1.5 py-0.5 rounded">Selected</span>}
+                                <div className="flex items-center gap-2 text-[13px] font-semibold text-slate-900 dark:text-white">
+                                  <span
+                                    aria-hidden="true"
+                                    className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center shrink-0 ${
+                                      !newMasterRequiresExam ? 'border-slate-900 dark:border-white' : 'border-slate-400 dark:border-zinc-500'
+                                    }`}
+                                  >
+                                    {!newMasterRequiresExam && <span className="w-2 h-2 rounded-full bg-slate-900 dark:bg-white" />}
+                                  </span>
+                                  No exam needed
                                 </div>
-                                <p className="text-[10px] text-slate-500 dark:text-zinc-400 mt-0.5">No entrance exam required for this course</p>
+                                <p className="text-[12px] text-slate-600 dark:text-zinc-400 mt-1 pl-5 leading-snug">
+                                  Students can apply directly.
+                                </p>
                               </button>
                             </div>
                             {newMasterRequiresExam && (
-                              <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10">
-                                <span className="text-[11px] text-slate-600 dark:text-zinc-300 font-medium">
+                              <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[13px]">
+                                <span className="text-slate-600 dark:text-zinc-400">
                                   {newMasterAdmissionExam?.questions?.length
-                                    ? `${newMasterAdmissionExam.examTitle || 'Custom Exam'} • ${newMasterAdmissionExam.questions.length} Qs (${newMasterAdmissionExam.passingScore ?? 25}% pass)`
-                                    : 'Uses default placement exam unless customized'}
+                                    ? `${newMasterAdmissionExam.examTitle || 'Custom exam'} — ${newMasterAdmissionExam.questions.length} questions (${newMasterAdmissionExam.passingScore ?? 25}% to pass)`
+                                    : 'Using the default placement exam.'}
                                 </span>
                                 <button
                                   type="button"
                                   onClick={() => setExamBuilderTarget('master')}
-                                  className="px-3 py-1.5 rounded-md bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 text-[11px] font-bold flex items-center gap-1.5 transition cursor-pointer"
+                                  className="font-medium text-[#1B365D] dark:text-sky-400 hover:underline cursor-pointer"
                                 >
-                                  <Pencil className="w-3 h-3" />
-                                  {newMasterAdmissionExam?.questions?.length ? 'Edit Exam Questions' : 'Set Exam Questions'}
+                                  {newMasterAdmissionExam?.questions?.length ? 'Edit questions' : 'Set exam questions'}
                                 </button>
                               </div>
                             )}
                           </div>
 
-                          <div className="md:col-span-2 border-t border-slate-100 dark:border-white/5 pt-3 mt-1">
+                          <div className="sm:col-span-2 border-t border-slate-200 dark:border-white/10 pt-4">
                             <CoursePrerequisiteEditor
                               level={newMasterLevel}
                               onLevelChange={setNewMasterLevel}
@@ -2045,27 +2085,26 @@ export default function ScheduleManager({
                           </div>
 
                           {/* Master Course Instructor Assignment */}
-                          <div className="md:col-span-2 border-t border-slate-200/70 dark:border-white/10 pt-3 mt-1 space-y-2">
-                            <div className="flex items-center justify-between">
-                              <label className="text-xs font-bold text-slate-700 dark:text-zinc-300 flex items-center gap-1.5">
-                                <UserCheck className="w-3.5 h-3.5 text-amber-500" />
-                                Assign Instructors to Curriculum
+                          <div className="sm:col-span-2 border-t border-slate-200 dark:border-white/10 pt-4 space-y-2">
+                            <div className="flex items-center justify-between gap-2">
+                              <label className="text-[13px] font-semibold text-slate-800 dark:text-zinc-200">
+                                Assigned instructors
                               </label>
                               {isAdminOrSubAdmin && newMasterAssignedInstructorIds.length > 0 && (
                                 <button
                                   type="button"
                                   onClick={() => setNewMasterAssignedInstructorIds([])}
-                                  className="text-[10.5px] font-semibold text-rose-500 hover:text-rose-600 cursor-pointer"
+                                  className="text-[12px] font-medium text-rose-700 dark:text-rose-400 hover:underline cursor-pointer"
                                 >
-                                  Clear
+                                  Clear all
                                 </button>
                               )}
                             </div>
                             {isAdminOrSubAdmin ? (
                               instructors.length === 0 ? (
-                                <p className="text-[11px] text-slate-500 dark:text-zinc-400">No instructors registered.</p>
+                                <p className="text-[12px] text-slate-500 dark:text-zinc-400">No instructors registered yet.</p>
                               ) : (
-                                <div className="flex flex-wrap gap-1.5">
+                                <div className="flex flex-wrap gap-2">
                                   {instructors.map(ins => {
                                     const selected = newMasterAssignedInstructorIds.includes(ins.id);
                                     return (
@@ -2077,87 +2116,82 @@ export default function ScheduleManager({
                                             prev.includes(ins.id) ? prev.filter(id => id !== ins.id) : [...prev, ins.id]
                                           )
                                         }
-                                        className={`px-2.5 py-1 rounded-md text-[11px] font-semibold border flex items-center gap-1 transition cursor-pointer bg-transparent dark:bg-transparent ${
+                                        className={`px-3 py-1 rounded-md text-[12px] border transition-colors cursor-pointer ${
                                           selected
-                                            ? 'border-amber-500 text-amber-800 dark:text-amber-300 ring-1 ring-amber-500/30'
-                                            : 'border-slate-200 dark:border-white/10 text-slate-600 dark:text-zinc-400 hover:border-slate-300 dark:hover:border-white/20'
+                                            ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900 dark:border-white font-medium'
+                                            : 'bg-white dark:bg-[#0f0f12] border-slate-300 dark:border-white/15 text-slate-700 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-white/5'
                                         }`}
                                       >
-                                        {selected && <Check className="w-3 h-3 text-amber-600 dark:text-amber-400" />}
-                                        <span>{ins.name}</span>
+                                        {selected ? `✓ ${ins.name}` : ins.name}
                                       </button>
                                     );
                                   })}
                                 </div>
                               )
                             ) : (
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-transparent text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 text-[11px] font-semibold">
-                                <UserCheck className="w-3.5 h-3.5" />
-                                Automatically assigned to you ({currentUser.name})
-                              </span>
+                              <p className="text-[13px] text-slate-600 dark:text-zinc-400">
+                                Automatically assigned to {currentUser.name}.
+                              </p>
                             )}
                           </div>
 
-                          <div className="space-y-1 md:col-span-2">
-                            <label className="text-xs font-semibold text-slate-600 dark:text-zinc-400 block">Course Description</label>
+                          <div className="space-y-1.5 sm:col-span-2 border-t border-slate-200 dark:border-white/10 pt-4">
+                            <label className="text-[13px] font-semibold text-slate-700 dark:text-zinc-300 block">
+                              Course description
+                            </label>
                             <textarea
-                              placeholder="Provide a comprehensive syllabus overview..."
+                              placeholder="Write a clear summary of what students will learn..."
                               value={newMasterDesc}
-                              rows={2}
+                              rows={3}
                               required
                               onChange={e => setNewMasterDesc(e.target.value)}
-                              className="w-full px-3 py-1.5 text-xs border border-slate-300 dark:border-white/15 rounded-md bg-transparent dark:bg-transparent text-slate-800 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500/30 resize-y min-h-[64px]"
+                              className="w-full px-3 py-2 text-[13px] border border-slate-300 dark:border-white/15 rounded-md bg-white dark:bg-[#0f0f12] text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-zinc-500 focus:outline-none focus:border-slate-500 dark:focus:border-white/40 resize-y min-h-[76px] leading-relaxed"
                             />
                           </div>
                         </div>
                       </div>
 
                       {/* Right Column: Roadmap Progression Track */}
-                      <div className="space-y-3.5 bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 p-5 rounded-lg">
-                        <div className="flex items-center justify-between border-b border-slate-200 dark:border-white/10 pb-2 mb-1.5 font-sans">
-                          <span className="text-sm font-semibold text-slate-800 dark:text-zinc-200">
-                            {masterRoadmap.length || 0}-{newMasterDurationUnit === 'weeks' ? 'Week' : 'Month'} Course Roadmap
-                          </span>
-                          <span className="text-xs bg-transparent border border-amber-500/30 text-amber-700 dark:text-amber-400 px-3.5 py-0.5 rounded font-semibold">
-                            Active Preview
+                      <div className="lg:col-span-5 border-t pt-6 lg:border-t-0 lg:pt-0 lg:border-l border-slate-200 dark:border-white/10 lg:pl-8 space-y-4">
+                        <div className="border-b border-slate-200 dark:border-white/10 pb-2.5 flex items-baseline justify-between gap-2">
+                          <h2 className="text-[17px] font-bold text-slate-900 dark:text-white font-[Georgia,'Times_New_Roman',serif]">
+                            Syllabus Roadmap
+                          </h2>
+                          <span className="text-[12px] text-slate-500 dark:text-zinc-400 tabular-nums whitespace-nowrap">
+                            {masterRoadmap.length || 0} {newMasterDurationUnit === 'weeks' ? 'weeks' : 'months'}
                           </span>
                         </div>
 
                         {masterRoadmap.length === 0 ? (
-                          <div className="flex flex-col items-center justify-center py-12 px-4 text-center border border-dashed border-slate-300 dark:border-white/15 rounded-lg bg-transparent dark:bg-transparent">
-                            <GitBranch className="w-8 h-8 text-slate-300 dark:text-zinc-600 mb-2" />
-                            <p className="text-sm text-slate-500 dark:text-zinc-400 max-w-xs font-normal leading-relaxed font-sans">
-                              Syllabus milestones generate automatically. Specify Course Name and Duration, or use Gemini to outline high-quality targets.
-                            </p>
-                          </div>
+                          <p className="text-[13px] text-slate-600 dark:text-zinc-400 leading-relaxed py-4">
+                            Enter a course name and duration to build the {newMasterDurationUnit === 'weeks' ? 'weekly' : 'monthly'} syllabus outline here. You can also click &ldquo;Auto-draft syllabus&rdquo; to fill it in quickly.
+                          </p>
                         ) : (
-                          <div className="space-y-4 max-h-[320px] overflow-y-auto pl-1 pr-3 py-1.5 bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 rounded-md scrollbar-thin">
-                            {masterRoadmap.map((milestone) => (
-                              <div key={milestone.month} className="p-4 bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 rounded-md space-y-2.5 font-sans">
-                                <div className="flex items-center justify-between">
-                                  <span className="text-xs font-semibold text-slate-700 dark:text-zinc-300">
-                                    {newMasterDurationUnit === 'weeks' ? 'Week' : 'Month'} {milestone.month} Course Theme
-                                  </span>
-                                </div>
+                          <div className="divide-y divide-slate-200 dark:divide-white/10 max-h-[540px] overflow-y-auto pr-1">
+                            {masterRoadmap.map(milestone => (
+                              <div key={milestone.month} className="py-4 first:pt-1 space-y-2">
+                                <label className="text-[12px] font-semibold text-slate-600 dark:text-zinc-400 block tabular-nums">
+                                  {newMasterDurationUnit === 'weeks' ? 'Week' : 'Month'} {milestone.month}
+                                </label>
                                 <input
                                   type="text"
-                                  placeholder={`${newMasterDurationUnit === 'weeks' ? 'Week' : 'Month'} ${milestone.month} Target Theme`}
+                                  placeholder={`${newMasterDurationUnit === 'weeks' ? 'Week' : 'Month'} ${milestone.month} topic`}
                                   value={milestone.title}
                                   onChange={e => {
                                     const newVal = e.target.value;
                                     setMasterRoadmap(prev => prev.map(p => p.month === milestone.month ? { ...p, title: newVal } : p));
                                   }}
-                                  className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-white/15 rounded-md bg-transparent dark:bg-transparent text-slate-800 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500/30 font-medium"
+                                  className="w-full h-9 px-3 text-[13px] border border-slate-300 dark:border-white/15 rounded-md bg-white dark:bg-[#0f0f12] text-slate-900 dark:text-white font-medium focus:outline-none focus:border-slate-500 dark:focus:border-white/40"
                                 />
                                 <textarea
-                                  placeholder={`Milestone Objectives for ${newMasterDurationUnit === 'weeks' ? 'Week' : 'Month'} ${milestone.month}`}
+                                  placeholder={`Topics covered in ${newMasterDurationUnit === 'weeks' ? 'week' : 'month'} ${milestone.month}`}
                                   rows={2}
                                   value={milestone.description}
                                   onChange={e => {
                                     const newVal = e.target.value;
                                     setMasterRoadmap(prev => prev.map(p => p.month === milestone.month ? { ...p, description: newVal } : p));
                                   }}
-                                  className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-white/15 rounded-md bg-transparent dark:bg-transparent text-slate-700 dark:text-zinc-300 focus:outline-none focus:ring-1 focus:ring-amber-500/30 leading-relaxed resize-y min-h-[50px]"
+                                  className="w-full px-3 py-2 text-[13px] border border-slate-300 dark:border-white/15 rounded-md bg-white dark:bg-[#0f0f12] text-slate-700 dark:text-zinc-300 focus:outline-none focus:border-slate-500 dark:focus:border-white/40 leading-relaxed resize-y min-h-[54px]"
                                 />
                               </div>
                             ))}
@@ -2166,153 +2200,175 @@ export default function ScheduleManager({
                       </div>
                     </div>
 
-                    {/* Unified Footer Controls */}
-                    <div className="flex justify-end gap-2.5 border-t border-slate-200/70 dark:border-white/10 pt-4 font-sans">
+                    {/* Footer Controls */}
+                    <div className="flex justify-end gap-3 border-t border-slate-200 dark:border-white/10 pt-5">
                       {editingMasterCourse && (
                         <button
                           type="button"
                           onClick={cancelEditMasterCourse}
-                          className="px-4 py-2 bg-transparent hover:bg-slate-200/40 dark:bg-transparent dark:hover:bg-white/10 border border-slate-200 dark:border-white/15 text-slate-700 dark:text-zinc-300 rounded-md text-sm font-medium transition cursor-pointer"
+                          className="px-4 py-2 border border-slate-300 dark:border-white/15 bg-white dark:bg-transparent hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-zinc-300 rounded-md text-[13px] font-medium transition-colors cursor-pointer"
                         >
-                          Cancel Edit
+                          Cancel edit
                         </button>
                       )}
                       <button
                         type="submit"
-                        className="px-5 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-md text-sm font-bold transition cursor-pointer"
+                        className="px-5 py-2 bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 rounded-md text-[13px] font-semibold transition-colors cursor-pointer"
                       >
-                        {editingMasterCourse ? 'Save Definition' : 'Save Curriculum'}
+                        {editingMasterCourse ? 'Save Changes' : 'Save Template'}
                       </button>
                     </div>
                   </form>
                 ) : (
                   /* TAB 2: PUBLISH BATCH WITH CHOSEN MASTER COURSE */
-                  <form onSubmit={handlePublishBatchFormSubmit} className="space-y-4">
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-                      
-                      {/* Left Column: Select Master Course & write batch */}
-                      <div className="p-5 bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 rounded-lg animate-fade-in space-y-3.5">
-                        <div className="border-b border-slate-200 dark:border-white/10 pb-2 mb-1.5">
-                          <h4 className="text-sm font-bold text-slate-800 dark:text-zinc-200 flex items-center gap-1.5 font-sans">
-                            Publish Custom Batch
-                          </h4>
+                  <form onSubmit={handlePublishBatchFormSubmit} className="space-y-6">
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+                      {/* Left Column: Batch Setup Form */}
+                      <div className="lg:col-span-7 space-y-5">
+                        <div className="border-b border-slate-200 dark:border-white/10 pb-2.5">
+                          <h2 className="text-[17px] font-bold text-slate-900 dark:text-white font-[Georgia,'Times_New_Roman',serif]">
+                            Batch Details
+                          </h2>
+                          <p className="text-[12px] text-slate-500 dark:text-zinc-400 mt-0.5">
+                            Pick a saved course template, set the schedule and fee, and open admissions.
+                          </p>
                         </div>
 
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-3 font-sans">
-                          <div className="space-y-1 md:col-span-2">
-                            <label className="text-xs font-semibold text-slate-600 dark:text-zinc-400 block">Select Core Course Curriculum</label>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-4">
+                          <div className="space-y-1.5 sm:col-span-2">
+                            <label className="text-[13px] font-semibold text-slate-700 dark:text-zinc-300 block">
+                              Course template
+                            </label>
                             <select
                               required
                               value={selectedMasterId}
                               onChange={e => setSelectedMasterId(e.target.value)}
-                              className="w-full px-3 py-1.5 text-xs border border-slate-300 dark:border-white/15 rounded-md bg-transparent dark:bg-transparent text-slate-800 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500/30 font-medium"
+                              className="w-full h-10 px-3 text-[13px] border border-slate-300 dark:border-white/15 rounded-md bg-white dark:bg-[#0f0f12] text-slate-900 dark:text-white focus:outline-none focus:border-slate-500 dark:focus:border-white/40 cursor-pointer"
                             >
-                              <option value="">-- Choose Curriculum --</option>
+                              <option value="">Select a course template</option>
                               {visibleDashboardMasters.map(m => (
                                 <option key={m.id} value={m.id}>
-                                  {m.name} ({m.durationMonths || 6} {m.durationUnit === 'weeks' ? 'Weeks' : 'Months'} Template)
+                                  {m.name} ({m.durationMonths || 6} {m.durationUnit === 'weeks' ? 'weeks' : 'months'})
                                 </option>
                               ))}
                             </select>
                             {visibleDashboardMasters.length === 0 && (
-                              <p className="text-xs text-red-500 font-semibold mt-1 bg-transparent border border-red-500/20 p-2 rounded">
+                              <p className="text-[12px] text-rose-700 dark:text-rose-400 mt-1">
                                 {currentUser.role === 'instructor'
-                                  ? 'No curriculum templates assigned to you yet. Define a new curriculum in Tab 1 (auto-assigned to you) or ask an admin to assign one.'
-                                  : 'No course templates in curriculum bank. Define one in Tab 1 first!'}
+                                  ? 'No course templates are assigned to you yet. Create one in the Course Curriculum tab first.'
+                                  : 'No course templates exist yet. Create one in the Course Curriculum tab first.'}
                               </p>
                             )}
                           </div>
 
-                          <div className="space-y-1 md:col-span-2">
-                            <label className="text-xs font-semibold text-slate-600 dark:text-zinc-400 block">Write Batch Name / Number</label>
+                          <div className="space-y-1.5 sm:col-span-2">
+                            <label className="text-[13px] font-semibold text-slate-700 dark:text-zinc-300 block">
+                              Batch name or code
+                            </label>
                             <input
                               type="text"
                               required
-                              placeholder="e.g. Batch A, stb_02, Evening March"
+                              placeholder="e.g. Batch A, Evening March, BCC-02"
                               value={customBatchName}
                               onChange={e => setCustomBatchName(e.target.value)}
-                              className="w-full px-3 py-1.5 text-xs border border-slate-300 dark:border-white/15 rounded-md bg-transparent dark:bg-transparent text-slate-800 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500/30 font-mono"
+                              className="w-full h-10 px-3 text-[13px] border border-slate-300 dark:border-white/15 rounded-md bg-white dark:bg-[#0f0f12] text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-zinc-500 focus:outline-none focus:border-slate-500 dark:focus:border-white/40"
                             />
                           </div>
 
-                          <div className="space-y-1">
-                            <label className="text-xs font-semibold text-slate-600 dark:text-zinc-400 block">Course Start Date</label>
+                          <div className="space-y-1.5">
+                            <label className="text-[13px] font-semibold text-slate-700 dark:text-zinc-300 block">
+                              Start date
+                            </label>
                             <input
                               type="date"
                               required
                               value={publishBatchDate}
                               onChange={e => setPublishBatchDate(e.target.value)}
-                              className="w-full px-3 py-1.5 text-xs border border-slate-300 dark:border-white/15 rounded-md bg-transparent dark:bg-transparent text-slate-800 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500/30"
+                              className="w-full h-10 px-3 text-[13px] border border-slate-300 dark:border-white/15 rounded-md bg-white dark:bg-[#0f0f12] text-slate-900 dark:text-white tabular-nums focus:outline-none focus:border-slate-500 dark:focus:border-white/40"
                             />
                           </div>
 
-                          <div className="space-y-1">
-                            <label className="text-xs font-semibold text-slate-600 dark:text-zinc-400 block">Admission Last Date</label>
+                          <div className="space-y-1.5">
+                            <label className="text-[13px] font-semibold text-slate-700 dark:text-zinc-300 block">
+                              Last date to apply
+                            </label>
                             <input
                               type="date"
                               required
                               value={publishAdmissionLastDate}
                               onChange={e => setPublishAdmissionLastDate(e.target.value)}
-                              className="w-full px-3 py-1.5 text-xs border border-slate-300 dark:border-white/15 rounded-md bg-transparent dark:bg-transparent text-slate-800 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500/30"
+                              className="w-full h-10 px-3 text-[13px] border border-slate-300 dark:border-white/15 rounded-md bg-white dark:bg-[#0f0f12] text-slate-900 dark:text-white tabular-nums focus:outline-none focus:border-slate-500 dark:focus:border-white/40"
                             />
                           </div>
 
-                          <div className="md:col-span-2 space-y-1.5 pt-1">
-                            <label className="text-xs font-semibold text-slate-600 dark:text-zinc-400 block font-sans">
-                              Payment Mode
+                          <div className="sm:col-span-2 space-y-2 pt-1">
+                            <label className="text-[13px] font-semibold text-slate-700 dark:text-zinc-300 block">
+                              Payment plan
                             </label>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                               <button
                                 type="button"
                                 onClick={() => setPublishPaymentMode('one-shot')}
-                                className={`p-3 rounded-lg border text-left transition cursor-pointer bg-transparent dark:bg-transparent ${
+                                className={`p-3.5 rounded-md border text-left transition-colors cursor-pointer ${
                                   publishPaymentMode === 'one-shot'
-                                    ? 'border-amber-500 text-slate-900 dark:text-white ring-1 ring-amber-500/40'
-                                    : 'border-slate-200 dark:border-white/10 text-slate-600 dark:text-zinc-400 hover:border-slate-300 dark:hover:border-white/20'
+                                    ? 'border-slate-900 dark:border-white bg-[#F7F6F2] dark:bg-white/[0.04]'
+                                    : 'border-slate-300 dark:border-white/15 bg-white dark:bg-transparent hover:bg-slate-50 dark:hover:bg-white/[0.02]'
                                 }`}
                               >
-                                <div className="flex items-center justify-between gap-2">
-                                  <span className="flex items-center gap-1.5 text-xs font-bold">
-                                    <CreditCard className={`w-3.5 h-3.5 ${publishPaymentMode === 'one-shot' ? 'text-amber-600 dark:text-amber-400' : 'text-slate-400'}`} />
-                                    One-Shot Payment
+                                <div className="flex items-center gap-2 text-[13px] font-semibold text-slate-900 dark:text-white">
+                                  <span
+                                    aria-hidden="true"
+                                    className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center shrink-0 ${
+                                      publishPaymentMode === 'one-shot'
+                                        ? 'border-slate-900 dark:border-white'
+                                        : 'border-slate-400 dark:border-zinc-500'
+                                    }`}
+                                  >
+                                    {publishPaymentMode === 'one-shot' && (
+                                      <span className="w-2 h-2 rounded-full bg-slate-900 dark:bg-white" />
+                                    )}
                                   </span>
-                                  {publishPaymentMode === 'one-shot' && (
-                                    <span className="text-[10px] font-bold text-amber-700 dark:text-amber-300 bg-transparent border border-amber-500/30 px-1.5 py-0.5 rounded">Selected</span>
-                                  )}
+                                  One-time fee
                                 </div>
-                                <p className="text-[10.5px] text-slate-500 dark:text-zinc-400 mt-1 leading-snug">
-                                  Single-time payment unlocks full course access.
+                                <p className="text-[12px] text-slate-600 dark:text-zinc-400 mt-1 pl-5 leading-snug">
+                                  Single payment unlocks full access to this batch.
                                 </p>
                               </button>
 
                               <button
                                 type="button"
                                 onClick={() => setPublishPaymentMode('monthly')}
-                                className={`p-3 rounded-lg border text-left transition cursor-pointer bg-transparent dark:bg-transparent ${
+                                className={`p-3.5 rounded-md border text-left transition-colors cursor-pointer ${
                                   publishPaymentMode === 'monthly'
-                                    ? 'border-emerald-500 text-slate-900 dark:text-white ring-1 ring-emerald-500/40'
-                                    : 'border-slate-200 dark:border-white/10 text-slate-600 dark:text-zinc-400 hover:border-slate-300 dark:hover:border-white/20'
+                                    ? 'border-slate-900 dark:border-white bg-[#F7F6F2] dark:bg-white/[0.04]'
+                                    : 'border-slate-300 dark:border-white/15 bg-white dark:bg-transparent hover:bg-slate-50 dark:hover:bg-white/[0.02]'
                                 }`}
                               >
-                                <div className="flex items-center justify-between gap-2">
-                                  <span className="flex items-center gap-1.5 text-xs font-bold">
-                                    <Repeat className={`w-3.5 h-3.5 ${publishPaymentMode === 'monthly' ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}`} />
-                                    Monthly Payout
+                                <div className="flex items-center gap-2 text-[13px] font-semibold text-slate-900 dark:text-white">
+                                  <span
+                                    aria-hidden="true"
+                                    className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center shrink-0 ${
+                                      publishPaymentMode === 'monthly'
+                                        ? 'border-slate-900 dark:border-white'
+                                        : 'border-slate-400 dark:border-zinc-500'
+                                    }`}
+                                  >
+                                    {publishPaymentMode === 'monthly' && (
+                                      <span className="w-2 h-2 rounded-full bg-slate-900 dark:bg-white" />
+                                    )}
                                   </span>
-                                  {publishPaymentMode === 'monthly' && (
-                                    <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-transparent border border-emerald-500/30 px-1.5 py-0.5 rounded">Selected</span>
-                                  )}
+                                  Monthly fee
                                 </div>
-                                <p className="text-[10.5px] text-slate-500 dark:text-zinc-400 mt-1 leading-snug">
-                                  Monthly subscription; panel locks every month until paid.
+                                <p className="text-[12px] text-slate-600 dark:text-zinc-400 mt-1 pl-5 leading-snug">
+                                  Charged monthly; access pauses when a payment is due.
                                 </p>
                               </button>
                             </div>
                           </div>
 
-                          <div className="space-y-1 animate-fadeIn">
-                            <label className="text-xs font-semibold text-slate-600 dark:text-zinc-400 block font-sans">
-                              {publishPaymentMode === 'monthly' ? 'Monthly Payout Fee (INR / Month)' : 'Batch Enrollment Fee (INR)'}
+                          <div className="space-y-1.5">
+                            <label className="text-[13px] font-semibold text-slate-700 dark:text-zinc-300 block">
+                              {publishPaymentMode === 'monthly' ? 'Monthly fee (INR)' : 'Enrollment fee (INR)'}
                             </label>
                             <input
                               type="number"
@@ -2321,149 +2377,141 @@ export default function ScheduleManager({
                               placeholder={publishPaymentMode === 'monthly' ? 'e.g. 1999' : 'e.g. 14999'}
                               value={publishFee}
                               onChange={e => setPublishFee(e.target.value)}
-                              className="w-full px-3 py-1.5 text-xs border border-slate-300 dark:border-white/15 rounded-md bg-transparent dark:bg-transparent focus:outline-none focus:ring-1 focus:ring-amber-500/30 font-semibold text-emerald-600 dark:text-emerald-400"
+                              className="w-full h-10 px-3 text-[13px] border border-slate-300 dark:border-white/15 rounded-md bg-white dark:bg-[#0f0f12] text-slate-900 dark:text-white font-semibold tabular-nums focus:outline-none focus:border-slate-500 dark:focus:border-white/40"
                             />
-                            <p className="text-[10px] text-slate-400 dark:text-zinc-500">
+                            <p className="text-[12px] text-slate-500 dark:text-zinc-400">
                               {publishPaymentMode === 'monthly'
-                                ? 'Charged every month; student panel auto-locks on due date.'
-                                : 'One-time enrollment fee; permanent access once paid.'}
+                                ? 'Billed every month from the enrollment date.'
+                                : 'Paid once for the full duration of the batch.'}
                             </p>
                           </div>
 
-                          <div className="space-y-1 col-span-1">
-                            <label className="text-xs font-semibold text-slate-600 dark:text-zinc-400 block">Batch Status</label>
+                          <div className="space-y-1.5">
+                            <label className="text-[13px] font-semibold text-slate-700 dark:text-zinc-300 block">
+                              Batch status
+                            </label>
                             <select
                               value={publishStatus}
                               onChange={e => setPublishStatus(e.target.value as any)}
-                              className="w-full px-3 py-1.5 text-xs border border-slate-300 dark:border-white/15 rounded-md bg-transparent dark:bg-transparent text-slate-800 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500/30"
+                              className="w-full h-10 px-3 text-[13px] border border-slate-300 dark:border-white/15 rounded-md bg-white dark:bg-[#0f0f12] text-slate-900 dark:text-white focus:outline-none focus:border-slate-500 dark:focus:border-white/40 cursor-pointer"
                             >
-                              <option value="upcoming">Upcoming (Accepting Applications)</option>
-                              <option value="ongoing">Ongoing (Current Active Class)</option>
-                              <option value="completed">Completed (Archived Batch)</option>
+                              <option value="upcoming">Upcoming</option>
+                              <option value="ongoing">Ongoing</option>
+                              <option value="completed">Completed</option>
                             </select>
+                            <p className="text-[12px] text-slate-500 dark:text-zinc-400">
+                              {publishStatus === 'upcoming'
+                                ? 'Open for new applications.'
+                                : publishStatus === 'ongoing'
+                                ? 'Classes are currently running.'
+                                : 'Finished and archived.'}
+                            </p>
                           </div>
 
-                          <div className="md:col-span-2 border-t border-slate-200/70 dark:border-white/10 pt-3 mt-1 space-y-3">
-                            <div className="flex items-center gap-2">
+                          <div className="sm:col-span-2 border-t border-slate-200 dark:border-white/10 pt-4 space-y-3">
+                            <label htmlFor="publishTrialEnabled" className="flex items-center gap-2.5 text-[13px] font-medium text-slate-800 dark:text-zinc-200 cursor-pointer select-none">
                               <input
                                 id="publishTrialEnabled"
                                 type="checkbox"
                                 checked={publishTrialEnabled}
                                 onChange={e => setPublishTrialEnabled(e.target.checked)}
-                                className="rounded text-amber-500 focus:ring-amber-500/20 w-3.5 h-3.5 cursor-pointer"
+                                className="rounded border-slate-300 text-slate-900 focus:ring-slate-500 w-4 h-4 cursor-pointer"
                               />
-                              <label htmlFor="publishTrialEnabled" className="text-xs font-bold text-slate-700 dark:text-zinc-300 cursor-pointer select-none">
-                                Enable Free Trial Period for Enrolled Students
-                              </label>
-                            </div>
+                              Offer a free trial period for enrolled students
+                            </label>
                             {publishTrialEnabled && (
-                              <div className="grid grid-cols-2 gap-4 animate-fadeIn">
-                                <div className="space-y-1">
-                                  <label className="text-xs font-semibold text-slate-600 dark:text-zinc-400 block">Trial Duration (Days)</label>
-                                  <input
-                                    type="number"
-                                    min="1"
-                                    required
-                                    value={publishTrialDays}
-                                    onChange={e => setPublishTrialDays(e.target.value)}
-                                    className="w-full px-3 py-1.5 text-xs border border-slate-300 dark:border-white/15 rounded-md bg-transparent dark:bg-transparent text-slate-800 dark:text-white focus:outline-none"
-                                  />
-                                </div>
+                              <div className="max-w-[200px] space-y-1 pl-6">
+                                <label className="text-[12px] font-semibold text-slate-600 dark:text-zinc-400 block">
+                                  Trial length (days)
+                                </label>
+                                <input
+                                  type="number"
+                                  min="1"
+                                  required
+                                  value={publishTrialDays}
+                                  onChange={e => setPublishTrialDays(e.target.value)}
+                                  className="w-full h-9 px-3 text-[13px] border border-slate-300 dark:border-white/15 rounded-md bg-white dark:bg-[#0f0f12] text-slate-900 dark:text-white tabular-nums focus:outline-none focus:border-slate-500 dark:focus:border-white/40"
+                                />
                               </div>
                             )}
                           </div>
 
-                          {/* Publish Custom Batch: Admission Exam Option & Custom Question Editor */}
-                          <div className="md:col-span-2 border-t border-slate-200/70 dark:border-white/10 pt-3 mt-1 space-y-2.5">
-                            <div className="flex items-center justify-between">
-                              <label className="text-xs font-bold text-slate-700 dark:text-zinc-300 flex items-center gap-1.5">
-                                <FileText className="w-3.5 h-3.5 text-amber-500" />
-                                Admission Exam Option
-                              </label>
-                              <span className={`text-[10px] font-bold px-2 py-0.5 rounded bg-transparent border ${
-                                publishRequiresExam
-                                  ? 'border-amber-500/30 text-amber-700 dark:text-amber-300'
-                                  : 'border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
-                              }`}>
-                                {publishRequiresExam ? 'Exam Enabled' : 'No Exam Required'}
-                              </span>
-                            </div>
-
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          {/* Admission Exam Setting */}
+                          <div className="sm:col-span-2 border-t border-slate-200 dark:border-white/10 pt-4 space-y-2.5">
+                            <label className="text-[13px] font-semibold text-slate-800 dark:text-zinc-200 block">
+                              Admission exam
+                            </label>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                               <button
                                 type="button"
                                 onClick={() => setPublishRequiresExam(true)}
-                                className={`p-3 rounded-lg border text-left transition cursor-pointer bg-transparent dark:bg-transparent ${
+                                className={`p-3.5 rounded-md border text-left transition-colors cursor-pointer ${
                                   publishRequiresExam
-                                    ? 'border-amber-500 text-slate-900 dark:text-white ring-1 ring-amber-500/40'
-                                    : 'border-slate-200 dark:border-white/10 text-slate-600 dark:text-zinc-400 hover:border-slate-300 dark:hover:border-white/20'
+                                    ? 'border-slate-900 dark:border-white bg-[#F7F6F2] dark:bg-white/[0.04]'
+                                    : 'border-slate-300 dark:border-white/15 bg-white dark:bg-transparent hover:bg-slate-50 dark:hover:bg-white/[0.02]'
                                 }`}
                               >
-                                <div className="flex items-center justify-between gap-2">
-                                  <span className="flex items-center gap-1.5 text-xs font-bold">
-                                    <FileText className={`w-3.5 h-3.5 ${publishRequiresExam ? 'text-amber-600 dark:text-amber-400' : 'text-slate-400'}`} />
-                                    Exam Required
+                                <div className="flex items-center gap-2 text-[13px] font-semibold text-slate-900 dark:text-white">
+                                  <span
+                                    aria-hidden="true"
+                                    className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center shrink-0 ${
+                                      publishRequiresExam ? 'border-slate-900 dark:border-white' : 'border-slate-400 dark:border-zinc-500'
+                                    }`}
+                                  >
+                                    {publishRequiresExam && <span className="w-2 h-2 rounded-full bg-slate-900 dark:bg-white" />}
                                   </span>
-                                  {publishRequiresExam && (
-                                    <span className="text-[10px] font-bold text-amber-700 dark:text-amber-300 bg-transparent border border-amber-500/30 px-1.5 py-0.5 rounded">Selected</span>
-                                  )}
+                                  Exam required
                                 </div>
-                                <p className="text-[10.5px] text-slate-500 dark:text-zinc-400 mt-1 leading-snug">
-                                  Students take custom admission questions for this batch.
+                                <p className="text-[12px] text-slate-600 dark:text-zinc-400 mt-1 pl-5 leading-snug">
+                                  Applicants complete this batch&apos;s entrance exam.
                                 </p>
                               </button>
 
                               <button
                                 type="button"
                                 onClick={() => setPublishRequiresExam(false)}
-                                className={`p-3 rounded-lg border text-left transition cursor-pointer bg-transparent dark:bg-transparent ${
+                                className={`p-3.5 rounded-md border text-left transition-colors cursor-pointer ${
                                   !publishRequiresExam
-                                    ? 'border-emerald-500 text-slate-900 dark:text-white ring-1 ring-emerald-500/40'
-                                    : 'border-slate-200 dark:border-white/10 text-slate-600 dark:text-zinc-400 hover:border-slate-300 dark:hover:border-white/20'
+                                    ? 'border-slate-900 dark:border-white bg-[#F7F6F2] dark:bg-white/[0.04]'
+                                    : 'border-slate-300 dark:border-white/15 bg-white dark:bg-transparent hover:bg-slate-50 dark:hover:bg-white/[0.02]'
                                 }`}
                               >
-                                <div className="flex items-center justify-between gap-2">
-                                  <span className="flex items-center gap-1.5 text-xs font-bold">
-                                    <ShieldCheck className={`w-3.5 h-3.5 ${!publishRequiresExam ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}`} />
-                                    No Exam Needed
+                                <div className="flex items-center gap-2 text-[13px] font-semibold text-slate-900 dark:text-white">
+                                  <span
+                                    aria-hidden="true"
+                                    className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center shrink-0 ${
+                                      !publishRequiresExam ? 'border-slate-900 dark:border-white' : 'border-slate-400 dark:border-zinc-500'
+                                    }`}
+                                  >
+                                    {!publishRequiresExam && <span className="w-2 h-2 rounded-full bg-slate-900 dark:bg-white" />}
                                   </span>
-                                  {!publishRequiresExam && (
-                                    <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-transparent border border-emerald-500/30 px-1.5 py-0.5 rounded">Selected</span>
-                                  )}
+                                  No exam needed
                                 </div>
-                                <p className="text-[10.5px] text-slate-500 dark:text-zinc-400 mt-1 leading-snug">
-                                  Direct admission without any entrance exam.
+                                <p className="text-[12px] text-slate-600 dark:text-zinc-400 mt-1 pl-5 leading-snug">
+                                  Direct admission without an entrance test.
                                 </p>
                               </button>
                             </div>
 
                             {publishRequiresExam && (
-                              <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-lg bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10">
-                                <div className="text-xs">
-                                  <span className="font-bold text-slate-800 dark:text-zinc-200 block">
-                                    {publishAdmissionExam?.questions?.length
-                                      ? `${publishAdmissionExam.examTitle || 'Custom Exam'} (${publishAdmissionExam.questions.length} Question${publishAdmissionExam.questions.length === 1 ? '' : 's'} • Pass ${publishAdmissionExam.passingScore ?? 25}%)`
-                                      : 'Default Placement Exam (4 Questions • Pass 25%)'}
-                                  </span>
-                                  <span className="text-[10px] text-slate-500 dark:text-zinc-400">
-                                    {publishAdmissionExam?.questions?.length
-                                      ? (publishAdmissionExam.includeSpeakingSection ? 'Includes MCQs + Spoken section' : 'Custom Multiple-Choice Questions')
-                                      : 'Set custom questions tailored for this specific course'}
-                                  </span>
-                                </div>
+                              <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[13px]">
+                                <span className="text-slate-600 dark:text-zinc-400">
+                                  {publishAdmissionExam?.questions?.length
+                                    ? `${publishAdmissionExam.examTitle || 'Custom exam'} — ${publishAdmissionExam.questions.length} questions (${publishAdmissionExam.passingScore ?? 25}% to pass)`
+                                    : 'Using the default placement exam (4 questions, 25% pass).'}
+                                </span>
                                 <button
                                   type="button"
                                   onClick={() => setExamBuilderTarget('publish')}
-                                  className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer shrink-0"
+                                  className="font-medium text-[#1B365D] dark:text-sky-400 hover:underline cursor-pointer"
                                 >
-                                  <Pencil className="w-3 h-3" />
-                                  {publishAdmissionExam?.questions?.length ? 'Edit Exam Questions' : 'Set / Edit Exam Questions'}
+                                  {publishAdmissionExam?.questions?.length ? 'Edit questions' : 'Customize exam'}
                                 </button>
                               </div>
                             )}
                           </div>
 
-                          <div className="md:col-span-2 border-t border-slate-100 dark:border-white/5 pt-3 mt-1">
+                          <div className="sm:col-span-2 border-t border-slate-200 dark:border-white/10 pt-4">
                             <CoursePrerequisiteEditor
                               level={publishLevel}
                               onLevelChange={setPublishLevel}
@@ -2480,27 +2528,26 @@ export default function ScheduleManager({
                           </div>
 
                           {/* Assign Instructors to Published Batch */}
-                          <div className="md:col-span-2 border-t border-slate-200/70 dark:border-white/10 pt-3 mt-1 space-y-2">
+                          <div className="sm:col-span-2 border-t border-slate-200 dark:border-white/10 pt-4 space-y-2">
                             <div className="flex items-center justify-between gap-2">
-                              <label className="text-xs font-bold text-slate-700 dark:text-zinc-300 flex items-center gap-1.5">
-                                <UserCheck className="w-3.5 h-3.5 text-amber-500" />
-                                Assign Course Batch to Instructors
+                              <label className="text-[13px] font-semibold text-slate-800 dark:text-zinc-200">
+                                Assigned instructors
                               </label>
                               {isAdminOrSubAdmin && publishAssignedInstructorIds.length > 0 && (
                                 <button
                                   type="button"
                                   onClick={() => setPublishAssignedInstructorIds([])}
-                                  className="text-[10.5px] font-semibold text-rose-500 hover:text-rose-600 cursor-pointer"
+                                  className="text-[12px] font-medium text-rose-700 dark:text-rose-400 hover:underline cursor-pointer"
                                 >
-                                  Clear All
+                                  Clear all
                                 </button>
                               )}
                             </div>
                             {isAdminOrSubAdmin ? (
                               instructors.length === 0 ? (
-                                <p className="text-[11px] text-slate-500 dark:text-zinc-400">No instructors registered yet.</p>
+                                <p className="text-[12px] text-slate-500 dark:text-zinc-400">No instructors registered yet.</p>
                               ) : (
-                                <div className="flex flex-wrap gap-1.5">
+                                <div className="flex flex-wrap gap-2">
                                   {instructors.map(ins => {
                                     const selected = publishAssignedInstructorIds.includes(ins.id);
                                     return (
@@ -2512,221 +2559,194 @@ export default function ScheduleManager({
                                             prev.includes(ins.id) ? prev.filter(id => id !== ins.id) : [...prev, ins.id]
                                           )
                                         }
-                                        className={`px-2.5 py-1 rounded-md text-[11px] font-semibold border flex items-center gap-1 transition cursor-pointer bg-transparent dark:bg-transparent ${
+                                        className={`px-3 py-1 rounded-md text-[12px] border transition-colors cursor-pointer ${
                                           selected
-                                            ? 'border-amber-500 text-amber-800 dark:text-amber-300 ring-1 ring-amber-500/30'
-                                            : 'border-slate-200 dark:border-white/10 text-slate-600 dark:text-zinc-400 hover:border-slate-300 dark:hover:border-white/20'
+                                            ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900 dark:border-white font-medium'
+                                            : 'bg-white dark:bg-[#0f0f12] border-slate-300 dark:border-white/15 text-slate-700 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-white/5'
                                         }`}
                                       >
-                                        {selected && <Check className="w-3 h-3 text-amber-600 dark:text-amber-400" />}
-                                        <span>{ins.name}</span>
+                                        {selected ? `✓ ${ins.name}` : ins.name}
                                       </button>
                                     );
                                   })}
                                 </div>
                               )
                             ) : (
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-transparent text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 text-[11px] font-semibold">
-                                <UserCheck className="w-3.5 h-3.5" />
-                                Automatically assigned to you ({currentUser.name}) upon publishing
-                              </span>
+                              <p className="text-[13px] text-slate-600 dark:text-zinc-400">
+                                Automatically assigned to {currentUser.name} when published.
+                              </p>
                             )}
                           </div>
 
-                          {/* Cover Image Upload & Selection for New Published Batch */}
-                          <div className="space-y-2.5 col-span-1 md:col-span-2 bg-transparent dark:bg-transparent p-4 rounded-xl border border-slate-200/80 dark:border-white/10 mt-2">
-                            <label className="text-xs font-bold text-slate-700 dark:text-zinc-300 flex items-center gap-1.5">
-                              <ImageIcon className="w-4 h-4 text-emerald-500" /> Course Cover Image Showcase
+                          {/* Cover Image Upload & Selection */}
+                          <div className="sm:col-span-2 border-t border-slate-200 dark:border-white/10 pt-4 space-y-3">
+                            <label className="text-[13px] font-semibold text-slate-800 dark:text-zinc-200 block">
+                              Cover image (optional)
                             </label>
-                            
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-start">
-                              <div className="md:col-span-2 space-y-2.5">
-                                {/* Local file selector */}
-                                <div className="border border-dashed border-slate-300 dark:border-white/15 rounded-xl p-2.5 bg-transparent dark:bg-transparent text-center hover:border-slate-400 dark:hover:border-white/25 transition relative group">
-                                  <input 
-                                    type="file" 
-                                    accept="image/*"
-                                    onChange={async (e) => {
-                                      const file = e.target.files?.[0];
-                                      if (file) {
-                                        try {
-                                          const resizedBase64 = await resizeAndProcessImage(file);
-                                          setPublishImageUrl(resizedBase64);
-                                        } catch (err) {
-                                          console.error(err);
+
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-start">
+                              <div className="sm:col-span-2 space-y-2.5">
+                                <div className="flex flex-wrap items-center gap-3">
+                                  <label className="inline-flex items-center px-3.5 py-2 border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0f0f12] hover:bg-slate-50 dark:hover:bg-white/5 text-slate-800 dark:text-zinc-200 rounded-md text-[13px] font-medium cursor-pointer transition-colors">
+                                    Upload image
+                                    <input
+                                      type="file"
+                                      accept="image/*"
+                                      onChange={async (e) => {
+                                        const file = e.target.files?.[0];
+                                        if (file) {
+                                          try {
+                                            const resizedBase64 = await resizeAndProcessImage(file);
+                                            setPublishImageUrl(resizedBase64);
+                                          } catch (err) {
+                                            console.error(err);
+                                          }
                                         }
-                                      }
-                                    }}
-                                    className="absolute inset-0 opacity-0 w-full h-full cursor-pointer z-10"
-                                  />
-                                  <Upload className="w-4 h-4 text-slate-400 dark:text-zinc-500 mx-auto mb-1 group-hover:scale-110 transition-transform" />
-                                  <span className="text-[10px] text-slate-600 dark:text-zinc-400 font-medium block">
-                                    Click to Upload Local Cover Image
-                                  </span>
-                                  <span className="text-[9px] text-slate-400 dark:text-zinc-500 block leading-none">
-                                    Compressed for fast Firestore sync
+                                      }}
+                                      className="sr-only"
+                                    />
+                                  </label>
+                                  <span className="text-[12px] text-slate-500 dark:text-zinc-400">
+                                    Resized automatically for fast loading.
                                   </span>
                                 </div>
 
-                                {/* Paste Cover URL */}
-                                <div className="space-y-0.5">
-                                  <span className="text-[9px] font-semibold text-slate-500 dark:text-zinc-400">Or Paste Image URL</span>
-                                  <input 
-                                    type="text"
-                                    placeholder="https://images.unsplash.com/... or base64"
-                                    value={publishImageUrl}
-                                    onChange={(e) => setPublishImageUrl(e.target.value)}
-                                    className="w-full px-2 py-1 text-xs border border-slate-200 dark:border-white/10 rounded bg-transparent dark:bg-transparent text-slate-800 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500/30"
-                                  />
+                                <input
+                                  type="text"
+                                  placeholder="Or paste an image URL"
+                                  value={publishImageUrl}
+                                  onChange={(e) => setPublishImageUrl(e.target.value)}
+                                  className="w-full h-9 px-3 text-[13px] border border-slate-300 dark:border-white/15 rounded-md bg-white dark:bg-[#0f0f12] text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-zinc-500 focus:outline-none focus:border-slate-500 dark:focus:border-white/40"
+                                />
+
+                                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px]">
+                                  <span className="text-slate-500 dark:text-zinc-400">Presets:</span>
+                                  {PRESET_COURSE_IMAGES.map((preset) => (
+                                    <button
+                                      key={preset.name}
+                                      type="button"
+                                      onClick={() => setPublishImageUrl(preset.url)}
+                                      className={`cursor-pointer hover:underline ${
+                                        publishImageUrl === preset.url
+                                          ? 'font-semibold text-slate-900 dark:text-white underline underline-offset-4'
+                                          : 'text-[#1B365D] dark:text-sky-400'
+                                      }`}
+                                    >
+                                      {preset.name}
+                                    </button>
+                                  ))}
                                 </div>
                               </div>
 
-                              {/* Realtime Image preview */}
                               <div className="space-y-1">
-                                <span className="text-[9px] font-semibold text-slate-500 dark:text-zinc-400 block">Cover Preview</span>
-                                <div className="relative aspect-video rounded-lg overflow-hidden border border-slate-200 dark:border-white/10 bg-transparent dark:bg-transparent flex items-center justify-center">
+                                <div className="relative aspect-video rounded-md overflow-hidden border border-slate-200 dark:border-white/10 bg-[#FAF9F6] dark:bg-white/[0.02] flex items-center justify-center">
                                   {publishImageUrl ? (
-                                    <>
-                                      <img src={publishImageUrl} alt="Cover Preview" className="w-full h-full object-cover" />
-                                      <button
-                                        type="button"
-                                        onClick={() => setPublishImageUrl('')}
-                                        className="absolute top-1 right-1 p-0.5 bg-red-600 text-white rounded-full hover:bg-red-700 transition cursor-pointer z-20 shadow"
-                                        title="Remove Cover Image"
-                                      >
-                                        <X className="w-2.5 h-2.5" />
-                                      </button>
-                                    </>
+                                    <img
+                                      src={publishImageUrl}
+                                      alt="Course cover preview"
+                                      referrerPolicy="no-referrer"
+                                      className="w-full h-full object-cover"
+                                    />
                                   ) : (
-                                    <div className="text-center p-1.5">
-                                      <BookOpen className="w-4 h-4 text-slate-300 dark:text-zinc-700 mx-auto mb-1" />
-                                      <span className="text-[8px] text-slate-400 dark:text-zinc-500 block leading-tight">No Cover Selected. Uses category template default.</span>
-                                    </div>
+                                    <span className="text-[12px] text-slate-400 dark:text-zinc-500 px-3 text-center">
+                                      No cover selected
+                                    </span>
                                   )}
                                 </div>
-                              </div>
-                            </div>
-
-                            {/* Preset covers selector */}
-                            <div className="space-y-1 pt-1.5 border-t border-slate-200/40 dark:border-white/10">
-                              <span className="text-[9px] font-semibold text-slate-500 dark:text-zinc-400 block">Choose a Premium Preset Cover:</span>
-                              <div className="flex flex-wrap gap-1">
-                                {PRESET_COURSE_IMAGES.map((preset) => (
+                                {publishImageUrl && (
                                   <button
-                                    key={preset.name}
                                     type="button"
-                                    onClick={() => setPublishImageUrl(preset.url)}
-                                    className={`px-1.5 py-0.5 rounded text-[9px] font-semibold border transition cursor-pointer bg-transparent dark:bg-transparent ${
-                                      publishImageUrl === preset.url
-                                        ? 'border-amber-500 text-amber-700 dark:text-amber-400 ring-1 ring-amber-500/30'
-                                        : 'border-slate-200 text-slate-600 hover:border-slate-300 dark:border-white/10 dark:text-zinc-400'
-                                    }`}
+                                    onClick={() => setPublishImageUrl('')}
+                                    className="text-[12px] text-rose-700 dark:text-rose-400 hover:underline cursor-pointer"
                                   >
-                                    {preset.name}
+                                    Remove image
                                   </button>
-                                ))}
+                                )}
                               </div>
                             </div>
                           </div>
                         </div>
                       </div>
 
-                      {/* Right Column: Selected template preview */}
-                      <div className="space-y-3.5 bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 p-5 rounded-lg font-sans">
-                        <div className="flex items-center justify-between border-b border-slate-200 dark:border-white/10 pb-2 mb-1.5">
-                          <span className="text-sm font-bold text-slate-800 dark:text-zinc-200">Linked Curriculum Syllabus Preview</span>
-                          <span className="text-xs bg-transparent border border-emerald-500/30 text-emerald-700 dark:text-emerald-400 px-3.5 py-0.5 rounded font-semibold">
-                            Linked Template
-                          </span>
+                      {/* Right Column: Selected Template Preview */}
+                      <div className="lg:col-span-5 border-t pt-6 lg:border-t-0 lg:pt-0 lg:border-l border-slate-200 dark:border-white/10 lg:pl-8 space-y-4">
+                        <div className="border-b border-slate-200 dark:border-white/10 pb-2.5">
+                          <h2 className="text-[17px] font-bold text-slate-900 dark:text-white font-[Georgia,'Times_New_Roman',serif]">
+                            Curriculum Preview
+                          </h2>
                         </div>
 
                         {!selectedMasterId ? (
-                          <div className="p-8 text-center text-sm text-slate-400 dark:text-zinc-500 border border-dashed border-slate-300 dark:border-white/15 rounded-lg bg-transparent dark:bg-transparent">
-                            Select a core course to preview its linked duration, curriculum, and target milestones.
-                          </div>
+                          <p className="text-[13px] text-slate-600 dark:text-zinc-400 leading-relaxed py-4">
+                            Choose a course template on the left to review its description, duration, fee structure, and syllabus milestones before publishing.
+                          </p>
                         ) : (() => {
                           const linked = masterCourses.find(m => m.id === selectedMasterId);
                           if (!linked) return null;
+                          const isWeeks = linked.durationUnit === 'weeks';
+                          const unitLabel = isWeeks ? 'weeks' : 'months';
+                          const singleUnitLabel = isWeeks ? 'Week' : 'Month';
+
                           return (
-                            <div className="space-y-4 animate-fade-in font-sans">
+                            <div className="space-y-4">
                               <div>
-                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                  <h5 className="text-sm font-bold text-slate-800 dark:text-zinc-200">{linked.name}</h5>
-                                  <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold border bg-transparent dark:bg-transparent ${
-                                    publishPaymentMode === 'monthly'
-                                      ? 'text-emerald-700 dark:text-emerald-400 border-emerald-500/30'
-                                      : 'text-amber-700 dark:text-amber-400 border-amber-500/30'
-                                  }`}>
-                                    {publishPaymentMode === 'monthly' ? (
-                                      <>
-                                        <Repeat className="w-3 h-3" />
-                                        Monthly Payout • ₹{(Number(publishFee) || 0).toLocaleString('en-IN')}/mo
-                                      </>
-                                    ) : (
-                                      <>
-                                        <CreditCard className="w-3 h-3" />
-                                        One-Shot • ₹{(Number(publishFee) || 0).toLocaleString('en-IN')}
-                                      </>
-                                    )}
-                                  </span>
-                                </div>
-                                <p className="text-sm text-slate-500 dark:text-zinc-400 leading-relaxed mt-1 whitespace-pre-wrap break-words">{linked.description}</p>
+                                <h3 className="text-[16px] font-bold text-slate-900 dark:text-white leading-snug">
+                                  {linked.name}
+                                </h3>
+                                <p className="text-[12px] text-slate-600 dark:text-zinc-400 mt-1 tabular-nums">
+                                  {linked.durationMonths || 6} {unitLabel} &middot;{' '}
+                                  {publishPaymentMode === 'monthly'
+                                    ? `₹${(Number(publishFee) || 0).toLocaleString('en-IN')}/month`
+                                    : `₹${(Number(publishFee) || 0).toLocaleString('en-IN')} one-time`}
+                                </p>
+                                <p className="text-[13px] text-slate-600 dark:text-zinc-400 leading-relaxed mt-2 whitespace-pre-wrap break-words">
+                                  {linked.description}
+                                </p>
                               </div>
 
-                              {/* Linked Admission Exam Summary */}
-                              <div className="p-3 rounded-lg bg-transparent dark:bg-transparent border border-slate-200 dark:border-white/10 flex flex-wrap items-center justify-between gap-2">
-                                <div className="flex items-center gap-2">
-                                  {publishRequiresExam ? (
-                                    <FileText className="w-4 h-4 text-amber-500 shrink-0" />
-                                  ) : (
-                                    <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0" />
-                                  )}
-                                  <div className="text-xs">
-                                    <span className="font-bold text-slate-800 dark:text-zinc-200 block">
-                                      {publishRequiresExam
-                                        ? (publishAdmissionExam?.questions?.length
-                                            ? `Admission Exam: ${publishAdmissionExam.questions.length} Custom Questions (${publishAdmissionExam.passingScore ?? 25}% pass)`
-                                            : 'Admission Exam: Default Placement Test (4 Questions)')
-                                        : 'Admission Exam: Not Required (Direct Enrollment)'}
-                                    </span>
-                                  </div>
-                                </div>
+                              <div className="border-t border-slate-200 dark:border-white/10 pt-3 flex flex-wrap items-center justify-between gap-2 text-[13px]">
+                                <span className="text-slate-700 dark:text-zinc-300">
+                                  {publishRequiresExam
+                                    ? publishAdmissionExam?.questions?.length
+                                      ? `Admission exam: ${publishAdmissionExam.questions.length} questions (${publishAdmissionExam.passingScore ?? 25}% pass)`
+                                      : 'Admission exam: default placement test (4 questions)'
+                                    : 'No admission exam required'}
+                                </span>
                                 {publishRequiresExam && (
                                   <button
                                     type="button"
                                     onClick={() => setExamBuilderTarget('publish')}
-                                    className="text-[11px] font-bold text-amber-600 dark:text-amber-400 hover:underline cursor-pointer"
+                                    className="font-medium text-[#1B365D] dark:text-sky-400 hover:underline cursor-pointer"
                                   >
-                                    Edit Questions
+                                    Edit questions
                                   </button>
                                 )}
                               </div>
 
-                              <div className="border-t border-slate-200 dark:border-white/10 pt-4">
-                                {(() => {
-                                  const isWeeks = linked.durationUnit === 'weeks';
-                                  const unitLabel = isWeeks ? 'Weeks' : 'Months';
-                                  const singleUnitLabel = isWeeks ? 'Week' : 'Month';
-                                  return (
-                                    <>
-                                      <h6 className="text-xs font-semibold text-amber-700 dark:text-amber-400 mb-2">Milestone Roadmap ({linked.durationMonths || 6} {unitLabel})</h6>
-                                      <div className="space-y-2 max-h-[220px] overflow-y-auto pr-1">
-                                        {linked.roadmap && linked.roadmap.length > 0 ? (
-                                          linked.roadmap.map(rm => (
-                                            <div key={rm.month} className="p-3 bg-transparent dark:bg-transparent rounded border border-slate-200 dark:border-white/10">
-                                              <div className="text-sm font-bold text-slate-800 dark:text-zinc-200">
-                                                {rm.title.toLowerCase().startsWith("month") || rm.title.toLowerCase().startsWith("week") ? rm.title : `${singleUnitLabel} ${rm.month}: ${rm.title}`}
-                                              </div>
-                                              <div className="text-xs text-slate-600 dark:text-zinc-400 mt-1 leading-snug whitespace-pre-wrap break-words">{rm.description}</div>
-                                            </div>
-                                          ))
-                                        ) : (
-                                          <div className="text-sm text-slate-400 italic">No milestones defined in template.</div>
-                                        )}
+                              <div className="border-t border-slate-200 dark:border-white/10 pt-3.5">
+                                <h4 className="text-[12px] font-semibold text-slate-600 dark:text-zinc-400 mb-2">
+                                  Syllabus milestones
+                                </h4>
+                                <div className="divide-y divide-slate-200/80 dark:divide-white/10 max-h-[300px] overflow-y-auto pr-1">
+                                  {linked.roadmap && linked.roadmap.length > 0 ? (
+                                    linked.roadmap.map(rm => (
+                                      <div key={rm.month} className="py-2.5 first:pt-0">
+                                        <p className="text-[13px] font-semibold text-slate-800 dark:text-zinc-200">
+                                          {rm.title.toLowerCase().startsWith('month') || rm.title.toLowerCase().startsWith('week')
+                                            ? rm.title
+                                            : `${singleUnitLabel} ${rm.month}: ${rm.title}`}
+                                        </p>
+                                        <p className="text-[12px] text-slate-600 dark:text-zinc-400 mt-0.5 leading-snug whitespace-pre-wrap break-words">
+                                          {rm.description}
+                                        </p>
                                       </div>
-                                    </>
-                                  );
-                                })()}
+                                    ))
+                                  ) : (
+                                    <p className="text-[13px] text-slate-500 dark:text-zinc-500 py-2">
+                                      No syllabus milestones added to this template yet.
+                                    </p>
+                                  )}
+                                </div>
                               </div>
                             </div>
                           );
@@ -2734,519 +2754,468 @@ export default function ScheduleManager({
                       </div>
                     </div>
 
-                    {/* Unified Footer Controls */}
-                    <div className="flex justify-end gap-2.5 border-t border-slate-200/70 dark:border-white/10 pt-4 font-sans">
+                    {/* Footer Controls */}
+                    <div className="flex justify-end gap-3 border-t border-slate-200 dark:border-white/10 pt-5">
                       <button
                         type="button"
                         onClick={() => {
                           cancelEditCourse();
                           setShowCourseDashboard(false);
                         }}
-                        className="px-4 py-2 bg-transparent hover:bg-slate-200/40 dark:bg-transparent dark:hover:bg-white/10 border border-slate-200 dark:border-white/15 text-slate-700 dark:text-zinc-300 rounded-md text-sm font-medium transition cursor-pointer"
+                        className="px-4 py-2 border border-slate-300 dark:border-white/15 bg-white dark:bg-transparent hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-zinc-300 rounded-md text-[13px] font-medium transition-colors cursor-pointer"
                       >
-                        Close Dashboard
+                        Cancel
                       </button>
                       <button
                         type="submit"
                         disabled={!selectedMasterId}
-                        className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-sm font-bold transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="px-5 py-2 bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 rounded-md text-[13px] font-semibold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                       >
-                        Publish Course Batch
+                        Publish Batch
                       </button>
                     </div>
                   </form>
                 )}
-                            {/* COURSE BATCHES AND INVENTORY PANEL */}
-                <div className="border-t border-slate-200 dark:border-white/10 pt-6 mt-6 font-sans">
-                  {/* Consolidated Batches Console */}
-                  <div className="space-y-4 font-sans">
-                    <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-slate-200 dark:border-white/10 pb-4">
-                      <div>
-                        <h4 className="text-base font-bold text-slate-900 dark:text-zinc-100">
-                          {currentUser.role === 'instructor' ? 'Your Assigned Course Batches' : 'Published Course Batches'}
-                        </h4>
-                        <p className="text-sm text-slate-500 dark:text-zinc-400 mt-0.5">
-                          {currentUser.role === 'instructor'
-                            ? 'Courses assigned to you or published by you.'
-                            : 'Manage active or upcoming course cohorts and assign instructors.'}
-                        </p>
-                      </div>
-                      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto font-sans">
-                        {isAdminOrSubAdmin && (
-                          <select
-                            value={courseInstructorFilter}
-                            onChange={e => setCourseInstructorFilter(e.target.value)}
-                            className="px-3 py-1.5 text-sm bg-transparent dark:bg-transparent border border-slate-300 dark:border-white/15 rounded-md text-slate-800 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500/30"
-                          >
-                            <option value="all">All Instructors</option>
-                            <option value="unassigned">Unassigned Only</option>
-                            {instructors.map(ins => (
-                              <option key={ins.id} value={ins.id}>
-                                {ins.name}
-                              </option>
-                            ))}
-                          </select>
-                        )}
-                        <div className="relative w-full sm:w-64">
-                          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 dark:text-zinc-500" />
-                          <input
-                            type="text"
-                            value={courseSearchQuery}
-                            onChange={e => setCourseSearchQuery(e.target.value)}
-                            placeholder="Filter batches..."
-                            className="w-full pl-9 pr-3 py-1.5 text-sm bg-transparent dark:bg-transparent border border-slate-300 dark:border-white/15 rounded-md text-slate-800 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500/30"
-                          />
-                        </div>
+
+                {/* Published Course Batches Inventory */}
+                <div className="border-t border-slate-200 dark:border-white/10 pt-8 space-y-5">
+                  <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-3">
+                    <div>
+                      <h2 className="text-[19px] font-bold text-slate-900 dark:text-white font-[Georgia,'Times_New_Roman',serif]">
+                        {currentUser.role === 'instructor' ? 'Your Course Batches' : 'Published Course Batches'}
+                      </h2>
+                      <p className="text-[13px] text-slate-600 dark:text-zinc-400 mt-0.5">
+                        {currentUser.role === 'instructor'
+                          ? 'Batches assigned to you or published from your account.'
+                          : 'Active, upcoming, and completed batches with instructor assignments.'}
+                      </p>
+                    </div>
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
+                      {isAdminOrSubAdmin && (
+                        <select
+                          aria-label="Filter batches by instructor"
+                          value={courseInstructorFilter}
+                          onChange={e => setCourseInstructorFilter(e.target.value)}
+                          className="h-9 px-3 text-[13px] bg-white dark:bg-[#0f0f12] border border-slate-300 dark:border-white/15 rounded-md text-slate-700 dark:text-zinc-200 focus:outline-none focus:border-slate-500 dark:focus:border-white/40 cursor-pointer"
+                        >
+                          <option value="all">All instructors</option>
+                          <option value="unassigned">Unassigned only</option>
+                          {instructors.map(ins => (
+                            <option key={ins.id} value={ins.id}>
+                              {ins.name}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                      <div className="relative w-full sm:w-60">
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 dark:text-zinc-500 pointer-events-none" />
+                        <input
+                          type="text"
+                          value={courseSearchQuery}
+                          onChange={e => setCourseSearchQuery(e.target.value)}
+                          placeholder="Search batches"
+                          className="w-full h-9 pl-9 pr-3 text-[13px] bg-white dark:bg-[#0f0f12] border border-slate-300 dark:border-white/15 rounded-md text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-zinc-500 focus:outline-none focus:border-slate-500 dark:focus:border-white/40"
+                        />
                       </div>
                     </div>
+                  </div>
 
-                    {/* Tabbed filters for Table selection */}
-                    <div className="flex border-b border-slate-200 dark:border-white/10 pb-0">
-                      <button
-                        type="button"
-                        onClick={() => setCourseDashboardTab('all')}
-                        className={`px-4 py-2 text-sm font-medium border-b-2 transition cursor-pointer ${
-                          courseDashboardTab === 'all'
-                            ? 'border-amber-500 text-slate-900 dark:text-white font-semibold'
-                            : 'border-transparent text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-300'
-                        }`}
-                      >
-                        All Batches ({visibleDashboardCourses.length})
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setCourseDashboardTab('ongoing')}
-                        className={`px-4 py-2 text-sm font-medium border-b-2 transition cursor-pointer ${
-                          courseDashboardTab === 'ongoing'
-                            ? 'border-amber-500 text-slate-900 dark:text-white font-semibold'
-                            : 'border-transparent text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-300'
-                        }`}
-                      >
-                        Ongoing ({visibleDashboardCourses.filter(c => c.status === 'ongoing').length})
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setCourseDashboardTab('upcoming')}
-                        className={`px-4 py-2 text-sm font-medium border-b-2 transition cursor-pointer ${
-                          courseDashboardTab === 'upcoming'
-                            ? 'border-amber-500 text-slate-900 dark:text-white font-semibold'
-                            : 'border-transparent text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-300'
-                        }`}
-                      >
-                        Upcoming Admissions ({visibleDashboardCourses.filter(c => c.status === 'upcoming').length})
-                      </button>
-                    </div>
+                  {/* Underline Filters for Batch Status */}
+                  <div className="flex flex-wrap items-center gap-6 border-b border-slate-200 dark:border-white/10">
+                    <button
+                      type="button"
+                      onClick={() => setCourseDashboardTab('all')}
+                      className={`pb-2.5 -mb-px text-[13px] border-b-2 transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
+                        courseDashboardTab === 'all'
+                          ? 'border-slate-900 dark:border-white text-slate-900 dark:text-white font-semibold'
+                          : 'border-transparent text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-200 font-medium'
+                      }`}
+                    >
+                      All ({visibleDashboardCourses.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCourseDashboardTab('ongoing')}
+                      className={`pb-2.5 -mb-px text-[13px] border-b-2 transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
+                        courseDashboardTab === 'ongoing'
+                          ? 'border-slate-900 dark:border-white text-slate-900 dark:text-white font-semibold'
+                          : 'border-transparent text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-200 font-medium'
+                      }`}
+                    >
+                      Ongoing ({visibleDashboardCourses.filter(c => c.status === 'ongoing').length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCourseDashboardTab('upcoming')}
+                      className={`pb-2.5 -mb-px text-[13px] border-b-2 transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
+                        courseDashboardTab === 'upcoming'
+                          ? 'border-slate-900 dark:border-white text-slate-900 dark:text-white font-semibold'
+                          : 'border-transparent text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-200 font-medium'
+                      }`}
+                    >
+                      Upcoming ({visibleDashboardCourses.filter(c => c.status === 'upcoming').length})
+                    </button>
+                  </div>
 
-                    {/* Table View */}
-                    <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-white/10 bg-transparent dark:bg-transparent">
-                      <table className="w-full text-left border-collapse min-w-[820px]">
-                        <thead>
-                          <tr className="bg-transparent dark:bg-transparent border-b border-slate-200 dark:border-white/10 text-sm font-medium text-slate-600 dark:text-zinc-400">
-                            <th className="px-4 py-3">Course Batch / Name</th>
-                            <th className="px-4 py-3">Batch Code</th>
-                            <th className="px-4 py-3">Payment Mode</th>
-                            <th className="px-4 py-3">Assigned Instructors</th>
-                            <th className="px-4 py-3 text-center">Status</th>
-                            <th className="px-4 py-3 text-right">Actions</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {(() => {
-                            const filteredRows = visibleDashboardCourses
-                              .filter(c => {
-                                if (courseDashboardTab === 'all') return true;
-                                return c.status === courseDashboardTab;
-                              })
-                              .filter(c => {
-                                if (!isAdminOrSubAdmin || courseInstructorFilter === 'all') return true;
-                                const assignedIds = Array.isArray(c.assignedInstructorIds)
-                                  ? c.assignedInstructorIds
-                                  : c.createdByInstructorId
-                                    ? [c.createdByInstructorId]
-                                    : [];
-                                if (courseInstructorFilter === 'unassigned') return assignedIds.length === 0;
-                                return assignedIds.includes(courseInstructorFilter);
-                              })
-                              .filter(c => {
-                                if (!courseSearchQuery) return true;
-                                const q = courseSearchQuery.toLowerCase();
-                                return (
-                                  c.name.toLowerCase().includes(q) ||
-                                  (c.code || '').toLowerCase().includes(q) ||
-                                  (c.batchNumber || '').toLowerCase().includes(q) ||
-                                  (c.description || '').toLowerCase().includes(q)
-                                );
-                              });
-
-                            if (filteredRows.length === 0) {
+                  {/* Table View */}
+                  <div className="border-t border-b border-slate-200 dark:border-white/10 -mx-6 overflow-x-auto">
+                    <table className="w-full text-left border-collapse min-w-[820px]">
+                      <thead>
+                        <tr className="bg-[#FAF9F6] dark:bg-white/[0.02] border-b border-slate-200 dark:border-white/10 text-[12px] font-semibold text-slate-600 dark:text-zinc-400">
+                          <th className="pl-6 pr-4 py-3 font-semibold w-[30%]">Course &amp; Description</th>
+                          <th className="px-4 py-3 font-semibold w-[14%]">Code &amp; Batch</th>
+                          <th className="px-4 py-3 font-semibold w-[18%]">Fee &amp; Exam</th>
+                          <th className="px-4 py-3 font-semibold w-[18%]">Instructors</th>
+                          <th className="px-4 py-3 font-semibold w-[10%]">Status</th>
+                          <th className="pl-4 pr-6 py-3 font-semibold text-right w-[10%]">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200/80 dark:divide-white/10">
+                        {(() => {
+                          const filteredRows = visibleDashboardCourses
+                            .filter(c => {
+                              if (courseDashboardTab === 'all') return true;
+                              return c.status === courseDashboardTab;
+                            })
+                            .filter(c => {
+                              if (!isAdminOrSubAdmin || courseInstructorFilter === 'all') return true;
+                              const assignedIds = Array.isArray(c.assignedInstructorIds)
+                                ? c.assignedInstructorIds
+                                : c.createdByInstructorId
+                                ? [c.createdByInstructorId]
+                                : [];
+                              if (courseInstructorFilter === 'unassigned') return assignedIds.length === 0;
+                              return assignedIds.includes(courseInstructorFilter);
+                            })
+                            .filter(c => {
+                              if (!courseSearchQuery) return true;
+                              const q = courseSearchQuery.toLowerCase();
                               return (
-                                <tr>
-                                  <td colSpan={6} className="py-12 text-center text-slate-400 dark:text-zinc-500">
-                                    <div className="flex flex-col items-center justify-center space-y-2">
-                                      <div className="w-10 h-10 rounded-full bg-transparent border border-slate-200 dark:border-white/10 flex items-center justify-center">
-                                        <GraduationCap className="w-5 h-5 text-slate-400" />
-                                      </div>
-                                      <span className="text-sm">
-                                        {currentUser.role === 'instructor' && visibleDashboardCourses.length === 0
-                                          ? 'No courses assigned to you yet. Publish a new course or ask an admin to assign one.'
-                                          : 'No batches match the active filter.'}
-                                      </span>
-                                    </div>
-                                  </td>
-                                </tr>
-                              );
-                            }
-
-                            return filteredRows.map(classRow => {
-                              const rowIsMonthly = classRow.paymentMode === 'monthly';
-                              const rowAssignedIds = Array.isArray(classRow.assignedInstructorIds)
-                                ? classRow.assignedInstructorIds
-                                : classRow.createdByInstructorId
-                                  ? [classRow.createdByInstructorId]
-                                  : [];
-                              const rowAssignedNames = getInstructorNames(classRow.assignedInstructorIds, classRow.createdByInstructorId);
-                              const isAssignOpen = assignPopoverCourseId === classRow.id;
-
-                              return (
-                                <tr key={classRow.id} className="border-b border-slate-200 dark:border-white/10 hover:bg-slate-50/10 dark:hover:bg-white/[0.02] text-sm transition-all">
-                                  <td className="px-4 py-3.5">
-                                    <div>
-                                      <div className="flex flex-wrap items-center gap-1.5">
-                                        <span className="font-semibold text-slate-800 dark:text-zinc-200 leading-tight">{classRow.name}</span>
-                                        {(classRow.level === 'advanced' || (classRow.prerequisiteCourses && classRow.prerequisiteCourses.length > 0) || classRow.prerequisiteQualification) && (
-                                          <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-transparent text-indigo-700 dark:text-indigo-300 border border-indigo-500/30">
-                                            {classRow.level === 'advanced' ? 'Advanced' : classRow.level || 'Prereqs'}
-                                          </span>
-                                        )}
-                                      </div>
-                                      <span className="text-xs text-slate-500 dark:text-zinc-400 block mt-1 line-clamp-1 max-w-md">{classRow.description || 'No custom description attached.'}</span>
-                                      {((classRow.prerequisiteCourses && classRow.prerequisiteCourses.length > 0) || classRow.prerequisiteQualification) && (
-                                        <span className="text-[10.5px] text-indigo-600 dark:text-indigo-400 font-semibold block mt-0.5">
-                                          Prereq: {[...(classRow.prerequisiteCourses || []), classRow.prerequisiteQualification].filter(Boolean).join(' • ')}
-                                        </span>
-                                      )}
-                                    </div>
-                                  </td>
-                                  <td className="px-4 py-3.5">
-                                    <div className="flex flex-col items-start gap-1">
-                                      <span className="text-xs text-slate-700 dark:text-zinc-300 bg-transparent px-2 py-0.5 rounded border border-slate-200 dark:border-white/10">
-                                        {classRow.code || 'COURS-STB'}
-                                      </span>
-                                      <span className="text-[11px] text-slate-500 dark:text-zinc-400">
-                                        Batch {classRow.batchNumber || 'stb_001'}
-                                      </span>
-                                    </div>
-                                  </td>
-                                  <td className="px-4 py-3.5">
-                                    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-semibold border bg-transparent dark:bg-transparent ${
-                                      rowIsMonthly
-                                        ? 'text-emerald-700 dark:text-emerald-400 border-emerald-500/30'
-                                        : 'text-slate-700 dark:text-zinc-300 border-slate-200 dark:border-white/10'
-                                    }`}>
-                                      {rowIsMonthly ? (
-                                        <>
-                                          <Repeat className="w-3 h-3" />
-                                          Monthly (₹{(classRow.fee ?? 14999).toLocaleString('en-IN')}/mo)
-                                        </>
-                                      ) : (
-                                        <>
-                                          <CreditCard className="w-3 h-3" />
-                                          One-Shot (₹{(classRow.fee ?? 14999).toLocaleString('en-IN')})
-                                        </>
-                                      )}
-                                    </span>
-                                    <span className={`block mt-1 text-[10.5px] font-semibold ${
-                                      classRow.requiresAdmissionExam === false
-                                        ? 'text-emerald-600 dark:text-emerald-400'
-                                        : 'text-amber-600 dark:text-amber-400'
-                                    }`}>
-                                      {classRow.requiresAdmissionExam === false
-                                        ? 'No Admission Exam'
-                                        : classRow.admissionExam?.questions?.length
-                                          ? `Exam: ${classRow.admissionExam.questions.length} Custom Qs (${classRow.admissionExam.passingScore ?? 25}% pass)`
-                                          : 'Exam: Default Placement'}
-                                    </span>
-                                  </td>
-                                  <td className="px-4 py-3.5 relative">
-                                    <div className="flex flex-wrap items-center gap-1.5">
-                                      {rowAssignedNames.length === 0 ? (
-                                        <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-transparent text-slate-500 dark:text-zinc-400 border border-slate-200 dark:border-white/10">
-                                          Unassigned
-                                        </span>
-                                      ) : (
-                                        rowAssignedNames.map(name => (
-                                          <span
-                                            key={name}
-                                            className="px-2 py-0.5 rounded text-[11px] font-semibold bg-transparent text-emerald-700 dark:text-emerald-400 border border-emerald-500/30"
-                                          >
-                                            {currentUser.role === 'instructor' && name === currentUser.name ? 'Assigned to you' : name}
-                                          </span>
-                                        ))
-                                      )}
-                                      {isAdminOrSubAdmin && onUpdateCourse && (
-                                        <button
-                                          type="button"
-                                          onClick={() => setAssignPopoverCourseId(isAssignOpen ? null : classRow.id)}
-                                          className="px-2 py-0.5 rounded text-[11px] font-bold bg-transparent hover:bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/30 flex items-center gap-1 cursor-pointer transition"
-                                        >
-                                          <UserCheck className="w-3 h-3" />
-                                          <span>Assign</span>
-                                          <ChevronDown className="w-3 h-3" />
-                                        </button>
-                                      )}
-                                    </div>
-                                    {isAdminOrSubAdmin && onUpdateCourse && isAssignOpen && (
-                                      <>
-                                        <div className="fixed inset-0 z-30" onClick={() => setAssignPopoverCourseId(null)} />
-                                        <div className="absolute left-4 top-full mt-1 w-60 bg-white dark:bg-[#0B0C10] border border-slate-200 dark:border-white/15 rounded-xl shadow-xl p-2.5 z-40 space-y-1.5">
-                                          <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/10 pb-1.5 mb-1">
-                                            <span className="text-[11px] font-bold text-slate-700 dark:text-zinc-200">Assign Instructors</span>
-                                            <button
-                                              type="button"
-                                              onClick={() => setAssignPopoverCourseId(null)}
-                                              className="text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
-                                            >
-                                              <X className="w-3.5 h-3.5" />
-                                            </button>
-                                          </div>
-                                          {instructors.length === 0 ? (
-                                            <p className="text-[11px] text-slate-500 py-2 text-center">No instructors available.</p>
-                                          ) : (
-                                            <div className="max-h-48 overflow-y-auto space-y-1">
-                                              {instructors.map(ins => {
-                                                const checked = rowAssignedIds.includes(ins.id);
-                                                return (
-                                                  <button
-                                                    key={ins.id}
-                                                    type="button"
-                                                    onClick={() => {
-                                                      const nextIds = checked
-                                                        ? rowAssignedIds.filter(id => id !== ins.id)
-                                                        : [...rowAssignedIds, ins.id];
-                                                      onUpdateCourse({
-                                                        ...classRow,
-                                                        assignedInstructorIds: nextIds
-                                                      });
-                                                    }}
-                                                    className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center justify-between gap-2 cursor-pointer transition ${
-                                                      checked
-                                                        ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300 font-semibold'
-                                                        : 'hover:bg-slate-100 dark:hover:bg-white/5 text-slate-700 dark:text-zinc-300'
-                                                    }`}
-                                                  >
-                                                    <span className="truncate">{ins.name}</span>
-                                                    {checked && <Check className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />}
-                                                  </button>
-                                                );
-                                              })}
-                                            </div>
-                                          )}
-                                        </div>
-                                      </>
-                                    )}
-                                  </td>
-                                  <td className="px-4 py-3.5 text-center">
-                                    <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold capitalize bg-transparent border ${
-                                      classRow.status === 'ongoing'
-                                        ? 'text-emerald-700 dark:text-emerald-400 border-emerald-500/30'
-                                        : classRow.status === 'upcoming'
-                                          ? 'text-amber-700 dark:text-amber-400 border-amber-500/30'
-                                          : 'border-slate-200 dark:border-white/10 text-zinc-500'
-                                    }`}>
-                                      {classRow.status}
-                                    </span>
-                                  </td>
-                                  <td className="px-4 py-3.5 text-right">
-                                    <div className="flex justify-end gap-1.5">
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          startEditCourse(classRow);
-                                        }}
-                                        className="p-1.5 bg-transparent border border-slate-200/70 dark:border-white/10 hover:bg-slate-100/40 dark:hover:bg-white/10 rounded text-amber-700 dark:text-amber-400 transition cursor-pointer"
-                                        title="Configure curriculum parameters"
-                                      >
-                                        <Pencil className="w-3.5 h-3.5" />
-                                      </button>
-                                      {onDeleteCourse && (
-                                        <button
-                                          type="button"
-                                          onClick={() => setCourseToDelete(classRow)}
-                                          className="p-1.5 bg-transparent border border-slate-200/70 dark:border-white/10 hover:bg-rose-500/10 rounded text-rose-500 transition cursor-pointer"
-                                          title="Decommission Batch"
-                                        >
-                                          <Trash2 className="w-3.5 h-3.5" />
-                                        </button>
-                                      )}
-                                    </div>
-                                  </td>
-                                </tr>
+                                c.name.toLowerCase().includes(q) ||
+                                (c.code || '').toLowerCase().includes(q) ||
+                                (c.batchNumber || '').toLowerCase().includes(q) ||
+                                (c.description || '').toLowerCase().includes(q)
                               );
                             });
-                          })()}
-                        </tbody>
-                      </table>
-                    </div>
 
-                    {/* Master Blueprint Catalog */}
-                    <div className="pt-6 border-t border-slate-200/70 dark:border-white/10 space-y-4">
-                      <div className="flex justify-between items-center">
-                        <div>
-                          <h4 className="text-sm font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-1.5">
-                            <BookOpen className="w-4 h-4 text-amber-500" />
-                            Curriculum Blueprints Bank ({visibleDashboardMasters.length})
-                          </h4>
-                          <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
-                            {currentUser.role === 'instructor'
-                              ? 'Curriculum blueprints assigned to or created by you.'
-                              : 'Master definitions bank representing established academic syllabus templates.'}
-                          </p>
-                        </div>
-                      </div>
+                          if (filteredRows.length === 0) {
+                            return (
+                              <tr>
+                                <td colSpan={6} className="px-6 py-10 text-center text-[13px] text-slate-500 dark:text-zinc-400">
+                                  {currentUser.role === 'instructor' && visibleDashboardCourses.length === 0
+                                    ? 'No batches are assigned to you yet.'
+                                    : 'No course batches match the current search or filter.'}
+                                </td>
+                              </tr>
+                            );
+                          }
 
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        {visibleDashboardMasters
-                          .filter(m => {
-                            if (!courseSearchQuery) return true;
-                            const q = courseSearchQuery.toLowerCase();
-                            return m.name.toLowerCase().includes(q) || (m.description || '').toLowerCase().includes(q);
-                          })
-                          .map(master => {
-                            const masterAssignedIds = Array.isArray(master.assignedInstructorIds)
-                              ? master.assignedInstructorIds
-                              : master.createdByInstructorId
-                                ? [master.createdByInstructorId]
-                                : [];
-                            const masterAssignedNames = getInstructorNames(master.assignedInstructorIds, master.createdByInstructorId);
-                            const isMasterAssignOpen = assignPopoverMasterId === master.id;
+                          return filteredRows.map(classRow => {
+                            const rowIsMonthly = classRow.paymentMode === 'monthly';
+                            const rowAssignedIds = Array.isArray(classRow.assignedInstructorIds)
+                              ? classRow.assignedInstructorIds
+                              : classRow.createdByInstructorId
+                              ? [classRow.createdByInstructorId]
+                              : [];
+                            const rowAssignedNames = getInstructorNames(classRow.assignedInstructorIds, classRow.createdByInstructorId);
+                            const isAssignOpen = assignPopoverCourseId === classRow.id;
 
                             return (
-                              <div key={master.id} className="p-4 bg-transparent dark:bg-transparent border border-slate-200/80 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20 rounded-2xl flex flex-col justify-between space-y-3 transition-all duration-200 relative">
-                                <div className="flex justify-between items-start gap-4">
-                                  <div className="min-w-0 flex-1">
-                                    <div className="flex flex-wrap items-center gap-1.5">
-                                      <h5 className="text-xs font-bold text-slate-800 dark:text-zinc-200 leading-snug">{master.name}</h5>
-                                      {(master.level === 'advanced' || (master.prerequisiteCourses && master.prerequisiteCourses.length > 0) || master.prerequisiteQualification) && (
-                                        <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-transparent text-indigo-700 dark:text-indigo-300 border border-indigo-500/30">
-                                          {master.level === 'advanced' ? 'Advanced' : master.level || 'Prereqs'}
-                                        </span>
-                                      )}
-                                    </div>
-                                    <p className="text-xs text-slate-500 dark:text-zinc-400 font-medium mt-1">
-                                      {master.durationMonths || 6} {master.durationUnit === 'weeks' ? 'Weeks' : 'Months'} Duration •{' '}
-                                      <span className={master.requiresAdmissionExam === false ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-amber-600 dark:text-amber-400 font-semibold'}>
-                                        {master.requiresAdmissionExam === false
-                                          ? 'No Exam Needed'
-                                          : master.admissionExam?.questions?.length
-                                            ? `Exam (${master.admissionExam.questions.length} Qs)`
-                                            : 'Default Exam'}
+                              <tr
+                                key={classRow.id}
+                                className="hover:bg-[#FAF9F6]/70 dark:hover:bg-white/[0.015] transition-colors align-top"
+                              >
+                                <td className="pl-6 pr-4 py-3.5">
+                                  <p className="text-[14px] font-semibold text-slate-900 dark:text-white leading-snug">
+                                    {classRow.name}
+                                    {(classRow.level === 'advanced' || (classRow.prerequisiteCourses && classRow.prerequisiteCourses.length > 0) || classRow.prerequisiteQualification) && (
+                                      <span className="ml-2 text-[11px] font-normal text-slate-500 dark:text-zinc-400">
+                                        ({classRow.level === 'advanced' ? 'Advanced' : classRow.level || 'Prerequisites'})
                                       </span>
+                                    )}
+                                  </p>
+                                  <p className="text-[12px] text-slate-500 dark:text-zinc-400 mt-0.5 line-clamp-1 max-w-md">
+                                    {classRow.description || 'No description added.'}
+                                  </p>
+                                  {((classRow.prerequisiteCourses && classRow.prerequisiteCourses.length > 0) || classRow.prerequisiteQualification) && (
+                                    <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">
+                                      Requires: {[...(classRow.prerequisiteCourses || []), classRow.prerequisiteQualification].filter(Boolean).join(', ')}
                                     </p>
-                                    <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1.5 leading-relaxed line-clamp-2">{master.description || 'No course template summary provided.'}</p>
-                                    <div className="flex flex-wrap items-center gap-1.5 mt-2.5">
-                                      {masterAssignedNames.length === 0 ? (
-                                        <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-transparent text-slate-500 dark:text-zinc-400 border border-slate-200 dark:border-white/10">
-                                          Unassigned Template
-                                        </span>
-                                      ) : (
-                                        masterAssignedNames.map(name => (
-                                          <span
-                                            key={name}
-                                            className="px-2 py-0.5 rounded text-[10px] font-semibold bg-transparent text-emerald-700 dark:text-emerald-400 border border-emerald-500/30"
-                                          >
-                                            {currentUser.role === 'instructor' && name === currentUser.name ? 'Assigned to you' : name}
-                                          </span>
-                                        ))
-                                      )}
-                                      {isAdminOrSubAdmin && onUpdateMasterCourse && (
-                                        <button
-                                          type="button"
-                                          onClick={() => setAssignPopoverMasterId(isMasterAssignOpen ? null : master.id)}
-                                          className="px-2 py-0.5 rounded text-[10px] font-bold bg-transparent hover:bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/30 flex items-center gap-1 cursor-pointer transition"
-                                        >
-                                          <UserCheck className="w-2.5 h-2.5" />
-                                          <span>Assign</span>
-                                        </button>
-                                      )}
-                                    </div>
-                                  </div>
-                                  <div className="flex items-center gap-1 shrink-0">
+                                  )}
+                                </td>
+
+                                <td className="px-4 py-3.5 tabular-nums">
+                                  <p className="text-[13px] font-mono text-slate-800 dark:text-zinc-200">
+                                    {classRow.code || 'COURS-STB'}
+                                  </p>
+                                  <p className="text-[12px] text-slate-500 dark:text-zinc-400 mt-0.5">
+                                    Batch {classRow.batchNumber || 'stb_001'}
+                                  </p>
+                                </td>
+
+                                <td className="px-4 py-3.5 tabular-nums">
+                                  <p className="text-[13px] font-medium text-slate-800 dark:text-zinc-200">
+                                    {rowIsMonthly
+                                      ? `₹${(classRow.fee ?? 14999).toLocaleString('en-IN')}/mo`
+                                      : `₹${(classRow.fee ?? 14999).toLocaleString('en-IN')} one-time`}
+                                  </p>
+                                  <p className="text-[12px] text-slate-500 dark:text-zinc-400 mt-0.5">
+                                    {classRow.requiresAdmissionExam === false
+                                      ? 'No exam required'
+                                      : classRow.admissionExam?.questions?.length
+                                      ? `${classRow.admissionExam.questions.length} exam questions`
+                                      : 'Default exam'}
+                                  </p>
+                                </td>
+
+                                <td className="px-4 py-3.5 relative">
+                                  <p className="text-[13px] text-slate-800 dark:text-zinc-200 leading-snug">
+                                    {rowAssignedNames.length === 0
+                                      ? 'Unassigned'
+                                      : rowAssignedNames
+                                          .map(name => (currentUser.role === 'instructor' && name === currentUser.name ? 'You' : name))
+                                          .join(', ')}
+                                  </p>
+                                  {isAdminOrSubAdmin && onUpdateCourse && (
                                     <button
                                       type="button"
-                                      onClick={() => startEditMasterCourse(master)}
-                                      className="p-1.5 bg-transparent border border-slate-200/70 dark:border-white/10 hover:bg-slate-100/40 dark:hover:bg-white/10 rounded-lg text-amber-600 dark:text-amber-400 transition cursor-pointer"
-                                      title="Edit Template Description"
+                                      onClick={() => setAssignPopoverCourseId(isAssignOpen ? null : classRow.id)}
+                                      className="text-[12px] font-medium text-[#1B365D] dark:text-sky-400 hover:underline cursor-pointer mt-0.5"
                                     >
-                                      <Pencil className="w-3.5 h-3.5" />
+                                      Assign
                                     </button>
-                                    {onDeleteMasterCourse && (
+                                  )}
+                                  {isAdminOrSubAdmin && onUpdateCourse && isAssignOpen && (
+                                    <>
+                                      <div className="fixed inset-0 z-30" onClick={() => setAssignPopoverCourseId(null)} />
+                                      <div className="absolute left-4 top-full mt-1 w-60 bg-white dark:bg-[#111113] border border-slate-200 dark:border-white/15 rounded-md shadow-lg p-2.5 z-40 space-y-1.5">
+                                        <div className="flex items-center justify-between border-b border-slate-200 dark:border-white/10 pb-1.5 mb-1">
+                                          <span className="text-[12px] font-semibold text-slate-800 dark:text-zinc-200">Assign instructors</span>
+                                          <button
+                                            type="button"
+                                            onClick={() => setAssignPopoverCourseId(null)}
+                                            className="text-[12px] text-slate-500 hover:text-slate-800 dark:hover:text-white cursor-pointer"
+                                          >
+                                            Done
+                                          </button>
+                                        </div>
+                                        {instructors.length === 0 ? (
+                                          <p className="text-[12px] text-slate-500 py-2 text-center">No instructors available.</p>
+                                        ) : (
+                                          <div className="max-h-48 overflow-y-auto divide-y divide-slate-100 dark:divide-white/5">
+                                            {instructors.map(ins => {
+                                              const checked = rowAssignedIds.includes(ins.id);
+                                              return (
+                                                <button
+                                                  key={ins.id}
+                                                  type="button"
+                                                  onClick={() => {
+                                                    const nextIds = checked
+                                                      ? rowAssignedIds.filter(id => id !== ins.id)
+                                                      : [...rowAssignedIds, ins.id];
+                                                    onUpdateCourse({
+                                                      ...classRow,
+                                                      assignedInstructorIds: nextIds,
+                                                    });
+                                                  }}
+                                                  className={`w-full text-left px-2 py-1.5 text-[12px] flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+                                                    checked
+                                                      ? 'font-semibold text-slate-900 dark:text-white bg-[#F7F6F2] dark:bg-white/[0.06]'
+                                                      : 'text-slate-700 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-white/5'
+                                                  }`}
+                                                >
+                                                  <span className="truncate">{ins.name}</span>
+                                                  {checked && <span className="text-[11px] shrink-0">✓</span>}
+                                                </button>
+                                              );
+                                            })}
+                                          </div>
+                                        )}
+                                      </div>
+                                    </>
+                                  )}
+                                </td>
+
+                                <td className="px-4 py-3.5 text-[13px] capitalize">
+                                  <span
+                                    className={`font-medium ${
+                                      classRow.status === 'ongoing'
+                                        ? 'text-emerald-700 dark:text-emerald-400'
+                                        : classRow.status === 'upcoming'
+                                        ? 'text-amber-800 dark:text-amber-400'
+                                        : 'text-slate-500 dark:text-zinc-400'
+                                    }`}
+                                  >
+                                    {classRow.status}
+                                  </span>
+                                </td>
+
+                                <td className="pl-4 pr-6 py-3.5 text-right whitespace-nowrap">
+                                  <div className="inline-flex items-center gap-3 text-[12px]">
+                                    <button
+                                      type="button"
+                                      onClick={() => startEditCourse(classRow)}
+                                      className="font-medium text-slate-800 dark:text-zinc-200 hover:underline cursor-pointer"
+                                      title="Edit batch details"
+                                    >
+                                      Edit
+                                    </button>
+                                    {onDeleteCourse && (
                                       <button
                                         type="button"
-                                        onClick={() => setMasterToDelete(master)}
-                                        className="p-1.5 bg-transparent border border-slate-200/70 dark:border-white/10 rounded-lg text-rose-500 hover:bg-rose-500/10 dark:hover:bg-red-500/15 transition cursor-pointer"
-                                        title="Delete from curriculum bank"
+                                        onClick={() => setCourseToDelete(classRow)}
+                                        className="font-medium text-rose-700 dark:text-rose-400 hover:underline cursor-pointer"
+                                        title="Delete batch"
                                       >
-                                        <Trash2 className="w-3.5 h-3.5" />
+                                        Delete
                                       </button>
                                     )}
                                   </div>
-                                </div>
-                                {isAdminOrSubAdmin && onUpdateMasterCourse && isMasterAssignOpen && (
-                                  <div className="pt-2.5 border-t border-slate-200 dark:border-white/10 space-y-1.5">
-                                    <div className="flex items-center justify-between">
-                                      <span className="text-[10.5px] font-bold text-slate-600 dark:text-zinc-300">Assign Curriculum Instructors</span>
-                                      <button
-                                        type="button"
-                                        onClick={() => setAssignPopoverMasterId(null)}
-                                        className="text-[10.5px] font-semibold text-amber-600 dark:text-amber-400 cursor-pointer"
-                                      >
-                                        Done
-                                      </button>
-                                    </div>
-                                    <div className="flex flex-wrap gap-1.5">
-                                      {instructors.map(ins => {
-                                        const checked = masterAssignedIds.includes(ins.id);
-                                        return (
-                                          <button
-                                            key={ins.id}
-                                            type="button"
-                                            onClick={() => {
-                                              const nextIds = checked
-                                                ? masterAssignedIds.filter(id => id !== ins.id)
-                                                : [...masterAssignedIds, ins.id];
-                                              onUpdateMasterCourse({
-                                                ...master,
-                                                assignedInstructorIds: nextIds
-                                              });
-                                            }}
-                                            className={`px-2 py-1 rounded-md text-[10.5px] font-semibold border flex items-center gap-1 cursor-pointer transition bg-transparent dark:bg-transparent ${
-                                              checked
-                                                ? 'border-amber-500 text-amber-800 dark:text-amber-300 ring-1 ring-amber-500/30'
-                                                : 'border-slate-200 dark:border-white/10 text-slate-600 dark:text-zinc-400'
-                                            }`}
-                                          >
-                                            {checked && <Check className="w-2.5 h-2.5 text-amber-600 dark:text-amber-400" />}
-                                            <span>{ins.name}</span>
-                                          </button>
-                                        );
-                                      })}
-                                    </div>
-                                  </div>
-                                )}
-                              </div>
+                                </td>
+                              </tr>
                             );
-                          })}
-                        {visibleDashboardMasters.length === 0 && (
-                          <div className="col-span-full py-8 text-center text-xs text-slate-400 dark:text-zinc-500 border border-dashed border-slate-200 dark:border-white/10 rounded-2xl">
-                            {currentUser.role === 'instructor'
-                              ? 'No curriculum blueprints assigned to you yet. Click "Define Course Curriculum" to create your own.'
-                              : 'No base master courses configured. Click the first tab to register.'}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
+                          });
+                        })()}
+                      </tbody>
+                    </table>
                   </div>
+                </div>
+
+                {/* Course Templates List */}
+                <div className="pt-4 space-y-4">
+                  <div>
+                    <h2 className="text-[19px] font-bold text-slate-900 dark:text-white font-[Georgia,'Times_New_Roman',serif]">
+                      Course Templates ({visibleDashboardMasters.length})
+                    </h2>
+                    <p className="text-[13px] text-slate-600 dark:text-zinc-400 mt-0.5">
+                      {currentUser.role === 'instructor'
+                        ? 'Reusable syllabus templates assigned to or created by you.'
+                        : 'Saved syllabus templates that can be published into new batches.'}
+                    </p>
+                  </div>
+
+                  {visibleDashboardMasters.length === 0 ? (
+                    <p className="text-[13px] text-slate-500 dark:text-zinc-400 py-4 border-t border-slate-200 dark:border-white/10">
+                      {currentUser.role === 'instructor'
+                        ? 'No course templates are assigned to you yet. Use the Course Curriculum tab to create one.'
+                        : 'No course templates saved yet. Use the Course Curriculum tab to add your first one.'}
+                    </p>
+                  ) : (
+                    <div className="border-t border-b border-slate-200 dark:border-white/10 divide-y divide-slate-200 dark:divide-white/10">
+                      {visibleDashboardMasters
+                        .filter(m => {
+                          if (!courseSearchQuery) return true;
+                          const q = courseSearchQuery.toLowerCase();
+                          return m.name.toLowerCase().includes(q) || (m.description || '').toLowerCase().includes(q);
+                        })
+                        .map(master => {
+                          const masterAssignedIds = Array.isArray(master.assignedInstructorIds)
+                            ? master.assignedInstructorIds
+                            : master.createdByInstructorId
+                            ? [master.createdByInstructorId]
+                            : [];
+                          const masterAssignedNames = getInstructorNames(master.assignedInstructorIds, master.createdByInstructorId);
+                          const isMasterAssignOpen = assignPopoverMasterId === master.id;
+
+                          return (
+                            <div key={master.id} className="py-4 space-y-2.5">
+                              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                                <div className="min-w-0 flex-1">
+                                  <h3 className="text-[15px] font-semibold text-slate-900 dark:text-white leading-snug">
+                                    {master.name}
+                                    {(master.level === 'advanced' || (master.prerequisiteCourses && master.prerequisiteCourses.length > 0) || master.prerequisiteQualification) && (
+                                      <span className="ml-2 text-[12px] font-normal text-slate-500 dark:text-zinc-400">
+                                        ({master.level === 'advanced' ? 'Advanced' : master.level || 'Prerequisites'})
+                                      </span>
+                                    )}
+                                  </h3>
+                                  <p className="text-[12px] text-slate-600 dark:text-zinc-400 mt-0.5 tabular-nums">
+                                    {master.durationMonths || 6} {master.durationUnit === 'weeks' ? 'weeks' : 'months'} &middot;{' '}
+                                    {master.requiresAdmissionExam === false
+                                      ? 'No exam required'
+                                      : master.admissionExam?.questions?.length
+                                      ? `${master.admissionExam.questions.length} exam questions`
+                                      : 'Default exam'}{' '}
+                                    &middot;{' '}
+                                    {masterAssignedNames.length === 0
+                                      ? 'Unassigned'
+                                      : `Instructors: ${masterAssignedNames
+                                          .map(name => (currentUser.role === 'instructor' && name === currentUser.name ? 'You' : name))
+                                          .join(', ')}`}
+                                  </p>
+                                  <p className="text-[13px] text-slate-600 dark:text-zinc-400 mt-1 leading-relaxed line-clamp-2 max-w-3xl">
+                                    {master.description || 'No description added.'}
+                                  </p>
+                                </div>
+
+                                <div className="flex items-center gap-3 text-[12px] shrink-0 whitespace-nowrap">
+                                  {isAdminOrSubAdmin && onUpdateMasterCourse && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setAssignPopoverMasterId(isMasterAssignOpen ? null : master.id)}
+                                      className="font-medium text-[#1B365D] dark:text-sky-400 hover:underline cursor-pointer"
+                                    >
+                                      {isMasterAssignOpen ? 'Done' : 'Assign'}
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() => startEditMasterCourse(master)}
+                                    className="font-medium text-slate-800 dark:text-zinc-200 hover:underline cursor-pointer"
+                                    title="Edit course template"
+                                  >
+                                    Edit
+                                  </button>
+                                  {onDeleteMasterCourse && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setMasterToDelete(master)}
+                                      className="font-medium text-rose-700 dark:text-rose-400 hover:underline cursor-pointer"
+                                      title="Delete course template"
+                                    >
+                                      Delete
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+
+                              {isAdminOrSubAdmin && onUpdateMasterCourse && isMasterAssignOpen && (
+                                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 dark:border-white/5">
+                                  <span className="text-[12px] text-slate-500 dark:text-zinc-400 mr-1">
+                                    Select instructors:
+                                  </span>
+                                  {instructors.map(ins => {
+                                    const checked = masterAssignedIds.includes(ins.id);
+                                    return (
+                                      <button
+                                        key={ins.id}
+                                        type="button"
+                                        onClick={() => {
+                                          const nextIds = checked
+                                            ? masterAssignedIds.filter(id => id !== ins.id)
+                                            : [...masterAssignedIds, ins.id];
+                                          onUpdateMasterCourse({
+                                            ...master,
+                                            assignedInstructorIds: nextIds,
+                                          });
+                                        }}
+                                        className={`px-2.5 py-1 rounded-md text-[12px] border cursor-pointer transition-colors ${
+                                          checked
+                                            ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900 dark:border-white font-medium'
+                                            : 'bg-white dark:bg-[#0f0f12] border-slate-300 dark:border-white/15 text-slate-700 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-white/5'
+                                        }`}
+                                      >
+                                        {checked ? `✓ ${ins.name}` : ins.name}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                    </div>
+                  )}
                 </div>
               </div>
             </motion.div>
@@ -4048,6 +4017,7 @@ export default function ScheduleManager({
         </div>
           </>
         )}
+        </div>
       </div>
 
       <AnimatePresence>

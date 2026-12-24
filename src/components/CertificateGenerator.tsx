@@ -191,6 +191,19 @@ export const CertificateGenerator: React.FC<CertificateGeneratorProps> = ({
   const [issueTemplateStyle, setIssueTemplateStyle] = useState<CertificateTemplateStyle>('classic-ivory');
   const [registrySearch, setRegistrySearch] = useState<string>('');
 
+  // Edit certificate modal state
+  const [editingCert, setEditingCert] = useState<CourseCertificate | null>(null);
+  const [editStudentName, setEditStudentName] = useState<string>('');
+  const [editCourseName, setEditCourseName] = useState<string>('');
+  const [editBatchName, setEditBatchName] = useState<string>('');
+  const [editDurationLabel, setEditDurationLabel] = useState<string>('');
+  const [editCompletionDate, setEditCompletionDate] = useState<string>('');
+  const [editInstructorName, setEditInstructorName] = useState<string>('');
+  const [editDirectorName, setEditDirectorName] = useState<string>('');
+  const [editFinalScore, setEditFinalScore] = useState<string>('');
+  const [editTemplateStyle, setEditTemplateStyle] =
+    useState<CertificateTemplateStyle>('classic-ivory');
+
   useEffect(() => {
     if (initialVerifyCode) {
       setShowVerifier(true);
@@ -202,7 +215,7 @@ export const CertificateGenerator: React.FC<CertificateGeneratorProps> = ({
   useEffect(() => {
     if (!isStaff || certificates.length === 0) return;
     certificates.forEach((cert) => {
-      const sig = `${cert.certificateNumber}::${cert.revoked ? '1' : '0'}::${cert.templateStyle || 'classic-ivory'}::${cert.issuedAt}`;
+      const sig = `${cert.certificateNumber}::${cert.revoked ? '1' : '0'}::${cert.templateStyle || 'classic-ivory'}::${cert.issuedAt}::${cert.studentName}::${cert.courseName}::${cert.completionDate}::${cert.batchName || ''}::${cert.durationLabel || ''}::${cert.instructorName}::${cert.directorName || ''}`;
       if (syncedCertSignaturesRef.current.has(sig)) return;
       syncedCertSignaturesRef.current.add(sig);
       syncPublicCertificateRecord(cert).then((ok) => {
@@ -394,11 +407,15 @@ export const CertificateGenerator: React.FC<CertificateGeneratorProps> = ({
   const allScopedCertificates = useMemo(() => {
     const rows: { certificate: CourseCertificate; isPersistedRecord: boolean; student?: UserAccount }[] = [];
     const seenKeys = new Set<string>();
+    const seenCertNumbers = new Set<string>();
 
-    // 1. Persisted certificates officially issued by faculty/admin
+    // 1. Persisted certificates officially issued by faculty/admin (deduplicate by certificateNumber)
     certificates.forEach((cert) => {
       const stu = students.find((s) => s.id === cert.studentId);
       if (!stu && currentUser.role === 'instructor') return;
+      const certNumKey = (cert.certificateNumber || '').trim().toUpperCase();
+      if (certNumKey && seenCertNumbers.has(certNumKey)) return;
+      if (certNumKey) seenCertNumbers.add(certNumKey);
       const key = `${cert.studentId}::${cert.courseName.trim().toLowerCase()}`;
       seenKeys.add(key);
       rows.push({
@@ -423,8 +440,10 @@ export const CertificateGenerator: React.FC<CertificateGeneratorProps> = ({
       });
       eligibleUnissued.forEach((item) => {
         const key = `${item.certificate.studentId}::${item.certificate.courseName.trim().toLowerCase()}`;
-        if (!seenKeys.has(key)) {
+        const certNumKey = (item.certificate.certificateNumber || '').trim().toUpperCase();
+        if (!seenKeys.has(key) && (!certNumKey || !seenCertNumbers.has(certNumKey))) {
           seenKeys.add(key);
+          if (certNumKey) seenCertNumbers.add(certNumKey);
           rows.push({
             certificate: item.certificate,
             isPersistedRecord: false,
@@ -591,8 +610,9 @@ export const CertificateGenerator: React.FC<CertificateGeneratorProps> = ({
       const filtered = prev.filter(
         (c) =>
           !(
-            c.studentId === stu.id &&
-            c.courseName.trim().toLowerCase() === newCert.courseName.trim().toLowerCase()
+            (c.certificateNumber || '').trim().toUpperCase() === newCert.certificateNumber.trim().toUpperCase() ||
+            (c.studentId === stu.id &&
+              c.courseName.trim().toLowerCase() === newCert.courseName.trim().toLowerCase())
           )
       );
       return [newCert, ...filtered];
@@ -686,6 +706,78 @@ export const CertificateGenerator: React.FC<CertificateGeneratorProps> = ({
         ? `Revoked certificate ${cert.certificateNumber}.`
         : `Restored certificate ${cert.certificateNumber}.`
     );
+  };
+
+  const handleOpenEdit = (cert: CourseCertificate) => {
+    setEditingCert(cert);
+    setEditStudentName(cert.studentName || '');
+    setEditCourseName(cert.courseName || '');
+    setEditBatchName(cert.batchName || '');
+    setEditDurationLabel(cert.durationLabel || '');
+    setEditCompletionDate(cert.completionDate || getTodayIsoDate());
+    setEditInstructorName(cert.instructorName || '');
+    setEditDirectorName(cert.directorName || '');
+    setEditFinalScore(cert.finalScore !== undefined ? String(cert.finalScore) : '');
+    setEditTemplateStyle(cert.templateStyle || 'classic-ivory');
+  };
+
+  const handleSaveEdit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingCert) return;
+    const studentName = editStudentName.trim();
+    const courseName = editCourseName.trim();
+    const completionDate = editCompletionDate.trim();
+    const instructorName = editInstructorName.trim();
+
+    if (!studentName || !courseName || !completionDate || !instructorName) {
+      showNotice('error', 'Student name, course name, completion date, and instructor name are required.');
+      return;
+    }
+
+    let validScore: number | undefined = undefined;
+    if (editFinalScore.trim() !== '') {
+      const parsed = Number(editFinalScore.trim());
+      if (Number.isNaN(parsed) || parsed < 0 || parsed > 100) {
+        showNotice('error', 'Final score must be a number between 0 and 100.');
+        return;
+      }
+      validScore = Math.round(parsed);
+    }
+
+    const updatedCert: CourseCertificate = {
+      ...editingCert,
+      studentName,
+      courseName,
+      batchName: editBatchName.trim() || undefined,
+      durationLabel: editDurationLabel.trim() || undefined,
+      completionDate,
+      instructorName,
+      directorName: editDirectorName.trim() || undefined,
+      finalScore: validScore,
+      gradeLabel: validScore !== undefined ? computeGradeLabel(validScore) : undefined,
+      templateStyle: editTemplateStyle,
+    };
+
+    onSaveCertificates((prev) =>
+      prev.map((c) =>
+        c.id === editingCert.id || c.certificateNumber === editingCert.certificateNumber
+          ? updatedCert
+          : c
+      )
+    );
+
+    if (
+      previewCert &&
+      (previewCert.id === editingCert.id ||
+        previewCert.certificateNumber === editingCert.certificateNumber)
+    ) {
+      setPreviewCert(updatedCert);
+      setPreviewStyle(editTemplateStyle);
+    }
+
+    syncPublicCertificateRecord(updatedCert);
+    setEditingCert(null);
+    showNotice('success', `Updated certificate ${updatedCert.certificateNumber}.`);
   };
 
   const filteredRegistry = useMemo(() => {
@@ -878,12 +970,12 @@ export const CertificateGenerator: React.FC<CertificateGeneratorProps> = ({
               </div>
             ) : (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-                {studentEval.earned.map(({ certificate }) => {
+                {studentEval.earned.map(({ certificate }, idx) => {
                   const isBusyPng = busyAction === `png-${certificate.certificateNumber}`;
                   const isBusyPdf = busyAction === `pdf-${certificate.certificateNumber}`;
                   return (
                     <div
-                      key={certificate.certificateNumber}
+                      key={`${certificate.id || certificate.certificateNumber}-${idx}`}
                       className="p-5 rounded-xl border border-slate-200 dark:border-white/10 bg-transparent flex flex-col justify-between gap-4"
                     >
                       <div className="space-y-3">
@@ -1244,9 +1336,9 @@ export const CertificateGenerator: React.FC<CertificateGeneratorProps> = ({
                       </td>
                     </tr>
                   ) : (
-                    filteredRegistry.map(({ certificate, isPersistedRecord }) => (
+                    filteredRegistry.map(({ certificate, isPersistedRecord }, idx) => (
                       <tr
-                        key={certificate.certificateNumber}
+                        key={`${certificate.id || certificate.certificateNumber}-${isPersistedRecord ? 'issued' : 'draft'}-${idx}`}
                         className="border-b border-slate-200/70 dark:border-white/10 text-xs hover:bg-slate-50/30 dark:hover:bg-white/[0.02] transition"
                       >
                         <td className="px-4 py-3.5">
@@ -1301,7 +1393,7 @@ export const CertificateGenerator: React.FC<CertificateGeneratorProps> = ({
                           )}
                         </td>
                         <td className="px-4 py-3.5 text-right">
-                          <div className="inline-flex items-center gap-1.5">
+                          <div className="inline-flex items-center gap-3">
                             {!isPersistedRecord ? (
                               <button
                                 type="button"
@@ -1317,44 +1409,48 @@ export const CertificateGenerator: React.FC<CertificateGeneratorProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => handleOpenPreview(certificate)}
-                                  className="p-1.5 rounded-md border border-slate-200 dark:border-white/10 text-slate-700 dark:text-zinc-200 hover:bg-slate-100/60 dark:hover:bg-white/10 cursor-pointer"
-                                  title="Preview & Customize"
+                                  className="text-[11px] font-semibold text-slate-700 dark:text-zinc-200 hover:text-slate-950 dark:hover:text-white hover:underline cursor-pointer whitespace-nowrap bg-transparent border-0 p-0"
+                                  title="Preview Certificate"
                                 >
-                                  <Eye className="w-3.5 h-3.5" />
+                                  View
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenEdit(certificate)}
+                                  className="text-[11px] font-semibold text-slate-700 dark:text-zinc-200 hover:text-slate-950 dark:hover:text-white hover:underline cursor-pointer whitespace-nowrap bg-transparent border-0 p-0"
+                                  title="Edit Certificate Details"
+                                >
+                                  Edit
                                 </button>
                                 <button
                                   type="button"
                                   disabled={Boolean(certificate.revoked)}
                                   onClick={() => handleDownloadPdf(certificate)}
-                                  className="p-1.5 rounded-md border border-slate-200 dark:border-white/10 text-slate-700 dark:text-zinc-200 hover:bg-slate-100/60 dark:hover:bg-white/10 cursor-pointer disabled:opacity-40"
+                                  className="text-[11px] font-semibold text-slate-700 dark:text-zinc-200 hover:text-slate-950 dark:hover:text-white hover:underline cursor-pointer disabled:opacity-40 whitespace-nowrap bg-transparent border-0 p-0"
                                   title="Download PDF"
                                 >
-                                  <FileText className="w-3.5 h-3.5" />
+                                  PDF
                                 </button>
                                 <button
                                   type="button"
                                   disabled={Boolean(certificate.revoked)}
                                   onClick={() => handleDownloadPng(certificate)}
-                                  className="p-1.5 rounded-md border border-slate-200 dark:border-white/10 text-slate-700 dark:text-zinc-200 hover:bg-slate-100/60 dark:hover:bg-white/10 cursor-pointer disabled:opacity-40"
+                                  className="text-[11px] font-semibold text-slate-700 dark:text-zinc-200 hover:text-slate-950 dark:hover:text-white hover:underline cursor-pointer disabled:opacity-40 whitespace-nowrap bg-transparent border-0 p-0"
                                   title="Download PNG"
                                 >
-                                  <Download className="w-3.5 h-3.5" />
+                                  PNG
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => handleToggleRevoke(certificate)}
-                                  className={`p-1.5 rounded-md border border-slate-200 dark:border-white/10 hover:bg-slate-100/60 dark:hover:bg-white/10 cursor-pointer ${
+                                  className={`text-[11px] font-semibold hover:underline cursor-pointer whitespace-nowrap bg-transparent border-0 p-0 ${
                                     certificate.revoked
                                       ? 'text-emerald-600 dark:text-emerald-400'
                                       : 'text-rose-600 dark:text-rose-400'
                                   }`}
                                   title={certificate.revoked ? 'Restore Certificate' : 'Revoke Certificate'}
                                 >
-                                  {certificate.revoked ? (
-                                    <RotateCcw className="w-3.5 h-3.5" />
-                                  ) : (
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                  )}
+                                  {certificate.revoked ? 'Restore' : 'Revoke'}
                                 </button>
                               </>
                             )}
@@ -1730,6 +1826,183 @@ export const CertificateGenerator: React.FC<CertificateGeneratorProps> = ({
                 </button>
               </div>
             </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Edit Certificate Modal */}
+      <AnimatePresence>
+        {editingCert && (
+          <motion.div
+            key="certificate-generator-edit-modal"
+            {...MODAL_BACKDROP_MOTION}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm overflow-y-auto"
+          >
+            <motion.form
+              onSubmit={handleSaveEdit}
+              {...MODAL_SPRING_MOTION}
+              className="bg-white dark:bg-[#0B0C10] rounded-2xl border border-slate-200 dark:border-white/10 shadow-2xl w-full max-w-2xl p-5 sm:p-7 space-y-5 relative max-h-[94vh] overflow-y-auto"
+            >
+              <div className="flex items-start justify-between gap-4 border-b border-slate-200/70 dark:border-white/10 pb-3">
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+                    Edit Certificate
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-zinc-400 font-mono tabular-nums mt-0.5">
+                    Credential ID: {editingCert.certificateNumber}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setEditingCert(null)}
+                  className="p-2 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition cursor-pointer"
+                  aria-label="Close Edit Dialog"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                <div className="space-y-1">
+                  <label className="font-semibold text-slate-700 dark:text-zinc-200 block">
+                    Student Name
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={editStudentName}
+                    onChange={(e) => setEditStudentName(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-[#121215] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-900/20 dark:focus:ring-white/20"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="font-semibold text-slate-700 dark:text-zinc-200 block">
+                    Course Name
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={editCourseName}
+                    onChange={(e) => setEditCourseName(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-[#121215] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-900/20 dark:focus:ring-white/20"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="font-semibold text-slate-700 dark:text-zinc-200 block">
+                    Cohort / Batch
+                  </label>
+                  <input
+                    type="text"
+                    value={editBatchName}
+                    onChange={(e) => setEditBatchName(e.target.value)}
+                    placeholder="e.g. Batch A"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-[#121215] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-900/20 dark:focus:ring-white/20"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="font-semibold text-slate-700 dark:text-zinc-200 block">
+                    Duration Label
+                  </label>
+                  <input
+                    type="text"
+                    value={editDurationLabel}
+                    onChange={(e) => setEditDurationLabel(e.target.value)}
+                    placeholder="e.g. 6 Months"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-[#121215] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-900/20 dark:focus:ring-white/20"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="font-semibold text-slate-700 dark:text-zinc-200 block">
+                    Completion Date
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={editCompletionDate}
+                    onChange={(e) => setEditCompletionDate(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-[#121215] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-900/20 dark:focus:ring-white/20"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="font-semibold text-slate-700 dark:text-zinc-200 block">
+                    Final Score (%) — Optional
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={editFinalScore}
+                    onChange={(e) => setEditFinalScore(e.target.value)}
+                    placeholder="0 - 100"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-[#121215] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-900/20 dark:focus:ring-white/20"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="font-semibold text-slate-700 dark:text-zinc-200 block">
+                    Instructor Name
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={editInstructorName}
+                    onChange={(e) => setEditInstructorName(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-[#121215] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-900/20 dark:focus:ring-white/20"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="font-semibold text-slate-700 dark:text-zinc-200 block">
+                    Director Name
+                  </label>
+                  <input
+                    type="text"
+                    value={editDirectorName}
+                    onChange={(e) => setEditDirectorName(e.target.value)}
+                    placeholder="e.g. Anik Baidya"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-[#121215] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-900/20 dark:focus:ring-white/20"
+                  />
+                </div>
+
+                <div className="sm:col-span-2 space-y-1">
+                  <label className="font-semibold text-slate-700 dark:text-zinc-200 block">
+                    Certificate Template Style
+                  </label>
+                  <select
+                    value={editTemplateStyle}
+                    onChange={(e) => setEditTemplateStyle(e.target.value as CertificateTemplateStyle)}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-[#121215] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-900/20 dark:focus:ring-white/20"
+                  >
+                    {(Object.keys(CERTIFICATE_PALETTES) as CertificateTemplateStyle[]).map((styleKey) => (
+                      <option key={styleKey} value={styleKey}>
+                        {CERTIFICATE_PALETTES[styleKey].label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-200/70 dark:border-white/10">
+                <button
+                  type="button"
+                  onClick={() => setEditingCert(null)}
+                  className="px-4 py-2 rounded-lg border border-slate-200 dark:border-white/15 text-xs font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-100/60 dark:hover:bg-white/5 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 text-xs font-bold cursor-pointer"
+                >
+                  Save Changes
+                </button>
+              </div>
+            </motion.form>
           </motion.div>
         )}
       </AnimatePresence>
