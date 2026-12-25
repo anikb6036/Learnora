@@ -66,7 +66,9 @@ export const RazorpayPayment: React.FC<RazorpayPaymentProps> = ({
   const activeCourse = paymentAccess.course || courses[0];
   const paymentMode = paymentAccess.paymentMode;
   const isMonthlyPlan = paymentMode === 'monthly';
-  const courseFee = activeCourse?.fee ?? paymentAccess.payableAmount ?? 9999;
+  const isAdmissionStep = paymentAccess.admissionFeeDue;
+  const baseCourseFee = paymentAccess.baseCourseFee;
+  const courseFee = paymentAccess.payableAmount ?? activeCourse?.fee ?? 9999;
   const courseName = activeCourse?.name || 'Classroom Academic Course';
   const isTrialExpired = paymentAccess.lockReason === 'trial-expired';
   const isMonthlyDue = paymentAccess.lockReason === 'monthly-due';
@@ -139,12 +141,20 @@ export const RazorpayPayment: React.FC<RazorpayPaymentProps> = ({
     // Push success notification
     const positiveNotif: AppNotification = {
       id: `pay-notif-${Date.now()}`,
-      title: isMonthlyPlan
-        ? `💳 Month ${currentCycle} Subscription Paid & Panel Unlocked!`
-        : '💳 Payment Captured & Verified Successfully!',
-      message: isMonthlyPlan
-        ? `Your monthly subscription payment of ${formatSalary(courseFee)} for Month ${currentCycle} has been verified under Transaction ID: ${paymentId}. Your student panel is now unlocked for this billing month.`
-        : `Your administrative registration fee of ${formatSalary(courseFee)} has been cataloged under Transaction ID: ${paymentId}. All class platforms, schedules, and analytics profiles are now active.`,
+      title: isAdmissionStep
+        ? 'Admission Fee Paid & Enrollment Confirmed!'
+        : isMonthlyPlan
+          ? `Month ${currentCycle} Subscription Paid & Panel Unlocked!`
+          : 'Payment Captured & Verified Successfully!',
+      message: isAdmissionStep
+        ? isMonthlyPlan
+          ? `Your one-time admission fee of ${formatSalary(courseFee)} is verified (Ref: ${paymentId}). Month 1 is now unlocked; your monthly fee of ${formatSalary(baseCourseFee)}/month begins next month.`
+          : baseCourseFee > 0
+            ? `Your one-time admission fee of ${formatSalary(courseFee)} is verified (Ref: ${paymentId}). Please complete the remaining course fee of ${formatSalary(baseCourseFee)} to unlock full access.`
+            : `Your one-time admission fee of ${formatSalary(courseFee)} is verified (Ref: ${paymentId}). Your learning portal is now active.`
+        : isMonthlyPlan
+          ? `Your monthly subscription payment of ${formatSalary(courseFee)} for Month ${currentCycle} has been verified under Transaction ID: ${paymentId}. Your student panel is now unlocked for this billing month.`
+          : `Your administrative registration fee of ${formatSalary(courseFee)} has been cataloged under Transaction ID: ${paymentId}. All class platforms, schedules, and analytics profiles are now active.`,
       timestamp: new Date().toISOString(),
       read: false,
       type: 'general',
@@ -192,9 +202,11 @@ export const RazorpayPayment: React.FC<RazorpayPaymentProps> = ({
         amount: orderData.amount,
         currency: orderData.currency || "INR",
         name: "Learnora",
-        description: isMonthlyPlan
-          ? `Monthly Payout (Month ${currentCycle}): ${courseName}`
-          : `One-Shot Enrollment Fee: ${courseName}`,
+        description: isAdmissionStep
+          ? `One-Time Admission Fee: ${courseName}`
+          : isMonthlyPlan
+            ? `Monthly Fee (Month ${currentCycle}): ${courseName}`
+            : `One-Shot Enrollment Fee: ${courseName}`,
         image: logoImage,
         order_id: orderData.orderId,
         handler: function (response: any) {
@@ -264,12 +276,20 @@ export const RazorpayPayment: React.FC<RazorpayPaymentProps> = ({
       // Push success notification
       const positiveNotif: AppNotification = {
         id: `pay-notif-${Date.now()}`,
-        title: isMonthlyPlan
-          ? `💳 Month ${currentCycle} Subscription Paid & Panel Unlocked!`
-          : '💳 Payment Captured & Verified Successfully!',
-        message: isMonthlyPlan
-          ? `Your monthly subscription payment of ${formatSalary(courseFee)} for Month ${currentCycle} has been verified under Transaction ID: ${generatedId}. Your student panel is now unlocked for this billing month.`
-          : `Your administrative registration fee of ${formatSalary(courseFee)} has been cataloged under Transaction ID: ${generatedId}. All class platforms, schedules, and analytics profiles are now active.`,
+        title: isAdmissionStep
+          ? 'Admission Fee Paid & Enrollment Confirmed!'
+          : isMonthlyPlan
+            ? `Month ${currentCycle} Subscription Paid & Panel Unlocked!`
+            : 'Payment Captured & Verified Successfully!',
+        message: isAdmissionStep
+          ? isMonthlyPlan
+            ? `Your one-time admission fee of ${formatSalary(courseFee)} is verified (Ref: ${generatedId}). Month 1 is now unlocked; your monthly fee of ${formatSalary(baseCourseFee)}/month begins next month.`
+            : baseCourseFee > 0
+              ? `Your one-time admission fee of ${formatSalary(courseFee)} is verified (Ref: ${generatedId}). Please complete the remaining course fee of ${formatSalary(baseCourseFee)} to unlock full access.`
+              : `Your one-time admission fee of ${formatSalary(courseFee)} is verified (Ref: ${generatedId}). Your learning portal is now active.`
+          : isMonthlyPlan
+            ? `Your monthly subscription payment of ${formatSalary(courseFee)} for Month ${currentCycle} has been verified under Transaction ID: ${generatedId}. Your student panel is now unlocked for this billing month.`
+            : `Your administrative registration fee of ${formatSalary(courseFee)} has been cataloged under Transaction ID: ${generatedId}. All class platforms, schedules, and analytics profiles are now active.`,
         timestamp: new Date().toISOString(),
         read: false,
         type: 'general',
@@ -300,10 +320,15 @@ export const RazorpayPayment: React.FC<RazorpayPaymentProps> = ({
                       <Lock className="w-3.5 h-3.5 animate-pulse" />
                       FREE TRIAL EXPIRED (GATEWAY LOCKED)
                     </div>
+                  ) : isAdmissionStep ? (
+                    <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-500/15 border border-amber-500/20 rounded-full text-[11px] font-bold text-amber-700 dark:text-amber-400 mb-3 tracking-wide">
+                      <Lock className="w-3.5 h-3.5" />
+                      STEP 1: ONE-TIME ADMISSION FEE DUE
+                    </div>
                   ) : isMonthlyDue ? (
                     <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-rose-500/15 border border-rose-500/20 rounded-full text-[11px] font-bold text-rose-600 dark:text-rose-400 mb-3 tracking-wide">
                       <Lock className="w-3.5 h-3.5 animate-pulse" />
-                      MONTHLY PAYOUT DUE — MONTH {currentCycle} (PANEL LOCKED)
+                      MONTHLY FEE DUE — MONTH {currentCycle} (PANEL LOCKED)
                     </div>
                   ) : (
                     <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-500/15 border border-amber-500/20 rounded-full text-[11px] font-bold text-amber-600 dark:text-amber-400 mb-3 tracking-wide">
@@ -321,13 +346,27 @@ export const RazorpayPayment: React.FC<RazorpayPaymentProps> = ({
                       <>
                         Your <strong className="text-red-500 font-semibold">{activeCourse?.trialDays}-day free trial period</strong> has completed and your learning portal access is now locked. To reactivate your classroom syllabus, live classes, assessments, and progress records, please settle your {isMonthlyPlan ? `Month ${currentCycle} monthly subscription` : 'one-shot enrollment dues'} securely via Razorpay.
                       </>
+                    ) : isAdmissionStep ? (
+                      isMonthlyPlan ? (
+                        <>
+                          Complete your one-time <strong className="text-slate-800 dark:text-zinc-200 font-semibold">Admission Fee ({formatSalary(courseFee)})</strong> to confirm enrollment and unlock your first month. Starting next month, your regular monthly tuition of <strong className="text-slate-800 dark:text-zinc-200 font-semibold">{formatSalary(baseCourseFee)}/month</strong> will apply.
+                        </>
+                      ) : baseCourseFee > 0 ? (
+                        <>
+                          Complete your one-time <strong className="text-slate-800 dark:text-zinc-200 font-semibold">Admission Fee ({formatSalary(courseFee)})</strong> first to register your seat. After admission, you will complete the remaining course fee of <strong className="text-slate-800 dark:text-zinc-200 font-semibold">{formatSalary(baseCourseFee)}</strong>.
+                        </>
+                      ) : (
+                        <>
+                          Complete your one-time <strong className="text-slate-800 dark:text-zinc-200 font-semibold">Admission Fee ({formatSalary(courseFee)})</strong> to unlock your classroom syllabus, live classes, and dashboard.
+                        </>
+                      )
                     ) : isMonthlyDue ? (
                       <>
                         Your monthly subscription cycle has ended{paymentAccess.nextPaymentDueDate ? ` (due ${paymentAccess.nextPaymentDueDate})` : ''}. Your student panel is locked until <strong className="text-slate-800 dark:text-zinc-200 font-semibold">Month {currentCycle}</strong> payment is completed. Pay securely below to immediately unlock your panel for the next month.
                       </>
                     ) : isMonthlyPlan ? (
                       <>
-                        This course follows a <strong className="text-slate-800 dark:text-zinc-200 font-semibold">Monthly Payout subscription</strong>. Complete your Month {currentCycle} payment below via Razorpay to unlock your student panel for the next 1 month.
+                        This course follows a <strong className="text-slate-800 dark:text-zinc-200 font-semibold">Monthly Fee plan</strong>. Complete your Month {currentCycle} payment below via Razorpay to unlock your student panel for the next 1 month.
                       </>
                     ) : (
                       "Welcome to the digital portal. This course uses a single-time One-Shot Payment. Pay once securely via Razorpay to permanently unlock your classroom syllabus, live classes, assignment pipeline, and reports."
@@ -354,7 +393,29 @@ export const RazorpayPayment: React.FC<RazorpayPaymentProps> = ({
                     <div>
                       <p className="text-slate-450 dark:text-zinc-500">Payment Mode</p>
                       <p className="font-extrabold text-slate-800 dark:text-zinc-200 mt-0.5">
-                        {isMonthlyPlan ? `Monthly Payout (Cycle ${currentCycle})` : 'One-Shot (Single Payment)'}
+                        {isAdmissionStep
+                          ? 'One-Time Admission Fee'
+                          : isMonthlyPlan
+                            ? `Monthly Fee (Month ${currentCycle})`
+                            : 'One-Shot (Single Payment)'}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-slate-450 dark:text-zinc-500">Admission Fee</p>
+                      <p className="font-extrabold text-slate-800 dark:text-zinc-200 mt-0.5">
+                        {paymentAccess.admissionFeeEnabled
+                          ? `${formatSalary(paymentAccess.admissionFee)} ${currentUser.admissionFeePaid ? '(Paid)' : '(One-time)'}`
+                          : 'Free'}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-slate-450 dark:text-zinc-500">
+                        {isMonthlyPlan ? 'Monthly Fee' : 'Course Fee'}
+                      </p>
+                      <p className="font-extrabold text-slate-800 dark:text-zinc-200 mt-0.5">
+                        {isMonthlyPlan
+                          ? `${formatSalary(baseCourseFee)} / month`
+                          : formatSalary(baseCourseFee)}
                       </p>
                     </div>
                   </div>
@@ -406,12 +467,28 @@ export const RazorpayPayment: React.FC<RazorpayPaymentProps> = ({
                 <div className="pt-4 border-t border-slate-150 dark:border-white/5 flex flex-col sm:flex-row items-center gap-4 justify-between">
                   <div className="text-left w-full sm:w-auto">
                     <p className="text-[11px] text-slate-450 dark:text-zinc-500 uppercase font-bold tracking-wider">
-                      {isMonthlyPlan ? `Month ${currentCycle} Payable` : 'One-Shot Amount Payable'}
+                      {isAdmissionStep
+                        ? 'One-Time Admission Fee'
+                        : isMonthlyPlan
+                          ? `Month ${currentCycle} Payable`
+                          : 'One-Shot Amount Payable'}
                     </p>
                     <p className="text-3xl font-extrabold text-indigo-600 dark:text-indigo-400 mt-0.5">
                       {formatSalary(courseFee)}
-                      {isMonthlyPlan && <span className="text-sm font-bold text-slate-500 dark:text-zinc-400 ml-1">/ month</span>}
+                      {isMonthlyPlan && !isAdmissionStep && (
+                        <span className="text-sm font-bold text-slate-500 dark:text-zinc-400 ml-1">/ month</span>
+                      )}
                     </p>
+                    {isAdmissionStep && isMonthlyPlan && (
+                      <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">
+                        Then {formatSalary(baseCourseFee)}/month from next month
+                      </p>
+                    )}
+                    {isAdmissionStep && !isMonthlyPlan && baseCourseFee > 0 && (
+                      <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">
+                        Remaining course fee: {formatSalary(baseCourseFee)}
+                      </p>
+                    )}
                   </div>
 
                   <button
@@ -427,7 +504,11 @@ export const RazorpayPayment: React.FC<RazorpayPaymentProps> = ({
                       </>
                     ) : (
                       <>
-                        {isMonthlyPlan ? `Pay Month ${currentCycle} via Razorpay` : 'Pay Fees via Razorpay'}
+                        {isAdmissionStep
+                          ? 'Pay Admission Fee'
+                          : isMonthlyPlan
+                            ? `Pay Month ${currentCycle} via Razorpay`
+                            : 'Pay Fees via Razorpay'}
                         <ArrowRight className="w-4 h-4" />
                       </>
                     )}
@@ -451,32 +532,69 @@ export const RazorpayPayment: React.FC<RazorpayPaymentProps> = ({
             <div className="md:col-span-5 space-y-6">
               <div className="bg-slate-550/5 dark:bg-zinc-950/20 border border-slate-200 dark:border-white/5 rounded-3xl p-6 shadow-xs relative">
                 <h3 className="text-base font-bold text-slate-900 dark:text-zinc-100 mb-4 pb-2 border-b border-slate-100 dark:border-white/5">
-                  {isMonthlyPlan ? `Month ${currentCycle} Order Overview` : 'Order Overview'}
+                  {isAdmissionStep
+                    ? 'Admission Fee Overview'
+                    : isMonthlyPlan
+                      ? `Month ${currentCycle} Order Overview`
+                      : 'Order Overview'}
                 </h3>
                 <div className="space-y-3.5 text-xs">
                   <div className="flex justify-between">
-                    <span className="text-slate-500">Billing Plan</span>
+                    <span className="text-slate-500">Billing Step</span>
                     <span className="font-bold text-slate-800 dark:text-zinc-200">
-                      {isMonthlyPlan ? 'Monthly Subscription' : 'One-Shot Payment'}
+                      {isAdmissionStep
+                        ? 'One-Time Admission Fee'
+                        : isMonthlyPlan
+                          ? `Monthly Fee (Month ${currentCycle})`
+                          : 'One-Shot Course Fee'}
                     </span>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-500">Course Base Tuition</span>
-                    <span className="font-semibold text-slate-800 dark:text-zinc-200">{formatSalary(courseFee * 0.846)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-500">Admissions Processing Fee</span>
-                    <span className="font-semibold text-slate-800 dark:text-zinc-200">{formatSalary(courseFee * 0.05)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-500">Integrated GST (18%)</span>
-                    <span className="font-semibold text-slate-800 dark:text-zinc-200">{formatSalary(courseFee * 0.104)}</span>
-                  </div>
+                  {isAdmissionStep ? (
+                    <>
+                      <div className="flex justify-between">
+                        <span className="text-slate-500">Admission Fee (Due Now)</span>
+                        <span className="font-semibold text-slate-800 dark:text-zinc-200">{formatSalary(courseFee)}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-slate-500">
+                          {isMonthlyPlan ? 'Next Stage (Monthly Fee)' : 'Remaining Course Fee'}
+                        </span>
+                        <span className="font-semibold text-slate-800 dark:text-zinc-200">
+                          {isMonthlyPlan
+                            ? `${formatSalary(baseCourseFee)}/mo`
+                            : baseCourseFee > 0
+                              ? formatSalary(baseCourseFee)
+                              : 'None'}
+                        </span>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="flex justify-between">
+                        <span className="text-slate-500">Admission Fee</span>
+                        <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                          {paymentAccess.admissionFeeEnabled
+                            ? currentUser.admissionFeePaid
+                              ? `${formatSalary(paymentAccess.admissionFee)} (Paid)`
+                              : formatSalary(paymentAccess.admissionFee)
+                            : 'Free'}
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-slate-500">Course Base Tuition</span>
+                        <span className="font-semibold text-slate-800 dark:text-zinc-200">{formatSalary(courseFee * 0.846)}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-slate-500">Integrated GST (18%)</span>
+                        <span className="font-semibold text-slate-800 dark:text-zinc-200">{formatSalary(courseFee * 0.154)}</span>
+                      </div>
+                    </>
+                  )}
                   
                   <div className="pt-3 border-t border-dashed border-slate-200 dark:border-white/10 flex justify-between text-sm">
                     <span className="font-bold text-slate-950 dark:text-white">Aggregate Outstanding</span>
                     <span className="font-extrabold text-indigo-600 dark:text-indigo-400">
-                      {formatSalary(courseFee)}{isMonthlyPlan ? '/mo' : ''}
+                      {formatSalary(courseFee)}{isMonthlyPlan && !isAdmissionStep ? '/mo' : ''}
                     </span>
                   </div>
                 </div>
@@ -505,9 +623,13 @@ export const RazorpayPayment: React.FC<RazorpayPaymentProps> = ({
                   <div className="flex items-center gap-2.5">
                     <div className="w-1.5 h-1.5 rounded-full bg-slate-355 dark:bg-zinc-650" />
                     <p className="text-[10.5px] text-slate-450 dark:text-zinc-500 leading-tight">
-                      {isMonthlyPlan
-                        ? 'Unlocks your student panel immediately for 1 month until the next billing cycle.'
-                        : 'On successful verification, access classes permanently.'}
+                      {isAdmissionStep
+                        ? isMonthlyPlan
+                          ? `Admission confirmed! Month 1 unlocks immediately and your monthly fee (${formatSalary(baseCourseFee)}/mo) starts next month.`
+                          : 'Your one-time admission fee is credited separately from the course fee.'
+                        : isMonthlyPlan
+                          ? 'Unlocks your student panel immediately for 1 month until the next billing cycle.'
+                          : 'On successful verification, access classes permanently.'}
                     </p>
                   </div>
                   <div className="flex items-center gap-2.5">
@@ -546,9 +668,17 @@ export const RazorpayPayment: React.FC<RazorpayPaymentProps> = ({
               <span className="text-[10px] font-bold px-2.5 py-1 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 rounded-md uppercase tracking-wide">
                 Razorpay Verified Clean
               </span>
-              <h2 className="text-2xl font-black text-slate-900 dark:text-white mt-1">Enrollment Fee Settled!</h2>
+              <h2 className="text-2xl font-black text-slate-900 dark:text-white mt-1">
+                {isAdmissionStep ? 'Admission Fee Settled!' : 'Enrollment Fee Settled!'}
+              </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed max-w-sm mx-auto">
-                Thank you! Your payment order has been cataloged. Your complete curriculum pathways and dashboard metrics are now activated.
+                {isAdmissionStep
+                  ? isMonthlyPlan
+                    ? `Your admission is confirmed and Month 1 is now active. Your monthly tuition (${formatSalary(baseCourseFee)}/mo) will begin next month.`
+                    : baseCourseFee > 0
+                      ? `Your one-time admission fee is recorded. Please complete the remaining course fee (${formatSalary(baseCourseFee)}) when ready to unlock full access.`
+                      : 'Thank you! Your admission is confirmed and your dashboard is now active.'
+                  : 'Thank you! Your payment order has been cataloged. Your complete curriculum pathways and dashboard metrics are now activated.'}
               </p>
             </div>
 

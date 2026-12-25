@@ -48,7 +48,8 @@ service cloud.firestore {
         'db-certificate-verify-logs',
         'db-backups',
         'db-users',
-        'db-registration-requests'
+        'db-registration-requests',
+        'db-whatsapp-config'
       ];
     }
 

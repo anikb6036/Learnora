@@ -41,6 +41,10 @@ export interface UserAccount {
   paymentId?: string; // Razorpay transaction ref ID
   paymentDate?: string; // Razorpay payment date
   paidAmount?: number; // Razorpay paid amount in INR
+  admissionFeePaid?: boolean; // Whether one-time admission fee has been settled
+  admissionFeePaidAmount?: number; // Amount paid for admission fee in INR
+  admissionFeePaidDate?: string; // YYYY-MM-DD when admission fee was paid
+  admissionFeePaymentId?: string; // Transaction ref for admission fee
   nextPaymentDueDate?: string; // YYYY-MM-DD when next monthly payout is due
   paidMonths?: number[]; // Paid cycle numbers for monthly subscription courses
   monthlyPaymentHistory?: {
@@ -214,6 +218,8 @@ export interface Course {
   durationMonths?: number;
   durationUnit?: 'months' | 'weeks';
   fee?: number; // Course enrollment fee in INR (or monthly fee when paymentMode === 'monthly')
+  admissionFeeEnabled?: boolean; // true = paid separate admission fee, false/undefined = free admission
+  admissionFee?: number; // One-time admission fee charged at enrollment when admissionFeeEnabled is true
   paymentMode?: PaymentMode; // 'one-shot' single-time payment or 'monthly' recurring subscription
   imageUrl?: string; // Optional cover image URL or Base64 string
   roadmap?: {
@@ -236,6 +242,8 @@ export interface MasterCourse {
   id: string;
   name: string;
   fee?: number;
+  admissionFeeEnabled?: boolean; // Default admission fee toggle (free vs paid) for batches from this blueprint
+  admissionFee?: number; // Default one-time admission fee in INR
   paymentMode?: PaymentMode; // Default payment mode for batches published from this blueprint
   durationMonths?: number;
   durationUnit?: 'months' | 'weeks';
@@ -552,3 +560,27 @@ export interface CertificateVerifyLogEntry {
   verifiedAt: string;
   verifierLabel: string;
 }
+
+export interface WhatsAppReminderConfig {
+  enabled: boolean;
+  leadMinutes: number;
+  includeMeetingLink: boolean;
+  defaultCountryCode: string;
+  messageTemplate: string;
+  updatedAt?: string;
+}
+
+export interface WhatsAppDeliveryLog {
+  id: string;
+  classId: string;
+  classTitle: string;
+  studentId?: string;
+  studentName: string;
+  phone: string;
+  status: 'sent' | 'failed' | 'skipped';
+  mode: 'manual' | 'automated' | 'test';
+  twilioSid?: string;
+  error?: string;
+  sentAt: string;
+}
+

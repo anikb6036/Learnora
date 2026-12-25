@@ -410,13 +410,28 @@ export default function CourseDetailsPage({ courseId, courses, users = [], onBac
                 </div>
                 <p className="text-[11px] text-slate-500 dark:text-zinc-400 pt-1">
                   {selectedCourse.paymentMode === 'monthly'
-                    ? 'Billed monthly — student panel unlocks each month after subscription payment.'
-                    : 'Includes full LMS portal access, live classes, exams, & certificate.'}
+                    ? selectedCourse.admissionFeeEnabled && (selectedCourse.admissionFee || 0) > 0
+                      ? `Admit with a one-time ₹${Number(selectedCourse.admissionFee).toLocaleString('en-IN')} admission fee, then pay monthly from month 2.`
+                      : 'Free admission — billed monthly as you study.'
+                    : selectedCourse.admissionFeeEnabled && (selectedCourse.admissionFee || 0) > 0
+                      ? `Includes a separate one-time ₹${Number(selectedCourse.admissionFee).toLocaleString('en-IN')} admission fee at joining.`
+                      : 'Includes full LMS portal access, live classes, exams, & certificate.'}
                 </p>
               </div>
 
               {/* Details List */}
               <div className="space-y-3.5 text-xs text-slate-700 dark:text-zinc-300 font-medium">
+                <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-zinc-800">
+                  <span className="flex items-center gap-2 text-slate-500 dark:text-zinc-400">
+                    <ShieldCheck className="w-4 h-4 text-black dark:text-white" /> Admission Fee
+                  </span>
+                  <span className="font-bold text-slate-900 dark:text-white">
+                    {selectedCourse.admissionFeeEnabled && (selectedCourse.admissionFee || 0) > 0
+                      ? `₹${Number(selectedCourse.admissionFee).toLocaleString('en-IN')} (One-time)`
+                      : 'Free'}
+                  </span>
+                </div>
+
                 <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-zinc-800">
                   <span className="flex items-center gap-2 text-slate-500 dark:text-zinc-400">
                     <Clock className="w-4 h-4 text-black dark:text-white" /> Duration

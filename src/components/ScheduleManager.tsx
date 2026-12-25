@@ -5,7 +5,7 @@
 
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { UserAccount, ClassSchedule, StudentBatch, Course, MasterCourse, ProgressRecord, PaymentMode, AdmissionExamConfig, CourseLevel } from '../types';
+import { UserAccount, ClassSchedule, StudentBatch, Course, MasterCourse, ProgressRecord, PaymentMode, AdmissionExamConfig, CourseLevel, WhatsAppReminderConfig } from '../types';
 import { Calendar, Clock, MapPin, Users, Plus, CheckCircle, Ban, Filter, Search, User, Trash2, GraduationCap, Sparkles, Pencil, Download, BookOpen, GitBranch, GitCommit, X, Image as ImageIcon, Upload, Video, ExternalLink, Settings, CreditCard, Repeat, FileText, Award, ShieldCheck, Check, UserCheck, ChevronDown } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { MODAL_BACKDROP_MOTION, MODAL_SPRING_MOTION } from '../utils/modalMotion';
@@ -14,6 +14,8 @@ import GoogleSignInButton from './GoogleSignInButton';
 import ClassNotesModal from './ClassNotesModal';
 import AdmissionExamBuilderModal from './AdmissionExamBuilderModal';
 import CoursePrerequisiteEditor from './CoursePrerequisiteEditor';
+import WhatsAppRemindersPanel from './WhatsAppRemindersPanel';
+import { DEFAULT_WHATSAPP_CONFIG } from '../utils/whatsappReminder';
 import { createMeetSpace, getMeetAccessToken, signInWithGoogleMeet, MeetAccessType } from '../googleMeet';
 import { isCourseAssignedToInstructor, isScheduleDateOnOrAfterJoinedDate, isScheduleVisibleToInstructor } from '../utils/courseAccess';
 
@@ -50,6 +52,8 @@ interface ScheduleManagerProps {
   setEditingCourse?: (val: Course | null) => void;
   onJoinClassroom?: (cl: ClassSchedule) => void;
   onInspectGoogleMeet?: (target: string) => void;
+  whatsappConfig?: WhatsAppReminderConfig;
+  onUpdateWhatsappConfig?: (next: WhatsAppReminderConfig) => void;
 }
 
 const getSubjectIconObj = (subject?: string) => {
@@ -150,8 +154,22 @@ export default function ScheduleManager({
   setEditingCourse: propsSetEditingCourse,
   onJoinClassroom,
   onInspectGoogleMeet,
+  whatsappConfig: propsWhatsappConfig,
+  onUpdateWhatsappConfig,
 }: ScheduleManagerProps) {
   const isAdminOrSubAdmin = ['admin', 'sub-admin'].includes(currentUser.role);
+  const [localWhatsappConfig, setLocalWhatsappConfig] = useState<WhatsAppReminderConfig>(DEFAULT_WHATSAPP_CONFIG);
+  const activeWhatsappConfig = propsWhatsappConfig || localWhatsappConfig;
+  const handleSaveWhatsappConfig = (next: WhatsAppReminderConfig) => {
+    if (onUpdateWhatsappConfig) {
+      onUpdateWhatsappConfig(next);
+    } else {
+      setLocalWhatsappConfig(next);
+    }
+  };
+  const [showWhatsAppPanel, setShowWhatsAppPanel] = useState(false);
+  const [whatsAppInitialTab, setWhatsAppInitialTab] = useState<'settings' | 'send' | 'logs'>('settings');
+  const [whatsAppTargetClassId, setWhatsAppTargetClassId] = useState<string | null>(null);
   const visibleDashboardCourses = React.useMemo(
     () =>
       currentUser.role === 'instructor'
@@ -252,6 +270,8 @@ export default function ScheduleManager({
   const [newCourseAdmissionLastDate, setNewCourseAdmissionLastDate] = useState('2026-06-14');
   const [newCourseBatchNumber, setNewCourseBatchNumber] = useState('');
   const [newCourseFee, setNewCourseFee] = useState('14999');
+  const [newCourseAdmissionFeeEnabled, setNewCourseAdmissionFeeEnabled] = useState(false);
+  const [newCourseAdmissionFee, setNewCourseAdmissionFee] = useState('0');
   const [newCoursePaymentMode, setNewCoursePaymentMode] = useState<PaymentMode>('one-shot');
   const [newCourseImageUrl, setNewCourseImageUrl] = useState('');
   const [newCourseTrialEnabled, setNewCourseTrialEnabled] = useState(false);
@@ -278,6 +298,8 @@ export default function ScheduleManager({
   const [newMasterDurationUnit, setNewMasterDurationUnit] = useState<'months' | 'weeks'>('months');
   const [newMasterDesc, setNewMasterDesc] = useState('');
   const [newMasterFee, setNewMasterFee] = useState('14999');
+  const [newMasterAdmissionFeeEnabled, setNewMasterAdmissionFeeEnabled] = useState(false);
+  const [newMasterAdmissionFee, setNewMasterAdmissionFee] = useState('0');
   const [newMasterPaymentMode, setNewMasterPaymentMode] = useState<PaymentMode>('one-shot');
   const [newMasterTrialEnabled, setNewMasterTrialEnabled] = useState(false);
   const [newMasterTrialDays, setNewMasterTrialDays] = useState('7');
@@ -296,7 +318,11 @@ export default function ScheduleManager({
   const [selectedMasterId, setSelectedMasterId] = useState('');
   const [customBatchName, setCustomBatchName] = useState('');
   const [publishFee, setPublishFee] = useState('14999');
+  const [publishAdmissionFeeEnabled, setPublishAdmissionFeeEnabled] = useState(false);
+  const [publishAdmissionFee, setPublishAdmissionFee] = useState('0');
   const [publishPaymentMode, setPublishPaymentMode] = useState<PaymentMode>('one-shot');
+  const [showPublishAdmissionModal, setShowPublishAdmissionModal] = useState(false);
+  const [modalAdmissionError, setModalAdmissionError] = useState('');
   const [publishTrialEnabled, setPublishTrialEnabled] = useState(false);
   const [publishTrialDays, setPublishTrialDays] = useState('7');
   const [publishRequiresExam, setPublishRequiresExam] = useState(true);
@@ -334,6 +360,9 @@ export default function ScheduleManager({
         if (matched.fee !== undefined) {
           setPublishFee(String(matched.fee));
         }
+        const hasAdmFee = Boolean(matched.admissionFeeEnabled && (matched.admissionFee || 0) > 0);
+        setPublishAdmissionFeeEnabled(hasAdmFee);
+        setPublishAdmissionFee(hasAdmFee ? String(matched.admissionFee) : '0');
         if (matched.trialDays) {
           setPublishTrialEnabled(true);
           setPublishTrialDays(String(matched.trialDays));
@@ -362,6 +391,8 @@ export default function ScheduleManager({
     } else {
       setPublishImageUrl('');
       setPublishPaymentMode('one-shot');
+      setPublishAdmissionFeeEnabled(false);
+      setPublishAdmissionFee('0');
       setPublishTrialEnabled(false);
       setPublishTrialDays('7');
       setPublishRequiresExam(true);
@@ -819,6 +850,8 @@ export default function ScheduleManager({
           durationUnit: newCourseDurationUnit,
           roadmap: roadmapDetails,
           fee: finalFee,
+          admissionFeeEnabled: newCourseAdmissionFeeEnabled && Number(newCourseAdmissionFee) > 0,
+          admissionFee: newCourseAdmissionFeeEnabled && Number(newCourseAdmissionFee) > 0 ? Math.round(Number(newCourseAdmissionFee)) : 0,
           paymentMode: newCoursePaymentMode,
           imageUrl: newCourseImageUrl || undefined,
           trialDays: finalTrialDays,
@@ -849,6 +882,8 @@ export default function ScheduleManager({
           durationUnit: newCourseDurationUnit,
           roadmap: roadmapDetails,
           fee: finalFee,
+          admissionFeeEnabled: newCourseAdmissionFeeEnabled && Number(newCourseAdmissionFee) > 0,
+          admissionFee: newCourseAdmissionFeeEnabled && Number(newCourseAdmissionFee) > 0 ? Math.round(Number(newCourseAdmissionFee)) : 0,
           paymentMode: newCoursePaymentMode,
           imageUrl: newCourseImageUrl || undefined,
           trialDays: finalTrialDays,
@@ -868,6 +903,8 @@ export default function ScheduleManager({
     setNewCourseWeeks('');
     setNewCourseDesc('');
     setNewCourseFee('14999');
+    setNewCourseAdmissionFeeEnabled(false);
+    setNewCourseAdmissionFee('0');
     setNewCoursePaymentMode('one-shot');
     setNewCourseStatus('upcoming');
     setNewCoursePublishDate('2026-06-15');
@@ -905,6 +942,8 @@ export default function ScheduleManager({
     );
     setRoadmapDetails(course.roadmap || []);
     setNewCourseFee(course.fee ? String(course.fee) : '14999');
+    setNewCourseAdmissionFeeEnabled(Boolean(course.admissionFeeEnabled && (course.admissionFee || 0) > 0));
+    setNewCourseAdmissionFee(course.admissionFee ? String(course.admissionFee) : '0');
     setNewCoursePaymentMode(course.paymentMode || 'one-shot');
     setNewCourseImageUrl(course.imageUrl || '');
     setNewCourseTrialEnabled(!!course.trialDays);
@@ -930,6 +969,8 @@ export default function ScheduleManager({
     setNewCourseWeeks('');
     setNewCourseDesc('');
     setNewCourseFee('14999');
+    setNewCourseAdmissionFeeEnabled(false);
+    setNewCourseAdmissionFee('0');
     setNewCoursePaymentMode('one-shot');
     setNewCourseStatus('upcoming');
     setNewCoursePublishDate('2026-06-15');
@@ -968,6 +1009,8 @@ export default function ScheduleManager({
           description: newMasterDesc.trim() || undefined,
           roadmap: masterRoadmap,
           fee: finalMasterFee,
+          admissionFeeEnabled: newMasterAdmissionFeeEnabled && Number(newMasterAdmissionFee) > 0,
+          admissionFee: newMasterAdmissionFeeEnabled && Number(newMasterAdmissionFee) > 0 ? Math.round(Number(newMasterAdmissionFee)) : 0,
           paymentMode: newMasterPaymentMode,
           trialDays: finalTrialDays,
           requiresAdmissionExam: newMasterRequiresExam,
@@ -991,6 +1034,8 @@ export default function ScheduleManager({
           description: newMasterDesc.trim() || undefined,
           roadmap: masterRoadmap,
           fee: finalMasterFee,
+          admissionFeeEnabled: newMasterAdmissionFeeEnabled && Number(newMasterAdmissionFee) > 0,
+          admissionFee: newMasterAdmissionFeeEnabled && Number(newMasterAdmissionFee) > 0 ? Math.round(Number(newMasterAdmissionFee)) : 0,
           paymentMode: newMasterPaymentMode,
           trialDays: finalTrialDays,
           requiresAdmissionExam: newMasterRequiresExam,
@@ -1010,6 +1055,8 @@ export default function ScheduleManager({
     setNewMasterDurationUnit('months');
     setNewMasterDesc('');
     setNewMasterFee('14999');
+    setNewMasterAdmissionFeeEnabled(false);
+    setNewMasterAdmissionFee('0');
     setNewMasterPaymentMode('one-shot');
     setNewMasterTrialEnabled(false);
     setNewMasterTrialDays('7');
@@ -1032,6 +1079,8 @@ export default function ScheduleManager({
     setNewMasterDesc(master.description || '');
     setMasterRoadmap(master.roadmap || []);
     setNewMasterFee(master.fee ? String(master.fee) : '14999');
+    setNewMasterAdmissionFeeEnabled(Boolean(master.admissionFeeEnabled && (master.admissionFee || 0) > 0));
+    setNewMasterAdmissionFee(master.admissionFee ? String(master.admissionFee) : '0');
     setNewMasterPaymentMode(master.paymentMode || 'one-shot');
     setNewMasterTrialEnabled(!!master.trialDays);
     setNewMasterTrialDays(master.trialDays ? String(master.trialDays) : '7');
@@ -1058,6 +1107,8 @@ export default function ScheduleManager({
     setNewMasterDurationUnit('months');
     setNewMasterDesc('');
     setNewMasterFee('14999');
+    setNewMasterAdmissionFeeEnabled(false);
+    setNewMasterAdmissionFee('0');
     setNewMasterPaymentMode('one-shot');
     setNewMasterTrialEnabled(false);
     setNewMasterTrialDays('7');
@@ -1074,14 +1125,25 @@ export default function ScheduleManager({
   const handlePublishBatchFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedMasterId) return;
+    setModalAdmissionError('');
+    setShowPublishAdmissionModal(true);
+  };
+
+  const executePublishBatch = (admEnabled: boolean, admAmountInput: string) => {
+    if (!selectedMasterId) return;
 
     const matchedMaster = visibleDashboardMasters.find(m => m.id === selectedMasterId) || masterCourses.find(m => m.id === selectedMasterId);
     if (!matchedMaster) return;
 
     const parsedPublishFee = Number(publishFee);
     const finalPublishFee = Number.isFinite(parsedPublishFee) && parsedPublishFee >= 0
-      ? parsedPublishFee
+      ? Math.round(parsedPublishFee)
       : (matchedMaster.fee || 14999);
+    const parsedAdmFee = Number(admAmountInput);
+    const finalAdmissionFee = admEnabled && Number.isFinite(parsedAdmFee) && parsedAdmFee > 0
+      ? Math.round(parsedAdmFee)
+      : 0;
+    const finalAdmissionFeeEnabled = finalAdmissionFee > 0;
     const finalTrialDays = publishTrialEnabled ? parseInt(publishTrialDays) || 7 : undefined;
     const writtenBatch = customBatchName.trim() || `stb_00${courses.length + 1}`;
     
@@ -1107,6 +1169,8 @@ export default function ScheduleManager({
         admissionLastDate: publishAdmissionLastDate,
         roadmap: matchedMaster.roadmap,
         fee: finalPublishFee,
+        admissionFeeEnabled: finalAdmissionFeeEnabled,
+        admissionFee: finalAdmissionFee,
         paymentMode: publishPaymentMode,
         imageUrl: publishImageUrl || matchedMaster.imageUrl,
         trialDays: finalTrialDays,
@@ -1121,10 +1185,14 @@ export default function ScheduleManager({
       });
     }
 
+    setShowPublishAdmissionModal(false);
+    setModalAdmissionError('');
     setSelectedMasterId('');
     setCustomBatchName('');
     setPublishStatus('upcoming');
     setPublishFee('14999');
+    setPublishAdmissionFeeEnabled(false);
+    setPublishAdmissionFee('0');
     setPublishPaymentMode('one-shot');
     setPublishTrialEnabled(false);
     setPublishTrialDays('7');
@@ -1373,6 +1441,103 @@ export default function ScheduleManager({
                     </select>
                   </div>
 
+                  {/* Separate Admission Fee section */}
+                  <div className="col-span-2 border-t border-slate-100 dark:border-white/5 pt-3.5 mt-0.5 space-y-2.5">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <label className="text-xs font-bold text-slate-700 dark:text-zinc-300">Admission Fee</label>
+                      <span className="text-[11px] text-slate-500 dark:text-zinc-400">
+                        Separate from {newCoursePaymentMode === 'monthly' ? 'monthly tuition' : 'course fee'}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setNewCourseAdmissionFeeEnabled(false);
+                          setNewCourseAdmissionFee('0');
+                        }}
+                        className={`p-2.5 rounded-lg border text-left transition cursor-pointer flex items-start gap-2.5 ${
+                          !newCourseAdmissionFeeEnabled
+                            ? 'border-slate-900 dark:border-white bg-[#F7F6F2] dark:bg-white/[0.06]'
+                            : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#050507] hover:border-slate-300 dark:hover:border-white/20'
+                        }`}
+                      >
+                        <span
+                          className={`mt-0.5 w-3.5 h-3.5 rounded-full border shrink-0 flex items-center justify-center ${
+                            !newCourseAdmissionFeeEnabled
+                              ? 'border-slate-900 dark:border-white'
+                              : 'border-slate-300 dark:border-zinc-600'
+                          }`}
+                        >
+                          {!newCourseAdmissionFeeEnabled && (
+                            <span className="w-1.5 h-1.5 rounded-full bg-slate-900 dark:bg-white" />
+                          )}
+                        </span>
+                        <div>
+                          <span className="text-xs font-semibold text-slate-900 dark:text-white block">Free admission</span>
+                          <span className="text-[10.5px] text-slate-500 dark:text-zinc-400 block mt-0.5">
+                            No joining fee; students start directly on the {newCoursePaymentMode === 'monthly' ? 'monthly fee' : 'course fee'}.
+                          </span>
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setNewCourseAdmissionFeeEnabled(true);
+                          if (!newCourseAdmissionFee || Number(newCourseAdmissionFee) <= 0) {
+                            setNewCourseAdmissionFee('500');
+                          }
+                        }}
+                        className={`p-2.5 rounded-lg border text-left transition cursor-pointer flex items-start gap-2.5 ${
+                          newCourseAdmissionFeeEnabled
+                            ? 'border-[#5D1E21] dark:border-rose-400 bg-[#F7F6F2] dark:bg-white/[0.06]'
+                            : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#050507] hover:border-slate-300 dark:hover:border-white/20'
+                        }`}
+                      >
+                        <span
+                          className={`mt-0.5 w-3.5 h-3.5 rounded-full border shrink-0 flex items-center justify-center ${
+                            newCourseAdmissionFeeEnabled
+                              ? 'border-[#5D1E21] dark:border-rose-400'
+                              : 'border-slate-300 dark:border-zinc-600'
+                          }`}
+                        >
+                          {newCourseAdmissionFeeEnabled && (
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#5D1E21] dark:bg-rose-400" />
+                          )}
+                        </span>
+                        <div>
+                          <span className="text-xs font-semibold text-slate-900 dark:text-white block">Add admission fee</span>
+                          <span className="text-[10.5px] text-slate-500 dark:text-zinc-400 block mt-0.5">
+                            One-time joining fee paid first, then {newCoursePaymentMode === 'monthly' ? 'monthly fee from month 2' : 'remaining course fee'}.
+                          </span>
+                        </div>
+                      </button>
+                    </div>
+
+                    {newCourseAdmissionFeeEnabled && (
+                      <div className="pt-1 space-y-1">
+                        <label className="text-xs font-semibold text-slate-600 dark:text-zinc-400 block">
+                          One-time admission fee (INR)
+                        </label>
+                        <input
+                          type="number"
+                          min="1"
+                          required
+                          value={newCourseAdmissionFee}
+                          onChange={e => setNewCourseAdmissionFee(e.target.value)}
+                          placeholder="e.g. 500"
+                          className="w-full sm:w-56 px-3 py-2 text-sm border border-slate-300 dark:border-white/15 rounded-md bg-white dark:bg-[#050507] text-slate-900 dark:text-white font-semibold focus:outline-none focus:ring-1 focus:ring-[#5D1E21]/40"
+                        />
+                        <p className="text-[11px] text-slate-500 dark:text-zinc-400">
+                          {newCoursePaymentMode === 'monthly'
+                            ? `Students pay ₹${Number(newCourseAdmissionFee || 0).toLocaleString('en-IN')} at admission, then ₹${Number(newCourseFee || 0).toLocaleString('en-IN')}/month starting next month.`
+                            : `Students pay ₹${Number(newCourseAdmissionFee || 0).toLocaleString('en-IN')} at admission, separate from the ₹${Number(newCourseFee || 0).toLocaleString('en-IN')} course fee.`}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
                   <div className="space-y-1.5 col-span-1">
                     <label className="text-xs font-bold text-slate-500 dark:text-zinc-400">Course Start Date</label>
                     <input
@@ -1395,7 +1560,7 @@ export default function ScheduleManager({
                     />
                   </div>
 
-                  <div className="col-span-1 sm:col-span-2 md:col-span-3 border-t border-slate-100 dark:border-white/5 pt-3 mt-1 space-y-3">
+                  <div className="col-span-2 border-t border-slate-100 dark:border-white/5 pt-3 mt-1 space-y-3">
                     <div className="flex items-center gap-2">
                       <input
                         id="newCourseTrialEnabled"
@@ -1718,7 +1883,7 @@ export default function ScheduleManager({
                 : 'Manage class workflows, coordinate instructor sessions, and review past sessions.'}
             </p>
           </div>
-          {showCourseDashboard && (
+          {showCourseDashboard ? (
             <button
               type="button"
               onClick={() => {
@@ -1730,10 +1895,33 @@ export default function ScheduleManager({
             >
               Close publisher
             </button>
-          )}
+          ) : !showAddForm && ['admin', 'sub-admin', 'instructor'].includes(currentUser.role) ? (
+            <button
+              type="button"
+              onClick={() => {
+                setWhatsAppInitialTab('settings');
+                setWhatsAppTargetClassId(null);
+                setShowWhatsAppPanel((prev) => !prev);
+              }}
+              className="text-[13px] font-medium text-[#5D1E21] dark:text-zinc-200 hover:underline cursor-pointer whitespace-nowrap self-start sm:self-center"
+            >
+              {showWhatsAppPanel ? 'Hide WhatsApp reminders' : 'WhatsApp reminders'}
+            </button>
+          ) : null}
         </div>
 
         <div className="p-6">
+        {showWhatsAppPanel && !showCourseDashboard && !showAddForm && ['admin', 'sub-admin', 'instructor'].includes(currentUser.role) && (
+          <WhatsAppRemindersPanel
+            schedules={schedules}
+            students={students}
+            config={activeWhatsappConfig}
+            onSaveConfig={handleSaveWhatsappConfig}
+            initialTab={whatsAppInitialTab}
+            initialClassId={whatsAppTargetClassId}
+            onClose={() => setShowWhatsAppPanel(false)}
+          />
+        )}
         {/* Dynamic Courses Publish Dashboard */}
         <AnimatePresence>
           {showCourseDashboard && (['admin', 'sub-admin'].includes(currentUser.role) || (currentUser.role === 'instructor' && currentUser.canPublishCourses !== false)) && (
@@ -1965,6 +2153,88 @@ export default function ScheduleManager({
                                 </p>
                               </button>
                             </div>
+                          </div>
+
+                          {/* Default Admission Fee (Separate from Monthly / Course Fee) */}
+                          <div className="sm:col-span-2 border-t border-slate-200 dark:border-white/10 pt-4 space-y-2.5">
+                            <label className="text-[13px] font-semibold text-slate-800 dark:text-zinc-200 block">
+                              Admission fee
+                            </label>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                              <button
+                                type="button"
+                                onClick={() => setNewMasterAdmissionFeeEnabled(false)}
+                                className={`p-3.5 rounded-md border text-left transition-colors cursor-pointer ${
+                                  !newMasterAdmissionFeeEnabled
+                                    ? 'border-slate-900 dark:border-white bg-[#F7F6F2] dark:bg-white/[0.04]'
+                                    : 'border-slate-300 dark:border-white/15 bg-white dark:bg-transparent hover:bg-slate-50 dark:hover:bg-white/[0.02]'
+                                }`}
+                              >
+                                <div className="flex items-center gap-2 text-[13px] font-semibold text-slate-900 dark:text-white">
+                                  <span
+                                    aria-hidden="true"
+                                    className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center shrink-0 ${
+                                      !newMasterAdmissionFeeEnabled
+                                        ? 'border-slate-900 dark:border-white'
+                                        : 'border-slate-400 dark:border-zinc-500'
+                                    }`}
+                                  >
+                                    {!newMasterAdmissionFeeEnabled && (
+                                      <span className="w-2 h-2 rounded-full bg-slate-900 dark:bg-white" />
+                                    )}
+                                  </span>
+                                  Free admission
+                                </div>
+                                <p className="text-[12px] text-slate-600 dark:text-zinc-400 mt-1 pl-5 leading-snug">
+                                  No upfront admission fee when students join.
+                                </p>
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => setNewMasterAdmissionFeeEnabled(true)}
+                                className={`p-3.5 rounded-md border text-left transition-colors cursor-pointer ${
+                                  newMasterAdmissionFeeEnabled
+                                    ? 'border-slate-900 dark:border-white bg-[#F7F6F2] dark:bg-white/[0.04]'
+                                    : 'border-slate-300 dark:border-white/15 bg-white dark:bg-transparent hover:bg-slate-50 dark:hover:bg-white/[0.02]'
+                                }`}
+                              >
+                                <div className="flex items-center gap-2 text-[13px] font-semibold text-slate-900 dark:text-white">
+                                  <span
+                                    aria-hidden="true"
+                                    className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center shrink-0 ${
+                                      newMasterAdmissionFeeEnabled
+                                        ? 'border-slate-900 dark:border-white'
+                                        : 'border-slate-400 dark:border-zinc-500'
+                                    }`}
+                                  >
+                                    {newMasterAdmissionFeeEnabled && (
+                                      <span className="w-2 h-2 rounded-full bg-slate-900 dark:bg-white" />
+                                    )}
+                                  </span>
+                                  Add admission fee
+                                </div>
+                                <p className="text-[12px] text-slate-600 dark:text-zinc-400 mt-1 pl-5 leading-snug">
+                                  One-time joining fee separate from the {newMasterPaymentMode === 'monthly' ? 'monthly' : 'course'} fee.
+                                </p>
+                              </button>
+                            </div>
+                            {newMasterAdmissionFeeEnabled && (
+                              <div className="max-w-[240px] space-y-1 pt-1">
+                                <label className="text-[12px] font-semibold text-slate-600 dark:text-zinc-400 block">
+                                  Admission fee (INR)
+                                </label>
+                                <input
+                                  type="number"
+                                  min="1"
+                                  required
+                                  placeholder="e.g. 500"
+                                  value={newMasterAdmissionFee}
+                                  onChange={e => setNewMasterAdmissionFee(e.target.value)}
+                                  className="w-full h-10 px-3 text-[13px] border border-slate-300 dark:border-white/15 rounded-md bg-white dark:bg-[#0f0f12] text-slate-900 dark:text-white font-semibold tabular-nums focus:outline-none focus:border-slate-500 dark:focus:border-white/40"
+                                />
+                              </div>
+                            )}
                           </div>
 
                           <div className="sm:col-span-2 border-t border-slate-200 dark:border-white/10 pt-4 space-y-3">
@@ -2408,6 +2678,95 @@ export default function ScheduleManager({
                             </p>
                           </div>
 
+                          {/* Admission Fee Section (separate from Monthly / Enrollment fee) */}
+                          <div className="sm:col-span-2 border-t border-slate-200 dark:border-white/10 pt-4 space-y-2.5">
+                            <label className="text-[13px] font-semibold text-slate-800 dark:text-zinc-200 block">
+                              Admission fee
+                            </label>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                              <button
+                                type="button"
+                                onClick={() => setPublishAdmissionFeeEnabled(false)}
+                                className={`p-3.5 rounded-md border text-left transition-colors cursor-pointer ${
+                                  !publishAdmissionFeeEnabled
+                                    ? 'border-slate-900 dark:border-white bg-[#F7F6F2] dark:bg-white/[0.04]'
+                                    : 'border-slate-300 dark:border-white/15 bg-white dark:bg-transparent hover:bg-slate-50 dark:hover:bg-white/[0.02]'
+                                }`}
+                              >
+                                <div className="flex items-center gap-2 text-[13px] font-semibold text-slate-900 dark:text-white">
+                                  <span
+                                    aria-hidden="true"
+                                    className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center shrink-0 ${
+                                      !publishAdmissionFeeEnabled
+                                        ? 'border-slate-900 dark:border-white'
+                                        : 'border-slate-400 dark:border-zinc-500'
+                                    }`}
+                                  >
+                                    {!publishAdmissionFeeEnabled && (
+                                      <span className="w-2 h-2 rounded-full bg-slate-900 dark:bg-white" />
+                                    )}
+                                  </span>
+                                  Free admission
+                                </div>
+                                <p className="text-[12px] text-slate-600 dark:text-zinc-400 mt-1 pl-5 leading-snug">
+                                  Students pay only the {publishPaymentMode === 'monthly' ? 'monthly' : 'enrollment'} fee.
+                                </p>
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => setPublishAdmissionFeeEnabled(true)}
+                                className={`p-3.5 rounded-md border text-left transition-colors cursor-pointer ${
+                                  publishAdmissionFeeEnabled
+                                    ? 'border-slate-900 dark:border-white bg-[#F7F6F2] dark:bg-white/[0.04]'
+                                    : 'border-slate-300 dark:border-white/15 bg-white dark:bg-transparent hover:bg-slate-50 dark:hover:bg-white/[0.02]'
+                                }`}
+                              >
+                                <div className="flex items-center gap-2 text-[13px] font-semibold text-slate-900 dark:text-white">
+                                  <span
+                                    aria-hidden="true"
+                                    className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center shrink-0 ${
+                                      publishAdmissionFeeEnabled
+                                        ? 'border-slate-900 dark:border-white'
+                                        : 'border-slate-400 dark:border-zinc-500'
+                                    }`}
+                                  >
+                                    {publishAdmissionFeeEnabled && (
+                                      <span className="w-2 h-2 rounded-full bg-slate-900 dark:bg-white" />
+                                    )}
+                                  </span>
+                                  Add admission fee
+                                </div>
+                                <p className="text-[12px] text-slate-600 dark:text-zinc-400 mt-1 pl-5 leading-snug">
+                                  Paid once at admission; then {publishPaymentMode === 'monthly' ? 'monthly fee applies from month 2.' : 'course fee follows.'}
+                                </p>
+                              </button>
+                            </div>
+                            {publishAdmissionFeeEnabled && (
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1 items-end">
+                                <div className="space-y-1">
+                                  <label className="text-[12px] font-semibold text-slate-600 dark:text-zinc-400 block">
+                                    Admission fee (INR)
+                                  </label>
+                                  <input
+                                    type="number"
+                                    min="1"
+                                    required
+                                    placeholder="e.g. 500"
+                                    value={publishAdmissionFee}
+                                    onChange={e => setPublishAdmissionFee(e.target.value)}
+                                    className="w-full h-10 px-3 text-[13px] border border-slate-300 dark:border-white/15 rounded-md bg-white dark:bg-[#0f0f12] text-slate-900 dark:text-white font-semibold tabular-nums focus:outline-none focus:border-slate-500 dark:focus:border-white/40"
+                                  />
+                                </div>
+                                <p className="text-[12px] text-slate-600 dark:text-zinc-400 pb-2 tabular-nums">
+                                  {publishPaymentMode === 'monthly'
+                                    ? `On admission: ₹${(Number(publishAdmissionFee) || 0).toLocaleString('en-IN')} · Thereafter: ₹${(Number(publishFee) || 0).toLocaleString('en-IN')}/mo`
+                                    : `Admission: ₹${(Number(publishAdmissionFee) || 0).toLocaleString('en-IN')} · Course fee: ₹${(Number(publishFee) || 0).toLocaleString('en-IN')}`}
+                                </p>
+                              </div>
+                            )}
+                          </div>
+
                           <div className="sm:col-span-2 border-t border-slate-200 dark:border-white/10 pt-4 space-y-3">
                             <label htmlFor="publishTrialEnabled" className="flex items-center gap-2.5 text-[13px] font-medium text-slate-800 dark:text-zinc-200 cursor-pointer select-none">
                               <input
@@ -2695,6 +3054,10 @@ export default function ScheduleManager({
                                 </h3>
                                 <p className="text-[12px] text-slate-600 dark:text-zinc-400 mt-1 tabular-nums">
                                   {linked.durationMonths || 6} {unitLabel} &middot;{' '}
+                                  {publishAdmissionFeeEnabled && (Number(publishAdmissionFee) || 0) > 0
+                                    ? `Admission ₹${(Number(publishAdmissionFee) || 0).toLocaleString('en-IN')}`
+                                    : 'Free admission'}{' '}
+                                  &middot;{' '}
                                   {publishPaymentMode === 'monthly'
                                     ? `₹${(Number(publishFee) || 0).toLocaleString('en-IN')}/month`
                                     : `₹${(Number(publishFee) || 0).toLocaleString('en-IN')} one-time`}
@@ -2959,6 +3322,11 @@ export default function ScheduleManager({
                                       ? `₹${(classRow.fee ?? 14999).toLocaleString('en-IN')}/mo`
                                       : `₹${(classRow.fee ?? 14999).toLocaleString('en-IN')} one-time`}
                                   </p>
+                                  <p className="text-[12px] text-slate-500 dark:text-zinc-400 mt-0.5 tabular-nums">
+                                    {classRow.admissionFeeEnabled && (classRow.admissionFee || 0) > 0
+                                      ? `Admission: ₹${Number(classRow.admissionFee).toLocaleString('en-IN')}`
+                                      : 'Free admission'}
+                                  </p>
                                   <p className="text-[12px] text-slate-500 dark:text-zinc-400 mt-0.5">
                                     {classRow.requiresAdmissionExam === false
                                       ? 'No exam required'
@@ -3131,6 +3499,14 @@ export default function ScheduleManager({
                                   </h3>
                                   <p className="text-[12px] text-slate-600 dark:text-zinc-400 mt-0.5 tabular-nums">
                                     {master.durationMonths || 6} {master.durationUnit === 'weeks' ? 'weeks' : 'months'} &middot;{' '}
+                                    {master.admissionFeeEnabled && (master.admissionFee || 0) > 0
+                                      ? `Admission ₹${Number(master.admissionFee).toLocaleString('en-IN')}`
+                                      : 'Free admission'}{' '}
+                                    &middot;{' '}
+                                    {master.paymentMode === 'monthly'
+                                      ? `₹${(master.fee ?? 14999).toLocaleString('en-IN')}/mo`
+                                      : `₹${(master.fee ?? 14999).toLocaleString('en-IN')} one-time`}{' '}
+                                    &middot;{' '}
                                     {master.requiresAdmissionExam === false
                                       ? 'No exam required'
                                       : master.admissionExam?.questions?.length
@@ -3840,6 +4216,19 @@ export default function ScheduleManager({
                                   ) : null}
 
                                   <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setWhatsAppInitialTab('send');
+                                      setWhatsAppTargetClassId(cl.id);
+                                      setShowWhatsAppPanel(true);
+                                    }}
+                                    className="px-2 py-1 text-[11px] font-medium text-[#5D1E21] dark:text-zinc-200 hover:underline transition cursor-pointer font-sans whitespace-nowrap"
+                                    title="Send WhatsApp reminder to enrolled students"
+                                  >
+                                    Remind
+                                  </button>
+                                  <button
                                     onClick={(e) => {
                                       e.stopPropagation();
                                       startEditSchedule(cl);
@@ -4403,6 +4792,158 @@ export default function ScheduleManager({
           }
         }}
       />
+
+      <AnimatePresence>
+        {showPublishAdmissionModal && (
+          <motion.div
+            key="publish-admission-fee-modal"
+            {...MODAL_BACKDROP_MOTION}
+            className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/55 backdrop-blur-xs"
+            onClick={() => setShowPublishAdmissionModal(false)}
+          >
+            <motion.div
+              {...MODAL_SPRING_MOTION}
+              onClick={e => e.stopPropagation()}
+              className="w-full max-w-md bg-white dark:bg-[#09090b] border border-slate-200 dark:border-white/10 rounded-md overflow-hidden"
+            >
+              <div className="px-6 py-4 bg-[#F7F6F2] dark:bg-white/[0.02] border-b border-slate-200 dark:border-white/10">
+                <h3 className="text-[18px] font-bold text-slate-900 dark:text-white font-[Georgia,'Times_New_Roman',serif]">
+                  Admission fee for this batch
+                </h3>
+                <p className="text-[12.5px] text-slate-600 dark:text-zinc-400 mt-0.5">
+                  Choose whether new students pay a separate admission fee when joining.
+                </p>
+              </div>
+
+              <div className="p-6 space-y-4">
+                <div className="space-y-2.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPublishAdmissionFeeEnabled(false);
+                      setModalAdmissionError('');
+                    }}
+                    className={`w-full p-3.5 rounded-md border text-left transition-colors cursor-pointer ${
+                      !publishAdmissionFeeEnabled
+                        ? 'border-slate-900 dark:border-white bg-[#F7F6F2] dark:bg-white/[0.04]'
+                        : 'border-slate-300 dark:border-white/15 bg-white dark:bg-transparent hover:bg-slate-50 dark:hover:bg-white/[0.02]'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 text-[13.5px] font-semibold text-slate-900 dark:text-white">
+                      <span
+                        aria-hidden="true"
+                        className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center shrink-0 ${
+                          !publishAdmissionFeeEnabled
+                            ? 'border-slate-900 dark:border-white'
+                            : 'border-slate-400 dark:border-zinc-500'
+                        }`}
+                      >
+                        {!publishAdmissionFeeEnabled && (
+                          <span className="w-2 h-2 rounded-full bg-slate-900 dark:bg-white" />
+                        )}
+                      </span>
+                      Free admission
+                    </div>
+                    <p className="text-[12px] text-slate-600 dark:text-zinc-400 mt-1 pl-5">
+                      No admission charge. Students pay ₹{(Number(publishFee) || 0).toLocaleString('en-IN')}
+                      {publishPaymentMode === 'monthly' ? '/month starting on enrollment.' : ' once to unlock the batch.'}
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPublishAdmissionFeeEnabled(true);
+                      if (!Number(publishAdmissionFee)) setPublishAdmissionFee('500');
+                      setModalAdmissionError('');
+                    }}
+                    className={`w-full p-3.5 rounded-md border text-left transition-colors cursor-pointer ${
+                      publishAdmissionFeeEnabled
+                        ? 'border-slate-900 dark:border-white bg-[#F7F6F2] dark:bg-white/[0.04]'
+                        : 'border-slate-300 dark:border-white/15 bg-white dark:bg-transparent hover:bg-slate-50 dark:hover:bg-white/[0.02]'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 text-[13.5px] font-semibold text-slate-900 dark:text-white">
+                      <span
+                        aria-hidden="true"
+                        className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center shrink-0 ${
+                          publishAdmissionFeeEnabled
+                            ? 'border-slate-900 dark:border-white'
+                            : 'border-slate-400 dark:border-zinc-500'
+                        }`}
+                      >
+                        {publishAdmissionFeeEnabled && (
+                          <span className="w-2 h-2 rounded-full bg-slate-900 dark:bg-white" />
+                        )}
+                      </span>
+                      Add admission fee
+                    </div>
+                    <p className="text-[12px] text-slate-600 dark:text-zinc-400 mt-1 pl-5">
+                      {publishPaymentMode === 'monthly'
+                        ? `Separate from monthly fee (₹${(Number(publishFee) || 0).toLocaleString('en-IN')}/mo). Students pay admission fee first, then monthly thereafter.`
+                        : `Separate from course fee (₹${(Number(publishFee) || 0).toLocaleString('en-IN')}).`}
+                    </p>
+                  </button>
+                </div>
+
+                {publishAdmissionFeeEnabled && (
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="modal-admission-fee-input"
+                      className="text-[13px] font-semibold text-slate-700 dark:text-zinc-300 block"
+                    >
+                      Admission fee amount (INR)
+                    </label>
+                    <input
+                      id="modal-admission-fee-input"
+                      type="number"
+                      min="1"
+                      autoFocus
+                      placeholder="e.g. 500"
+                      value={publishAdmissionFee}
+                      onChange={e => {
+                        setPublishAdmissionFee(e.target.value);
+                        setModalAdmissionError('');
+                      }}
+                      className="w-full h-10 px-3 text-[13.5px] border border-slate-300 dark:border-white/15 rounded-md bg-white dark:bg-[#0f0f12] text-slate-900 dark:text-white font-semibold tabular-nums focus:outline-none focus:border-slate-600 dark:focus:border-white/40"
+                    />
+                  </div>
+                )}
+
+                {modalAdmissionError && (
+                  <p className="text-[12.5px] text-rose-700 dark:text-rose-400">{modalAdmissionError}</p>
+                )}
+
+                <div className="pt-2 border-t border-slate-200 dark:border-white/10 flex justify-end gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowPublishAdmissionModal(false);
+                      setModalAdmissionError('');
+                    }}
+                    className="px-4 py-2 border border-slate-300 dark:border-white/15 rounded-md text-[13px] font-medium text-slate-700 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-white/5 cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (publishAdmissionFeeEnabled && (!Number.isFinite(Number(publishAdmissionFee)) || Number(publishAdmissionFee) <= 0)) {
+                        setModalAdmissionError('Enter a valid admission fee greater than ₹0, or choose Free admission.');
+                        return;
+                      }
+                      executePublishBatch(publishAdmissionFeeEnabled, publishAdmissionFee);
+                    }}
+                    className="px-5 py-2 bg-[#5D1E21] hover:bg-[#49171A] text-white rounded-md text-[13px] font-semibold cursor-pointer"
+                  >
+                    Confirm &amp; Publish Batch
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
     </div>
   );

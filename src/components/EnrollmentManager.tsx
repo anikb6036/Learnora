@@ -1674,12 +1674,19 @@ export default function EnrollmentManager({
                               title={
                                 canManage
                                   ? isMonthly
-                                    ? `Month ${studentAccess.currentBillingCycle} paid · Next due ${studentAccess.nextPaymentDueDate || 'N/A'} — click to update`
+                                    ? student.admissionFeePaid && !student.monthlyPaymentHistory?.length
+                                      ? `Admission fee paid (Month 1 active) · Monthly fee starts ${studentAccess.nextPaymentDueDate || 'next month'} — click to update`
+                                      : `Month ${studentAccess.currentBillingCycle} paid · Next due ${studentAccess.nextPaymentDueDate || 'N/A'} — click to update`
                                     : `Click to update payment status (Ref: ${student.paymentId || 'N/A'})`
                                   : `Transaction Ref: ${student.paymentId || 'N/A'}`
                               }
                             >
-                              ₹{(student.paidAmount || displayFee).toLocaleString('en-IN')} paid{isMonthly ? ` (M${studentAccess.currentBillingCycle})` : ''}
+                              ₹{(student.paidAmount || displayFee).toLocaleString('en-IN')} paid
+                              {isMonthly
+                                ? student.admissionFeePaid && !student.monthlyPaymentHistory?.length
+                                  ? ' (Admission)'
+                                  : ` (M${studentAccess.currentBillingCycle})`
+                                : ''}
                             </button>
                           ) : (
                             <button
@@ -1694,15 +1701,21 @@ export default function EnrollmentManager({
                               } ${canManage ? 'hover:underline cursor-pointer' : 'cursor-default'}`}
                               title={
                                 canManage
-                                  ? isMonthly
-                                    ? `Click to record Month ${studentAccess.currentBillingCycle} payment`
-                                    : 'Click to mark fee as paid'
+                                  ? studentAccess.admissionFeeDue
+                                    ? isMonthly
+                                      ? `Click to mark one-time admission fee (₹${displayFee.toLocaleString('en-IN')}) as paid; ₹${studentAccess.baseCourseFee.toLocaleString('en-IN')}/mo begins next month`
+                                      : `Click to mark one-time admission fee (₹${displayFee.toLocaleString('en-IN')}) as paid`
+                                    : isMonthly
+                                      ? `Click to record Month ${studentAccess.currentBillingCycle} payment`
+                                      : 'Click to mark fee as paid'
                                   : 'Payment pending'
                               }
                             >
-                              {isMonthly
-                                ? `${studentAccess.lockReason === 'monthly-due' ? `M${studentAccess.currentBillingCycle} due` : 'Unpaid'} · ₹${displayFee.toLocaleString('en-IN')}/mo`
-                                : `Unpaid · ₹${displayFee.toLocaleString('en-IN')}`}
+                              {studentAccess.admissionFeeDue
+                                ? `Admission due · ₹${displayFee.toLocaleString('en-IN')}`
+                                : isMonthly
+                                  ? `${studentAccess.lockReason === 'monthly-due' ? `M${studentAccess.currentBillingCycle} due` : 'Unpaid'} · ₹${displayFee.toLocaleString('en-IN')}/mo`
+                                  : `Unpaid · ₹${displayFee.toLocaleString('en-IN')}`}
                             </button>
                           )}
                           {student.phone && (
@@ -3068,18 +3081,36 @@ export default function EnrollmentManager({
                       </div>
                       <div>
                         <h3 className="text-base font-serif font-bold text-slate-900 dark:text-white">
-                          {isMonthly
-                            ? `Settle Month ${settleAccess.currentBillingCycle} Subscription`
-                            : 'Settle Student Account Payment'}
+                          {settleAccess.admissionFeeDue
+                            ? 'Settle Admission Fee'
+                            : isMonthly
+                              ? `Settle Month ${settleAccess.currentBillingCycle} Subscription`
+                              : 'Settle Student Account Payment'}
                         </h3>
                         <p className="text-xs text-slate-400">
-                          {isMonthly ? 'Unlock Panel for 1 Month' : 'Bypass Fee Gate'}
+                          {settleAccess.admissionFeeDue
+                            ? isMonthly
+                              ? 'Confirm admission & unlock Month 1'
+                              : 'Record one-time admission fee'
+                            : isMonthly
+                              ? 'Unlock Panel for 1 Month'
+                              : 'Bypass Fee Gate'}
                         </p>
                       </div>
                     </div>
 
                     <p className="text-xs text-slate-600 dark:text-gray-350 leading-relaxed mb-6">
-                      {isMonthly ? (
+                      {settleAccess.admissionFeeDue ? (
+                        isMonthly ? (
+                          <>
+                            Mark <strong className="font-bold text-slate-900 dark:text-white">{paymentSettleStudent.name}</strong>'s one-time <strong className="text-emerald-600 dark:text-emerald-400 font-bold">Admission Fee (₹{settleAccess.payableAmount.toLocaleString('en-IN')})</strong> as Paid? Month 1 unlocks immediately and the separate monthly fee of <strong className="font-bold text-slate-900 dark:text-white">₹{settleAccess.baseCourseFee.toLocaleString('en-IN')}/month</strong> begins next month.
+                          </>
+                        ) : (
+                          <>
+                            Mark <strong className="font-bold text-slate-900 dark:text-white">{paymentSettleStudent.name}</strong>'s one-time <strong className="text-emerald-600 dark:text-emerald-400 font-bold">Admission Fee (₹{settleAccess.payableAmount.toLocaleString('en-IN')})</strong> as Paid?{settleAccess.baseCourseFee > 0 ? ` Remaining course fee of ₹${settleAccess.baseCourseFee.toLocaleString('en-IN')} will stay due afterwards.` : ' Their student dashboard will unlock immediately.'}
+                          </>
+                        )
+                      ) : isMonthly ? (
                         <>
                           Mark <strong className="font-bold text-slate-900 dark:text-white">{paymentSettleStudent.name}</strong>'s <strong className="text-emerald-500 font-bold">Month {settleAccess.currentBillingCycle} (₹{settleAccess.payableAmount.toLocaleString('en-IN')})</strong> subscription as Paid? 
                           This immediately unlocks their student panel for 1 month until the next monthly billing cycle.
@@ -3111,7 +3142,11 @@ export default function EnrollmentManager({
                         }}
                         className="px-5 py-2.5 text-xs bg-emerald-500 hover:bg-emerald-600 text-white font-bold rounded-xl cursor-pointer transition shadow-md active:scale-[0.98]"
                       >
-                        {isMonthly ? `Mark Month ${settleAccess.currentBillingCycle} Paid` : 'Yes, Mark as Paid'}
+                        {settleAccess.admissionFeeDue
+                          ? 'Mark Admission Paid'
+                          : isMonthly
+                            ? `Mark Month ${settleAccess.currentBillingCycle} Paid`
+                            : 'Yes, Mark as Paid'}
                       </button>
                     </div>
                   </>

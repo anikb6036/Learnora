@@ -12,10 +12,14 @@ export interface StudentPaymentAccess {
   course: Course | undefined;
   paymentMode: PaymentMode;
   payableAmount: number;
+  baseCourseFee: number;
+  admissionFeeEnabled: boolean;
+  admissionFee: number;
+  admissionFeeDue: boolean;
   trial: CourseTrialInfo;
   isLocked: boolean;
   isPaidForCurrentCycle: boolean;
-  lockReason: 'unpaid' | 'trial-expired' | 'monthly-due' | 'unlocked';
+  lockReason: 'unpaid' | 'admission-fee-due' | 'trial-expired' | 'monthly-due' | 'unlocked';
   currentBillingCycle: number;
   nextPaymentDueDate?: string;
   daysUntilDue?: number;
@@ -44,6 +48,17 @@ export function addOneMonth(dateStr: string): string {
   const clampedDay = Math.min(origDay, lastDayOfTargetMonth);
 
   return getLocalDateString(new Date(targetYear, normalizedMonth, clampedDay));
+}
+
+export function getCourseAdmissionFeeInfo(course?: Pick<Course, 'admissionFeeEnabled' | 'admissionFee'>): {
+  enabled: boolean;
+  amount: number;
+} {
+  if (!course) return { enabled: false, amount: 0 };
+  const raw = Number(course.admissionFee);
+  const amount = Number.isFinite(raw) && raw > 0 ? Math.round(raw) : 0;
+  const enabled = Boolean(course.admissionFeeEnabled && amount > 0);
+  return { enabled, amount: enabled ? amount : 0 };
 }
 
 export function getStudentEnrolledCourse(
@@ -138,18 +153,67 @@ export function getStudentPaymentAccess(
 ): StudentPaymentAccess {
   const course = getStudentEnrolledCourse(user, courses);
   const paymentMode: PaymentMode = course?.paymentMode || 'one-shot';
-  const payableAmount = course?.fee ?? 9999;
+  const baseCourseFee = course?.fee ?? 9999;
+  const admInfo = getCourseAdmissionFeeInfo(course);
   const trial = getCourseTrialInfo(user, courses, course);
+
+  const admissionFeeDue = Boolean(
+    user &&
+      user.role === 'student' &&
+      admInfo.enabled &&
+      !user.admissionFeePaid &&
+      user.paymentStatus !== 'paid' &&
+      !(user.monthlyPaymentHistory && user.monthlyPaymentHistory.length > 0)
+  );
 
   if (!user || user.role !== 'student') {
     return {
       course,
       paymentMode,
-      payableAmount,
+      payableAmount: baseCourseFee,
+      baseCourseFee,
+      admissionFeeEnabled: admInfo.enabled,
+      admissionFee: admInfo.amount,
+      admissionFeeDue: false,
       trial,
       isLocked: false,
       isPaidForCurrentCycle: true,
       lockReason: 'unlocked',
+      currentBillingCycle: 1
+    };
+  }
+
+  // Step 1: Separate one-time Admission Fee (when configured as Paid and not yet settled)
+  if (admissionFeeDue) {
+    if (trial.isTrialActive) {
+      return {
+        course,
+        paymentMode,
+        payableAmount: admInfo.amount,
+        baseCourseFee,
+        admissionFeeEnabled: admInfo.enabled,
+        admissionFee: admInfo.amount,
+        admissionFeeDue: true,
+        trial,
+        isLocked: false,
+        isPaidForCurrentCycle: false,
+        lockReason: 'unlocked',
+        currentBillingCycle: 1
+      };
+    }
+
+    return {
+      course,
+      paymentMode,
+      payableAmount: admInfo.amount,
+      baseCourseFee,
+      admissionFeeEnabled: admInfo.enabled,
+      admissionFee: admInfo.amount,
+      admissionFeeDue: true,
+      trial,
+      isLocked: true,
+      isPaidForCurrentCycle: false,
+      lockReason: 'admission-fee-due',
       currentBillingCycle: 1
     };
   }
@@ -159,7 +223,11 @@ export function getStudentPaymentAccess(
       return {
         course,
         paymentMode,
-        payableAmount,
+        payableAmount: baseCourseFee,
+        baseCourseFee,
+        admissionFeeEnabled: admInfo.enabled,
+        admissionFee: admInfo.amount,
+        admissionFeeDue: false,
         trial,
         isLocked: false,
         isPaidForCurrentCycle: true,
@@ -172,7 +240,11 @@ export function getStudentPaymentAccess(
       return {
         course,
         paymentMode,
-        payableAmount,
+        payableAmount: baseCourseFee,
+        baseCourseFee,
+        admissionFeeEnabled: admInfo.enabled,
+        admissionFee: admInfo.amount,
+        admissionFeeDue: false,
         trial,
         isLocked: false,
         isPaidForCurrentCycle: false,
@@ -184,7 +256,11 @@ export function getStudentPaymentAccess(
     return {
       course,
       paymentMode,
-      payableAmount,
+      payableAmount: baseCourseFee,
+      baseCourseFee,
+      admissionFeeEnabled: admInfo.enabled,
+      admissionFee: admInfo.amount,
+      admissionFeeDue: false,
       trial,
       isLocked: true,
       isPaidForCurrentCycle: false,
@@ -193,17 +269,22 @@ export function getStudentPaymentAccess(
     };
   }
 
-  // Monthly payout (subscription) logic
+  // Monthly payout (subscription) logic after admission fee (if any) is settled or free
   const todayStr = getLocalDateString();
   const historyCount = user.monthlyPaymentHistory?.length || 0;
+  const hadAdmissionPaidCycle = Boolean(user.admissionFeePaid && admInfo.enabled);
 
   if (user.paymentStatus !== 'paid') {
-    const nextCycle = historyCount > 0 ? historyCount + 1 : 1;
-    if (trial.isTrialActive && historyCount === 0) {
+    const nextCycle = historyCount > 0 ? historyCount + 1 : hadAdmissionPaidCycle ? 2 : 1;
+    if (trial.isTrialActive && historyCount === 0 && !hadAdmissionPaidCycle) {
       return {
         course,
         paymentMode,
-        payableAmount,
+        payableAmount: baseCourseFee,
+        baseCourseFee,
+        admissionFeeEnabled: admInfo.enabled,
+        admissionFee: admInfo.amount,
+        admissionFeeDue: false,
         trial,
         isLocked: false,
         isPaidForCurrentCycle: false,
@@ -215,12 +296,16 @@ export function getStudentPaymentAccess(
     return {
       course,
       paymentMode,
-      payableAmount,
+      payableAmount: baseCourseFee,
+      baseCourseFee,
+      admissionFeeEnabled: admInfo.enabled,
+      admissionFee: admInfo.amount,
+      admissionFeeDue: false,
       trial,
       isLocked: true,
       isPaidForCurrentCycle: false,
       lockReason:
-        historyCount > 0
+        historyCount > 0 || hadAdmissionPaidCycle
           ? 'monthly-due'
           : trial.hasTrial
             ? 'trial-expired'
@@ -233,7 +318,7 @@ export function getStudentPaymentAccess(
   // User has paymentStatus === 'paid'; verify whether the monthly cycle is still active
   const dueDateStr =
     user.nextPaymentDueDate ||
-    addOneMonth(user.paymentDate || user.joinedDate || todayStr);
+    addOneMonth(user.paymentDate || user.admissionFeePaidDate || user.joinedDate || todayStr);
 
   const isCycleExpired = todayStr >= dueDateStr;
   const activePaidCycles = historyCount > 0 ? historyCount : 1;
@@ -242,7 +327,11 @@ export function getStudentPaymentAccess(
     return {
       course,
       paymentMode,
-      payableAmount,
+      payableAmount: baseCourseFee,
+      baseCourseFee,
+      admissionFeeEnabled: admInfo.enabled,
+      admissionFee: admInfo.amount,
+      admissionFeeDue: false,
       trial,
       isLocked: true,
       isPaidForCurrentCycle: false,
@@ -263,7 +352,11 @@ export function getStudentPaymentAccess(
   return {
     course,
     paymentMode,
-    payableAmount,
+    payableAmount: baseCourseFee,
+    baseCourseFee,
+    admissionFeeEnabled: admInfo.enabled,
+    admissionFee: admInfo.amount,
+    admissionFeeDue: false,
     trial,
     isLocked: false,
     isPaidForCurrentCycle: true,
@@ -282,6 +375,41 @@ export function buildPaidUserUpdate(
 ): UserAccount {
   const access = getStudentPaymentAccess(user, courses);
   const todayStr = getLocalDateString();
+
+  // Paying the separate one-time Admission Fee first
+  if (access.admissionFeeDue) {
+    if (access.paymentMode === 'monthly') {
+      // Admitted via admission fee -> unlocks Month 1, next month switches to separate monthly fee
+      const nextDueDate = addOneMonth(todayStr);
+      return {
+        ...user,
+        admissionFeePaid: true,
+        admissionFeePaidAmount: amount,
+        admissionFeePaidDate: todayStr,
+        admissionFeePaymentId: paymentId,
+        paymentStatus: 'paid',
+        paymentId,
+        paymentDate: todayStr,
+        paidAmount: amount,
+        nextPaymentDueDate: nextDueDate,
+        paidMonths: user.paidMonths && user.paidMonths.length > 0 ? user.paidMonths : [1]
+      };
+    }
+
+    // One-time course with separate admission fee: mark admission paid; unlock immediately if remaining course fee is 0
+    const remainingFee = access.baseCourseFee;
+    return {
+      ...user,
+      admissionFeePaid: true,
+      admissionFeePaidAmount: amount,
+      admissionFeePaidDate: todayStr,
+      admissionFeePaymentId: paymentId,
+      paymentStatus: remainingFee > 0 ? 'pending' : 'paid',
+      paymentId: remainingFee > 0 ? user.paymentId : paymentId,
+      paymentDate: todayStr,
+      paidAmount: amount
+    };
+  }
 
   if (access.paymentMode === 'monthly') {
     const cycleNumber = access.isPaidForCurrentCycle

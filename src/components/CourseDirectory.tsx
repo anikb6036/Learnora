@@ -803,7 +803,7 @@ export const CourseDirectory: React.FC<CourseDirectoryProps> = ({
                         },
                         {
                           label: "Tuition Fee & Mode",
-                          value: `${new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(c.fee || 14999)}${c.paymentMode === 'monthly' ? '/mo (Monthly)' : ' (One-Shot)'}`,
+                          value: `${new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(c.fee || 14999)}${c.paymentMode === 'monthly' ? '/mo (Monthly)' : ' (One-Shot)'} · ${c.admissionFeeEnabled && (c.admissionFee || 0) > 0 ? `₹${Number(c.admissionFee).toLocaleString('en-IN')} admission` : 'Free admission'}`,
                           ringType: 'partial' as const
                         },
                         {

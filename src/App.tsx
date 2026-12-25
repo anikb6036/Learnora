@@ -5,7 +5,8 @@
  */
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { UserAccount, UserRole, ClassSchedule, ProgressRecord, AppNotification, BackupHistory, RegistrationRequest, SimulatedEmail, StudentBatch, Course, MasterCourse, StudentAssignment, StudentSubmission, AssignmentBankItem, StudentEvolution, EvolutionBankItem, AdmissionExamConfig, CourseCertificate } from './types';
+import { UserAccount, UserRole, ClassSchedule, ProgressRecord, AppNotification, BackupHistory, RegistrationRequest, SimulatedEmail, StudentBatch, Course, MasterCourse, StudentAssignment, StudentSubmission, AssignmentBankItem, StudentEvolution, EvolutionBankItem, AdmissionExamConfig, CourseCertificate, WhatsAppReminderConfig } from './types';
+import { DEFAULT_WHATSAPP_CONFIG, buildServerScheduleSyncPayload } from './utils/whatsappReminder';
 import {
   INITIAL_USERS,
   INITIAL_SCHEDULES,
@@ -451,6 +452,7 @@ function AppContent() {
   // Student evolution months and scores (four evolutions system)
   const [studentEvolutions, setStudentEvolutions, studentEvolutionsLoaded] = useFirebaseState<StudentEvolution[]>('db-student-evolutions', []);
   const [certificates, setCertificates, certificatesLoaded] = useFirebaseState<CourseCertificate[]>('db-certificates', []);
+  const [whatsappConfig, setWhatsappConfig] = useFirebaseState<WhatsAppReminderConfig>('db-whatsapp-config', DEFAULT_WHATSAPP_CONFIG);
 
   const instructorScopedEvolutions = useMemo(
     () => filterEvolutionsForUser(studentEvolutions, instructorScopedStudents, courses, currentUser),
@@ -459,6 +461,31 @@ function AppContent() {
 
   const isDataLoaded = usersLoaded && schedulesLoaded && progressLoaded && notificationsLoaded && 
                        backupsLoaded && registrationLoaded && emailsLoaded && batchesLoaded && coursesLoaded && masterCoursesLoaded && assignmentsLoaded && studentEvolutionsLoaded && evolutionBankLoaded && certificatesLoaded;
+
+  // Keep server-side automated WhatsApp reminder scheduler synced when enabled by staff/admin
+  useEffect(() => {
+    if (!isDataLoaded || !currentUser || !['admin', 'sub-admin', 'instructor'].includes(currentUser.role)) {
+      return;
+    }
+    if (!whatsappConfig?.enabled) return;
+    if (!auth.currentUser) return;
+
+    const timer = window.setTimeout(() => {
+      const payload = buildServerScheduleSyncPayload(
+        schedules,
+        users.filter(u => u.role === 'student'),
+        whatsappConfig
+      );
+      void authFetch('/api/whatsapp/sync-schedules', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }).catch(() => {
+        // Silent retry on next state update or manual sync
+      });
+    }, 1500);
+
+    return () => window.clearTimeout(timer);
+  }, [isDataLoaded, currentUser, whatsappConfig, schedules, users]);
 
   // Navigation tab state
   const [activeTab, setActiveTab] = useState<AppTab>(() => {
@@ -7239,6 +7266,8 @@ function AppContent() {
                   setMeetInspectTarget(target);
                   setActiveTab('google-meet');
                 }}
+                whatsappConfig={whatsappConfig}
+                onUpdateWhatsappConfig={setWhatsappConfig}
               />
             )}
 
@@ -7274,6 +7303,8 @@ function AppContent() {
                   setMeetInspectTarget(target);
                   setActiveTab('google-meet');
                 }}
+                whatsappConfig={whatsappConfig}
+                onUpdateWhatsappConfig={setWhatsappConfig}
               />
             )}
 

@@ -2936,170 +2936,209 @@ export default function HomePage({ isDark, onEnterPortal, courses = [], onNaviga
       </section>
 
       {/* Interactive Eligibility & Scholarship Estimator Section */}
-      <section className="w-full border-t border-slate-200/60 bg-[#F5F5F7] py-16 md:py-24 relative z-10">
-        <div className="max-w-7xl mx-auto px-6">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-            
-            {/* Left side: Copy (5 cols) */}
-            <div className="lg:col-span-5 text-left space-y-6">
-              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-red-500/10 border border-red-500/20 text-red-600 text-[10px] font-bold tracking-wider uppercase">
-                <Calculator className="w-3.5 h-3.5" /> Merit Scholarships
-              </div>
-              <h2 className="text-3xl sm:text-4xl font-sans font-black text-[#1D1D1F] tracking-tight leading-tight">
-                Evaluate Your Eligibility & Fee Structure Instantly
-              </h2>
-              <p className="text-sm text-slate-600 leading-relaxed">
-                At Learnora, we support academic talent. Use our live interactive calculator to select your desired cohort pathway, adjust your grade thresholds, and view potential merit scholarships and final discounted fees in real-time.
+      <section className="w-full border-t border-slate-200 bg-[#F7F6F2] py-16 md:py-24 relative z-10">
+        <div className="max-w-6xl mx-auto px-6">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16 items-start">
+
+            {/* Left side: Editorial overview (5 cols) */}
+            <div className="lg:col-span-5 text-left">
+              <p className="text-[13px] font-medium text-[#5D1E21] mb-3">
+                Merit scholarships
               </p>
-              
-              <div className="space-y-3.5 pt-2">
-                <div className="flex items-center gap-3">
-                  <div className="w-5 h-5 rounded-full bg-emerald-500/15 flex items-center justify-center shrink-0">
-                    <Check className="w-3 h-3 text-emerald-600" />
-                  </div>
-                  <span className="text-xs text-slate-700 font-medium">Up to 55% Tuition waivers for eligible students</span>
+              <h2 className="text-[32px] sm:text-[38px] font-bold text-slate-900 leading-[1.15] tracking-[-0.015em] font-[Georgia,'Times_New_Roman',serif] [text-wrap:balance]">
+                Fee &amp; Scholarship Estimator
+              </h2>
+              <p className="text-[15px] text-slate-600 leading-[1.65] mt-4 max-w-[44ch]">
+                See what your tuition could look like before you apply. Choose a program, select your highest qualification, and adjust your academic score to check your estimated waiver.
+              </p>
+
+              <dl className="mt-8 border-t border-slate-200 divide-y divide-slate-200 text-[13.5px]">
+                <div className="py-3.5 flex items-baseline justify-between gap-4">
+                  <dt className="font-medium text-slate-900 shrink-0">Tuition waivers</dt>
+                  <dd className="text-slate-600 text-right">Up to 55% for eligible applicants</dd>
                 </div>
-                <div className="flex items-center gap-3">
-                  <div className="w-5 h-5 rounded-full bg-emerald-500/15 flex items-center justify-center shrink-0">
-                    <Check className="w-3 h-3 text-emerald-600" />
-                  </div>
-                  <span className="text-xs text-slate-700 font-medium">Interest-free monthly academic installment facilities</span>
+                <div className="py-3.5 flex items-baseline justify-between gap-4">
+                  <dt className="font-medium text-slate-900 shrink-0">Payment plans</dt>
+                  <dd className="text-slate-600 text-right">Interest-free monthly installments</dd>
                 </div>
-                <div className="flex items-center gap-3">
-                  <div className="w-5 h-5 rounded-full bg-emerald-500/15 flex items-center justify-center shrink-0">
-                    <Check className="w-3 h-3 text-emerald-600" />
-                  </div>
-                  <span className="text-xs text-slate-700 font-medium">Automatic interview screening bypass for scores above 90%</span>
+                <div className="py-3.5 flex items-baseline justify-between gap-4">
+                  <dt className="font-medium text-slate-900 shrink-0">Direct screening</dt>
+                  <dd className="text-slate-600 text-right">No interview for scores above 90%</dd>
                 </div>
-              </div>
+              </dl>
+
+              <p className="mt-5 text-[12.5px] text-slate-500 leading-relaxed">
+                High School (Grade 12) applicants scoring 60% or above receive an additional 5% waiver toward their first enrollment.
+              </p>
             </div>
 
-            {/* Right side: Interactive Form Container (7 cols) */}
-            <div className="lg:col-span-7 bg-white border border-slate-200/60 p-6 sm:p-8 rounded-3xl shadow-xl text-left relative">
-              <div className="absolute top-0 right-0 w-32 h-32 bg-radial from-indigo-500/5 to-transparent blur-2xl" />
-              
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-6">
-                {/* Course Selection */}
-                <div>
-                  <label className="block text-xs text-slate-500 font-bold uppercase mb-2">Select Target Program</label>
-                  <select 
-                    value={calcCourse} 
-                    onChange={(e) => setCalcCourse(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200/60 rounded-xl px-4 py-3 text-xs text-slate-900 font-semibold focus:outline-none focus:border-red-500 transition-colors cursor-pointer shadow-xs"
-                  >
-                    {courses && courses.length > 0 ? (
-                      (courses.filter(course => course.status === 'upcoming').length > 0
-                        ? courses.filter(course => course.status === 'upcoming')
-                        : courses
-                      ).map(course => (
-                        <option key={course.id} value={course.id}>
-                          {course.name} ({course.code || 'COHORT'})
-                        </option>
-                      ))
-                    ) : (
-                      <>
-                        <option value="course-1">Java Masterclass (JAVA)</option>
-                        <option value="course-2">Full-Stack JavaScript Development (JS)</option>
-                        <option value="course-3">Python AI & Data Science (PY)</option>
-                        <option value="course-4">SDET Specialization (QA Automation) (SDET)</option>
-                        <option value="course-5">UI/UX Design Academy (UIUX)</option>
-                        <option value="course-6">Cybersecurity Professional (CYBER)</option>
-                      </>
-                    )}
-                  </select>
-                </div>
-
-                {/* Qualification */}
-                <div>
-                  <label className="block text-xs text-slate-500 font-bold uppercase mb-2">Highest Qualification</label>
-                  <select 
-                    value={calcQualification} 
-                    onChange={(e) => setCalcQualification(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200/60 rounded-xl px-4 py-3 text-xs text-slate-900 font-semibold focus:outline-none focus:border-red-500 transition-colors cursor-pointer shadow-xs"
-                  >
-                    <option value="High School">High School (Grade 12)</option>
-                    <option value="Undergraduate">Undergraduate (B.Tech / B.Sc / BCA)</option>
-                    <option value="Graduate">Postgraduate (M.Tech / MBA / MCA)</option>
-                    <option value="Working Professional">Working Professional (1+ Years Exp)</option>
-                  </select>
-                </div>
+            {/* Right side: Flat ledger estimator sheet (7 cols) */}
+            <div className="lg:col-span-7 bg-white border border-slate-200 rounded-md overflow-hidden text-left">
+              <div className="px-6 py-4 border-b border-slate-200 bg-[#FAF9F6] flex items-baseline justify-between gap-4">
+                <h3 className="text-[18px] font-bold text-slate-900 font-[Georgia,'Times_New_Roman',serif]">
+                  Estimate your tuition
+                </h3>
+                <span className="text-[12px] text-slate-500 whitespace-nowrap">
+                  Calculated live
+                </span>
               </div>
 
-              {/* Slider for percentage grade */}
-              <div className="mb-8">
-                <div className="flex justify-between items-center mb-2.5">
-                  <label className="block text-xs text-slate-500 font-bold uppercase">Average Grade / Academic Score</label>
-                  <span className="text-sm font-black text-slate-900 font-mono">{calcGrade}%</span>
-                </div>
-                <input 
-                  type="range" 
-                  min="50" 
-                  max="100" 
-                  value={calcGrade} 
-                  onChange={(e) => setCalcGrade(Number(e.target.value))}
-                  className="w-full accent-red-500 bg-slate-100 h-1.5 rounded-lg cursor-pointer"
-                />
-                <div className="flex justify-between text-[10px] text-slate-400 font-bold mt-1.5 uppercase">
-                  <span>50% (Min Pass)</span>
-                  <span>75% (First Div)</span>
-                  <span>100% (Perfect)</span>
-                </div>
-              </div>
+              <div className="p-6 sm:p-7 space-y-6">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                  <div>
+                    <label
+                      htmlFor="scholarship-calc-course"
+                      className="block text-[13px] font-medium text-slate-700 mb-1.5"
+                    >
+                      Target program
+                    </label>
+                    <select
+                      id="scholarship-calc-course"
+                      value={calcCourse}
+                      onChange={(e) => setCalcCourse(e.target.value)}
+                      className="w-full h-10 bg-white border border-slate-300 rounded-md px-3 text-[13.5px] text-slate-900 focus:outline-none focus:border-[#5D1E21] focus:ring-1 focus:ring-[#5D1E21]/20 transition-colors cursor-pointer"
+                    >
+                      {courses && courses.length > 0 ? (
+                        (courses.filter(course => course.status === 'upcoming').length > 0
+                          ? courses.filter(course => course.status === 'upcoming')
+                          : courses
+                        ).map(course => (
+                          <option key={course.id} value={course.id}>
+                            {course.name} ({course.code || 'COHORT'})
+                          </option>
+                        ))
+                      ) : (
+                        <>
+                          <option value="course-1">Java Masterclass (JAVA)</option>
+                          <option value="course-2">Full-Stack JavaScript Development (JS)</option>
+                          <option value="course-3">Python AI &amp; Data Science (PY)</option>
+                          <option value="course-4">SDET Specialization (QA Automation) (SDET)</option>
+                          <option value="course-5">UI/UX Design Academy (UIUX)</option>
+                          <option value="course-6">Cybersecurity Professional (CYBER)</option>
+                        </>
+                      )}
+                    </select>
+                  </div>
 
-              {/* Dynamic Outcomes Card */}
-              <div className="bg-slate-50/70 p-5 rounded-2xl border border-slate-200/60 grid grid-cols-2 sm:grid-cols-4 gap-4 items-center shadow-xs">
-                {/* Eligibility Indicator */}
-                <div className="space-y-1">
-                  <span className="text-[10px] text-slate-500 font-bold uppercase block">Eligibility</span>
-                  <div className="flex items-center gap-2 mt-0.5">
-                    <span className={`text-xs font-black px-2 py-1 rounded-md border ${eligibilityResult.badgeColor}`}>
-                      {eligibilityResult.status}
-                    </span>
+                  <div>
+                    <label
+                      htmlFor="scholarship-calc-qualification"
+                      className="block text-[13px] font-medium text-slate-700 mb-1.5"
+                    >
+                      Highest qualification
+                    </label>
+                    <select
+                      id="scholarship-calc-qualification"
+                      value={calcQualification}
+                      onChange={(e) => setCalcQualification(e.target.value)}
+                      className="w-full h-10 bg-white border border-slate-300 rounded-md px-3 text-[13.5px] text-slate-900 focus:outline-none focus:border-[#5D1E21] focus:ring-1 focus:ring-[#5D1E21]/20 transition-colors cursor-pointer"
+                    >
+                      <option value="High School">High School (Grade 12)</option>
+                      <option value="Undergraduate">Undergraduate (B.Tech / B.Sc / BCA)</option>
+                      <option value="Graduate">Postgraduate (M.Tech / MBA / MCA)</option>
+                      <option value="Working Professional">Working Professional (1+ Years Exp)</option>
+                    </select>
                   </div>
                 </div>
 
-                {/* Set Course Amount (Base Fee) */}
-                <div className="space-y-1">
-                  <span className="text-[10px] text-slate-500 font-bold uppercase block">Course Fee</span>
-                  <span className="text-sm font-black text-slate-700 font-mono tracking-tight mt-1 block">
-                    <span className="mr-1 inline-block font-sans font-black">₹</span>{eligibilityResult.baseFee.toLocaleString('en-IN')}
-                  </span>
+                <div>
+                  <div className="flex items-baseline justify-between mb-2.5">
+                    <label
+                      htmlFor="scholarship-calc-grade"
+                      className="text-[13px] font-medium text-slate-700"
+                    >
+                      Average academic score
+                    </label>
+                    <span className="text-[18px] font-semibold text-slate-900 tabular-nums">
+                      {calcGrade}%
+                    </span>
+                  </div>
+                  <input
+                    id="scholarship-calc-grade"
+                    type="range"
+                    min="50"
+                    max="100"
+                    value={calcGrade}
+                    onChange={(e) => setCalcGrade(Number(e.target.value))}
+                    className="w-full accent-[#5D1E21] bg-slate-200 h-1.5 rounded-full cursor-pointer"
+                  />
+                  <div className="flex justify-between text-[12px] text-slate-500 mt-2 tabular-nums">
+                    <span>50% min pass</span>
+                    <span>75% first div</span>
+                    <span>100%</span>
+                  </div>
                 </div>
 
-                {/* Scholarship Applied */}
-                <div className="space-y-1">
-                  <span className="text-[10px] text-slate-500 font-bold uppercase block">Scholarship</span>
-                  <span className="text-sm font-black text-rose-600 font-mono tracking-tight mt-1 block">
-                    {eligibilityResult.scholarship}% Waiver
-                  </span>
-                </div>
+                {/* Hairline fee ledger (no nested box, no status pills) */}
+                {(() => {
+                  const waiverAmount = Math.max(0, eligibilityResult.baseFee - eligibilityResult.estimatedFee);
+                  const eligibilityLabel =
+                    eligibilityResult.status === 'High'
+                      ? 'High eligibility'
+                      : eligibilityResult.status === 'Moderate'
+                      ? 'Moderate eligibility'
+                      : 'Not eligible for waiver';
+                  const eligibilityColor =
+                    eligibilityResult.status === 'High'
+                      ? 'text-emerald-700'
+                      : eligibilityResult.status === 'Moderate'
+                      ? 'text-amber-700'
+                      : 'text-slate-600';
 
-                {/* Discounted Fee */}
-                <div className="space-y-1">
-                  <span className="text-[10px] text-slate-500 font-bold uppercase block">Estimated Fee</span>
-                  <span className="text-sm font-black text-slate-900 font-mono tracking-tight mt-1 block">
-                    <span className="mr-1 inline-block font-sans font-black">₹</span>{eligibilityResult.estimatedFee.toLocaleString('en-IN')}
-                  </span>
-                </div>
-              </div>
+                  return (
+                    <dl className="border-t border-slate-200 pt-5 space-y-2.5 text-[14px]">
+                      <div className="flex items-baseline justify-between gap-4">
+                        <dt className="text-slate-600">Eligibility</dt>
+                        <dd className={`font-medium ${eligibilityColor}`}>
+                          {eligibilityLabel}
+                        </dd>
+                      </div>
+                      <div className="flex items-baseline justify-between gap-4">
+                        <dt className="text-slate-600">Base course fee</dt>
+                        <dd className="text-slate-900 tabular-nums font-medium">
+                          ₹{eligibilityResult.baseFee.toLocaleString('en-IN')}
+                        </dd>
+                      </div>
+                      <div className="flex items-baseline justify-between gap-4">
+                        <dt className="text-slate-600">Merit waiver</dt>
+                        <dd className={`tabular-nums font-medium ${eligibilityResult.scholarship > 0 ? 'text-[#5D1E21]' : 'text-slate-500'}`}>
+                          {eligibilityResult.scholarship > 0
+                            ? `${eligibilityResult.scholarship}% (−₹${waiverAmount.toLocaleString('en-IN')})`
+                            : 'None'}
+                        </dd>
+                      </div>
+                      <div className="flex items-baseline justify-between gap-4 pt-3.5 mt-2 border-t border-slate-900/15">
+                        <dt className="text-[15px] font-semibold text-slate-900">Estimated fee</dt>
+                        <dd className="text-[24px] font-bold text-slate-900 tabular-nums font-[Georgia,'Times_New_Roman',serif]">
+                          ₹{eligibilityResult.estimatedFee.toLocaleString('en-IN')}
+                        </dd>
+                      </div>
+                    </dl>
+                  );
+                })()}
 
-              <div className="mt-6 flex flex-col sm:flex-row items-center gap-4">
-                <button
-                  onClick={() => {
-                    const selectedCourseObj = courses?.find(c => c.id === calcCourse) || 
-                      (calcCourse === 'course-1' ? { name: 'Java Masterclass' } :
-                       calcCourse === 'course-2' ? { name: 'Full-Stack JavaScript Development' } :
-                       calcCourse === 'course-3' ? { name: 'Python AI & Data Science' } :
-                       calcCourse === 'course-4' ? { name: 'SDET Specialization (QA Automation)' } :
-                       calcCourse === 'course-5' ? { name: 'UI/UX Design Academy' } :
-                       calcCourse === 'course-6' ? { name: 'Cybersecurity Professional' } : null);
-                    const courseDisplayName = selectedCourseObj?.name || calcCourse;
-                    onEnterPortal('fastReg', `${courseDisplayName} - Applied with ${eligibilityResult.scholarship}% Scholarship`);
-                  }}
-                  className="w-full sm:w-auto px-6 py-3.5 bg-slate-900 hover:bg-black text-white font-bold text-xs rounded-xl flex items-center justify-center gap-2 transition-all active:scale-97 shadow-md cursor-pointer"
-                >
-                  Submit Registration With Scholarship <ArrowRight className="w-4 h-4" />
-                </button>
+                <div className="pt-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const selectedCourseObj = courses?.find(c => c.id === calcCourse) ||
+                        (calcCourse === 'course-1' ? { name: 'Java Masterclass' } :
+                         calcCourse === 'course-2' ? { name: 'Full-Stack JavaScript Development' } :
+                         calcCourse === 'course-3' ? { name: 'Python AI & Data Science' } :
+                         calcCourse === 'course-4' ? { name: 'SDET Specialization (QA Automation)' } :
+                         calcCourse === 'course-5' ? { name: 'UI/UX Design Academy' } :
+                         calcCourse === 'course-6' ? { name: 'Cybersecurity Professional' } : null);
+                      const courseDisplayName = selectedCourseObj?.name || calcCourse;
+                      onEnterPortal('fastReg', `${courseDisplayName} - Applied with ${eligibilityResult.scholarship}% Scholarship`);
+                    }}
+                    className="w-full sm:w-auto px-5 py-2.5 bg-[#5D1E21] hover:bg-[#49171A] text-white font-medium text-[14px] rounded-md transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    Apply with this estimate
+                  </button>
+                  <p className="text-[12px] text-slate-500">
+                    Final waiver is confirmed during admission review.
+                  </p>
+                </div>
               </div>
             </div>
 

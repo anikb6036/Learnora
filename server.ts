@@ -1251,6 +1251,698 @@ async function startServer() {
     }
   });
 
+  // --- Twilio WhatsApp Class Reminder Integration ---
+  const whatsappSendLimiter = createRateLimiter({
+    windowMs: 5 * 60 * 1000,
+    max: 20,
+    message: "Too many WhatsApp reminder requests. Please wait a moment."
+  });
+
+  const whatsappSyncLimiter = createRateLimiter({
+    windowMs: 5 * 60 * 1000,
+    max: 40,
+    message: "Too many schedule sync requests."
+  });
+
+  const DEFAULT_WA_TEMPLATE =
+    'Hello {{studentName}}, reminder from Learnora: your class "{{classTitle}}" starts on {{date}} at {{time}} ({{duration}} min) with {{instructorName}}. Location: {{location}}.{{meetingLinkLine}}{{noteLine}}';
+
+  interface WhatsAppScheduleRecipient {
+    studentId: string;
+    name: string;
+    phone: string;
+  }
+
+  interface WhatsAppScheduledClass {
+    id: string;
+    title: string;
+    subject: string;
+    date: string;
+    time: string;
+    duration: number;
+    instructorName: string;
+    location: string;
+    meetingLink?: string;
+    status: string;
+    recipients: WhatsAppScheduleRecipient[];
+  }
+
+  interface WhatsAppLogEntry {
+    id: string;
+    classId: string;
+    classTitle: string;
+    studentId?: string;
+    studentName: string;
+    phone: string;
+    status: 'sent' | 'failed' | 'skipped';
+    mode: 'manual' | 'automated' | 'test';
+    twilioSid?: string;
+    error?: string;
+    sentAt: string;
+  }
+
+  const getTwilioConfig = () => {
+    const accountSid = cleanEnv(process.env.TWILIO_ACCOUNT_SID);
+    const authToken = cleanEnv(process.env.TWILIO_AUTH_TOKEN);
+    const rawFrom = cleanEnv(process.env.TWILIO_WHATSAPP_FROM);
+    const contentSid = cleanEnv(process.env.TWILIO_WHATSAPP_TEMPLATE_SID);
+
+    const from = rawFrom
+      ? (rawFrom.startsWith("whatsapp:") ? rawFrom : `whatsapp:${rawFrom}`)
+      : "";
+
+    const missingVars: string[] = [];
+    if (!accountSid) missingVars.push("TWILIO_ACCOUNT_SID");
+    if (!authToken) missingVars.push("TWILIO_AUTH_TOKEN");
+    if (!from) missingVars.push("TWILIO_WHATSAPP_FROM");
+
+    return {
+      accountSid,
+      authToken,
+      from,
+      contentSid,
+      missingVars,
+      configured: missingVars.length === 0
+    };
+  };
+
+  const maskPhoneDisplay = (phone: string): string => {
+    const raw = phone.replace(/^whatsapp:/i, "");
+    const digits = raw.replace(/\D/g, "");
+    if (digits.length <= 4) return raw;
+    return `${raw.startsWith("+") ? "+" : ""}${"•".repeat(Math.max(0, digits.length - 4))}${digits.slice(-4)}`;
+  };
+
+  const normalizeWhatsAppPhone = (rawPhone: unknown, defaultCountryCode = "+91"): string | null => {
+    if (typeof rawPhone !== "string") return null;
+    const trimmed = rawPhone.trim();
+    if (!trimmed) return null;
+    const digits = trimmed.replace(/\D/g, "");
+    if (!digits) return null;
+
+    let candidate = "";
+    if (trimmed.startsWith("+")) {
+      candidate = `+${digits}`;
+    } else if (digits.length === 10) {
+      const ccDigits = String(defaultCountryCode || "+91").replace(/\D/g, "") || "91";
+      candidate = `+${ccDigits}${digits}`;
+    } else if (digits.length >= 11 && digits.length <= 15) {
+      candidate = `+${digits}`;
+    } else {
+      return null;
+    }
+
+    return /^\+[1-9]\d{7,14}$/.test(candidate) ? candidate : null;
+  };
+
+  const sanitizeMeetingUrl = (rawUrl: unknown): string => {
+    if (typeof rawUrl !== "string") return "";
+    const trimmed = rawUrl.trim();
+    if (!trimmed) return "";
+    try {
+      const withScheme = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+      const parsed = new URL(withScheme);
+      if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+        return parsed.toString();
+      }
+      return "";
+    } catch {
+      return "";
+    }
+  };
+
+  const clampText = (val: unknown, maxLen: number): string => {
+    if (typeof val !== "string") return "";
+    return val.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").trim().slice(0, maxLen);
+  };
+
+  const renderWhatsAppBody = (
+    template: string,
+    vars: {
+      studentName: string;
+      classTitle: string;
+      subject: string;
+      date: string;
+      time: string;
+      duration: number;
+      instructorName: string;
+      location: string;
+      meetingLink: string;
+      note: string;
+    },
+    includeMeetingLink: boolean
+  ): string => {
+    const safeLink = includeMeetingLink ? sanitizeMeetingUrl(vars.meetingLink) : "";
+    const meetingLinkLine = safeLink ? `\nJoin link: ${safeLink}` : "";
+    const noteLine = vars.note ? `\nNote: ${vars.note}` : "";
+
+    return (template || DEFAULT_WA_TEMPLATE)
+      .slice(0, 1000)
+      .replace(/\{\{studentName\}\}/g, vars.studentName)
+      .replace(/\{\{classTitle\}\}/g, vars.classTitle)
+      .replace(/\{\{subject\}\}/g, vars.subject)
+      .replace(/\{\{date\}\}/g, vars.date)
+      .replace(/\{\{time\}\}/g, vars.time)
+      .replace(/\{\{duration\}\}/g, String(vars.duration))
+      .replace(/\{\{instructorName\}\}/g, vars.instructorName)
+      .replace(/\{\{location\}\}/g, vars.location)
+      .replace(/\{\{meetingLink\}\}/g, safeLink)
+      .replace(/\{\{meetingLinkLine\}\}/g, meetingLinkLine)
+      .replace(/\{\{noteLine\}\}/g, noteLine)
+      .replace(/\{\{note\}\}/g, vars.note)
+      .slice(0, 1500);
+  };
+
+  const getFriendlyTwilioError = (code: number | undefined, message: string | undefined): string => {
+    switch (code) {
+      case 20003:
+        return "Twilio authentication failed. Verify TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN.";
+      case 21211:
+      case 21614:
+        return "Invalid WhatsApp recipient phone number. Use international E.164 format (e.g. +919876543210).";
+      case 21608:
+        return "Recipient number is not verified for your Twilio trial account.";
+      case 63007:
+        return "TWILIO_WHATSAPP_FROM is not configured as an active WhatsApp sender in Twilio.";
+      case 63015:
+        return "Recipient has not joined your Twilio WhatsApp Sandbox yet. Send the sandbox join code first.";
+      case 63016:
+        return "Outside the 24-hour WhatsApp messaging window. Configure TWILIO_WHATSAPP_TEMPLATE_SID with an approved template.";
+      default: {
+        const cleanMsg = (message || "Twilio rejected the WhatsApp message.").slice(0, 220);
+        return code ? `Twilio error ${code}: ${cleanMsg}` : cleanMsg;
+      }
+    }
+  };
+
+  const sendTwilioWhatsAppMessage = async (params: {
+    toPhoneE164: string;
+    body: string;
+    templateVars?: Record<string, string>;
+  }): Promise<{ ok: boolean; sid?: string; error?: string }> => {
+    const cfg = getTwilioConfig();
+    if (!cfg.configured) {
+      return {
+        ok: false,
+        error: `Twilio is not configured. Missing: ${cfg.missingVars.join(", ")}.`
+      };
+    }
+
+    const endpoint = `https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(cfg.accountSid)}/Messages.json`;
+    const authHeader = `Basic ${Buffer.from(`${cfg.accountSid}:${cfg.authToken}`).toString("base64")}`;
+
+    const form = new URLSearchParams();
+    form.set("From", cfg.from);
+    form.set("To", `whatsapp:${params.toPhoneE164}`);
+
+    if (cfg.contentSid && params.templateVars) {
+      form.set("ContentSid", cfg.contentSid);
+      form.set("ContentVariables", JSON.stringify(params.templateVars));
+    } else {
+      form.set("Body", params.body);
+    }
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 10000);
+    try {
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          Authorization: authHeader,
+          "Content-Type": "application/x-www-form-urlencoded"
+        },
+        body: form.toString(),
+        signal: controller.signal
+      });
+      clearTimeout(timeoutId);
+
+      const data = await response.json().catch(() => ({})) as any;
+      if (!response.ok) {
+        return {
+          ok: false,
+          error: getFriendlyTwilioError(
+            typeof data?.code === "number" ? data.code : undefined,
+            typeof data?.message === "string" ? data.message : undefined
+          )
+        };
+      }
+      return { ok: true, sid: typeof data?.sid === "string" ? data.sid : "queued" };
+    } catch (err: any) {
+      clearTimeout(timeoutId);
+      if (err?.name === "AbortError") {
+        return { ok: false, error: "Request to Twilio timed out. Please try again." };
+      }
+      return { ok: false, error: "Unable to reach Twilio API right now." };
+    }
+  };
+
+  const whatsappSchedulerState: {
+    config: {
+      enabled: boolean;
+      leadMinutes: number;
+      includeMeetingLink: boolean;
+      defaultCountryCode: string;
+      messageTemplate: string;
+    };
+    timezoneOffsetMinutes: number;
+    schedules: WhatsAppScheduledClass[];
+    lastSyncedAt: string | null;
+    sentKeys: Map<string, number>;
+    logs: WhatsAppLogEntry[];
+    isRunningSweep: boolean;
+  } = {
+    config: {
+      enabled: false,
+      leadMinutes: 30,
+      includeMeetingLink: true,
+      defaultCountryCode: "+91",
+      messageTemplate: DEFAULT_WA_TEMPLATE
+    },
+    timezoneOffsetMinutes: 0,
+    schedules: [],
+    lastSyncedAt: null,
+    sentKeys: new Map<string, number>(),
+    logs: [],
+    isRunningSweep: false
+  };
+
+  const recordWhatsAppLog = (entry: WhatsAppLogEntry) => {
+    whatsappSchedulerState.logs.unshift(entry);
+    if (whatsappSchedulerState.logs.length > 200) {
+      whatsappSchedulerState.logs.length = 200;
+    }
+  };
+
+  const parseClassStartMs = (dateStr: string, timeStr: string, tzOffsetMinutes: number): number | null => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr) || !/^\d{2}:\d{2}/.test(timeStr)) return null;
+    const [year, month, day] = dateStr.split("-").map(Number);
+    const [hour, minute] = timeStr.slice(0, 5).split(":").map(Number);
+    if ([year, month, day, hour, minute].some(n => !Number.isFinite(n))) return null;
+    // JS getTimezoneOffset() returns UTC - local in minutes (e.g. IST UTC+5:30 is -330)
+    return Date.UTC(year, month - 1, day, hour, minute, 0, 0) + tzOffsetMinutes * 60_000;
+  };
+
+  const runWhatsAppReminderSweep = async () => {
+    if (whatsappSchedulerState.isRunningSweep) return;
+    if (!whatsappSchedulerState.config.enabled) return;
+    const twilioCfg = getTwilioConfig();
+    if (!twilioCfg.configured) return;
+
+    whatsappSchedulerState.isRunningSweep = true;
+    try {
+      const now = Date.now();
+      // Prune dedupe keys older than 48 hours
+      for (const [k, ts] of whatsappSchedulerState.sentKeys.entries()) {
+        if (now - ts > 48 * 60 * 60 * 1000) {
+          whatsappSchedulerState.sentKeys.delete(k);
+        }
+      }
+
+      const { leadMinutes, includeMeetingLink, defaultCountryCode, messageTemplate } = whatsappSchedulerState.config;
+
+      for (const cl of whatsappSchedulerState.schedules) {
+        if (cl.status !== "scheduled") continue;
+        const startMs = parseClassStartMs(cl.date, cl.time, whatsappSchedulerState.timezoneOffsetMinutes);
+        if (startMs === null) continue;
+
+        const minutesUntilStart = (startMs - now) / 60_000;
+        if (minutesUntilStart > leadMinutes || minutesUntilStart < -5) continue;
+
+        for (const student of cl.recipients) {
+          const dedupeKey = `${cl.id}:${cl.date}:${cl.time}:${leadMinutes}:${student.studentId}`;
+          if (whatsappSchedulerState.sentKeys.has(dedupeKey)) continue;
+
+          const phoneE164 = normalizeWhatsAppPhone(student.phone, defaultCountryCode);
+          if (!phoneE164) {
+            whatsappSchedulerState.sentKeys.set(dedupeKey, now);
+            recordWhatsAppLog({
+              id: `wa-${Date.now()}-${Math.floor(Math.random() * 100000)}`,
+              classId: cl.id,
+              classTitle: cl.title,
+              studentId: student.studentId,
+              studentName: student.name,
+              phone: student.phone || "Missing",
+              status: "skipped",
+              mode: "automated",
+              error: "Invalid or missing phone number.",
+              sentAt: new Date().toISOString()
+            });
+            continue;
+          }
+
+          const body = renderWhatsAppBody(
+            messageTemplate,
+            {
+              studentName: student.name,
+              classTitle: cl.title,
+              subject: cl.subject,
+              date: cl.date,
+              time: cl.time,
+              duration: cl.duration,
+              instructorName: cl.instructorName,
+              location: cl.location,
+              meetingLink: cl.meetingLink || "",
+              note: ""
+            },
+            includeMeetingLink
+          );
+
+          const result = await sendTwilioWhatsAppMessage({
+            toPhoneE164: phoneE164,
+            body,
+            templateVars: {
+              "1": student.name,
+              "2": cl.title,
+              "3": `${cl.date} at ${cl.time}`,
+              "4": cl.location || "Learnora Live Classroom"
+            }
+          });
+
+          whatsappSchedulerState.sentKeys.set(dedupeKey, now);
+          recordWhatsAppLog({
+            id: `wa-${Date.now()}-${Math.floor(Math.random() * 100000)}`,
+            classId: cl.id,
+            classTitle: cl.title,
+            studentId: student.studentId,
+            studentName: student.name,
+            phone: maskPhoneDisplay(phoneE164),
+            status: result.ok ? "sent" : "failed",
+            mode: "automated",
+            twilioSid: result.ok ? result.sid : undefined,
+            error: result.ok ? undefined : result.error,
+            sentAt: new Date().toISOString()
+          });
+        }
+      }
+    } finally {
+      whatsappSchedulerState.isRunningSweep = false;
+    }
+  };
+
+  // Sweep every 60 seconds for classes entering the automated reminder window
+  setInterval(() => {
+    void runWhatsAppReminderSweep();
+  }, 60 * 1000);
+
+  app.get("/api/whatsapp/status", async (req, res) => {
+    const verifiedCaller = await verifyFirebaseBearerToken(req);
+    if (!verifiedCaller) {
+      return res.status(401).json({ error: "Please sign in to view WhatsApp reminder status." });
+    }
+    const cfg = getTwilioConfig();
+    const totalRecipients = whatsappSchedulerState.schedules.reduce(
+      (sum, cl) => sum + cl.recipients.length,
+      0
+    );
+
+    return res.status(200).json({
+      configured: cfg.configured,
+      missingVars: cfg.missingVars,
+      fromNumberMasked: cfg.from ? maskPhoneDisplay(cfg.from) : null,
+      templateConfigured: Boolean(cfg.contentSid),
+      scheduler: {
+        enabled: whatsappSchedulerState.config.enabled,
+        leadMinutes: whatsappSchedulerState.config.leadMinutes,
+        trackedClasses: whatsappSchedulerState.schedules.length,
+        trackedRecipients: totalRecipients,
+        lastSyncedAt: whatsappSchedulerState.lastSyncedAt,
+        sentCount: whatsappSchedulerState.sentKeys.size
+      }
+    });
+  });
+
+  app.get("/api/whatsapp/logs", async (req, res) => {
+    const verifiedCaller = await verifyFirebaseBearerToken(req);
+    if (!verifiedCaller) {
+      return res.status(401).json({ error: "Please sign in to view WhatsApp delivery logs." });
+    }
+    return res.status(200).json({
+      logs: whatsappSchedulerState.logs.slice(0, 100)
+    });
+  });
+
+  app.post("/api/whatsapp/sync-schedules", whatsappSyncLimiter, async (req, res) => {
+    const verifiedCaller = await verifyFirebaseBearerToken(req);
+    if (!verifiedCaller) {
+      return res.status(401).json({ error: "Please sign in to sync automated WhatsApp reminders." });
+    }
+
+    const rawConfig = req.body?.config;
+    const rawSchedules = req.body?.schedules;
+    const rawTzOffset = req.body?.timezoneOffsetMinutes;
+
+    if (!rawConfig || typeof rawConfig !== "object") {
+      return res.status(400).json({ error: "Reminder configuration object is required." });
+    }
+    if (!Array.isArray(rawSchedules)) {
+      return res.status(400).json({ error: "Schedules array is required." });
+    }
+
+    const leadMinutes = Number(rawConfig.leadMinutes);
+    const allowedLeads = [5, 10, 15, 30, 60, 120, 1440];
+    const safeLead = allowedLeads.includes(leadMinutes) ? leadMinutes : 30;
+    const rawCC = clampText(rawConfig.defaultCountryCode, 6);
+    const safeCC = /^\+?\d{1,4}$/.test(rawCC)
+      ? (rawCC.startsWith("+") ? rawCC : `+${rawCC}`)
+      : "+91";
+
+    const tzOffset = typeof rawTzOffset === "number" && Number.isFinite(rawTzOffset)
+      ? Math.max(-840, Math.min(840, Math.round(rawTzOffset)))
+      : 0;
+
+    const sanitizedSchedules: WhatsAppScheduledClass[] = rawSchedules
+      .slice(0, 100)
+      .filter((s: any) => s && typeof s.id === "string" && s.status === "scheduled")
+      .map((s: any) => ({
+        id: clampText(s.id, 100),
+        title: clampText(s.title, 160) || "Live Class",
+        subject: clampText(s.subject, 120) || "General",
+        date: clampText(s.date, 16),
+        time: clampText(s.time, 12),
+        duration: Math.max(5, Math.min(600, Number(s.duration) || 60)),
+        instructorName: clampText(s.instructorName, 120) || "Instructor",
+        location: clampText(s.location, 160) || "Online Classroom",
+        meetingLink: sanitizeMeetingUrl(s.meetingLink),
+        status: "scheduled",
+        recipients: Array.isArray(s.recipients)
+          ? s.recipients
+              .slice(0, 50)
+              .filter((r: any) => r && typeof r.studentId === "string")
+              .map((r: any) => ({
+                studentId: clampText(r.studentId, 100),
+                name: clampText(r.name, 120) || "Student",
+                phone: clampText(r.phone, 32)
+              }))
+          : []
+      }));
+
+    whatsappSchedulerState.config = {
+      enabled: Boolean(rawConfig.enabled),
+      leadMinutes: safeLead,
+      includeMeetingLink: rawConfig.includeMeetingLink !== false,
+      defaultCountryCode: safeCC,
+      messageTemplate: clampText(rawConfig.messageTemplate, 1000) || DEFAULT_WA_TEMPLATE
+    };
+    whatsappSchedulerState.timezoneOffsetMinutes = tzOffset;
+    whatsappSchedulerState.schedules = sanitizedSchedules;
+    whatsappSchedulerState.lastSyncedAt = new Date().toISOString();
+
+    if (whatsappSchedulerState.config.enabled) {
+      void runWhatsAppReminderSweep();
+    }
+
+    return res.status(200).json({
+      ok: true,
+      trackedClasses: sanitizedSchedules.length,
+      trackedRecipients: sanitizedSchedules.reduce((sum, cl) => sum + cl.recipients.length, 0),
+      lastSyncedAt: whatsappSchedulerState.lastSyncedAt
+    });
+  });
+
+  app.post("/api/whatsapp/send-reminders", whatsappSendLimiter, async (req, res) => {
+    const verifiedCaller = await verifyFirebaseBearerToken(req);
+    if (!verifiedCaller) {
+      return res.status(401).json({ error: "Please sign in to send WhatsApp class reminders." });
+    }
+
+    const twilioCfg = getTwilioConfig();
+    if (!twilioCfg.configured) {
+      return res.status(503).json({
+        error: `Twilio WhatsApp is not configured yet. Add ${twilioCfg.missingVars.join(", ")} in environment secrets.`
+      });
+    }
+
+    const { classInfo, recipients, customNote, messageTemplate, includeMeetingLink, defaultCountryCode } = req.body || {};
+    if (!classInfo || typeof classInfo !== "object" || !classInfo.title || !classInfo.date || !classInfo.time) {
+      return res.status(400).json({ error: "Valid class details (title, date, time) are required." });
+    }
+    if (!Array.isArray(recipients) || recipients.length === 0) {
+      return res.status(400).json({ error: "Select at least one enrolled student recipient." });
+    }
+    if (recipients.length > 50) {
+      return res.status(400).json({ error: "Maximum 50 recipients per reminder batch." });
+    }
+
+    const safeClass = {
+      id: clampText(classInfo.id, 100) || "class",
+      title: clampText(classInfo.title, 160),
+      subject: clampText(classInfo.subject, 120) || "General",
+      date: clampText(classInfo.date, 16),
+      time: clampText(classInfo.time, 12),
+      duration: Math.max(5, Math.min(600, Number(classInfo.duration) || 60)),
+      instructorName: clampText(classInfo.instructorName, 120) || "Instructor",
+      location: clampText(classInfo.location, 160) || "Online Classroom",
+      meetingLink: sanitizeMeetingUrl(classInfo.meetingLink)
+    };
+    const safeNote = clampText(customNote, 300);
+    const safeTemplate = clampText(messageTemplate, 1000) || whatsappSchedulerState.config.messageTemplate || DEFAULT_WA_TEMPLATE;
+    const rawCC = clampText(defaultCountryCode, 6) || whatsappSchedulerState.config.defaultCountryCode || "+91";
+    const safeCC = /^\+?\d{1,4}$/.test(rawCC) ? (rawCC.startsWith("+") ? rawCC : `+${rawCC}`) : "+91";
+    const useLink = includeMeetingLink !== false;
+
+    const results: WhatsAppLogEntry[] = [];
+    let sent = 0;
+    let failed = 0;
+    let skipped = 0;
+
+    for (const r of recipients) {
+      const studentId = clampText(r?.studentId, 100);
+      const studentName = clampText(r?.name, 120) || "Student";
+      const rawPhone = clampText(r?.phone, 32);
+      const phoneE164 = normalizeWhatsAppPhone(rawPhone, safeCC);
+
+      if (!phoneE164) {
+        skipped++;
+        const entry: WhatsAppLogEntry = {
+          id: `wa-${Date.now()}-${Math.floor(Math.random() * 100000)}`,
+          classId: safeClass.id,
+          classTitle: safeClass.title,
+          studentId,
+          studentName,
+          phone: rawPhone ? maskPhoneDisplay(rawPhone) : "Missing",
+          status: "skipped",
+          mode: "manual",
+          error: "Invalid or missing phone number.",
+          sentAt: new Date().toISOString()
+        };
+        recordWhatsAppLog(entry);
+        results.push(entry);
+        continue;
+      }
+
+      const body = renderWhatsAppBody(
+        safeTemplate,
+        {
+          studentName,
+          classTitle: safeClass.title,
+          subject: safeClass.subject,
+          date: safeClass.date,
+          time: safeClass.time,
+          duration: safeClass.duration,
+          instructorName: safeClass.instructorName,
+          location: safeClass.location,
+          meetingLink: safeClass.meetingLink,
+          note: safeNote
+        },
+        useLink
+      );
+
+      const dispatch = await sendTwilioWhatsAppMessage({
+        toPhoneE164: phoneE164,
+        body,
+        templateVars: {
+          "1": studentName,
+          "2": safeClass.title,
+          "3": `${safeClass.date} at ${safeClass.time}`,
+          "4": safeClass.location
+        }
+      });
+
+      if (dispatch.ok) {
+        sent++;
+      } else {
+        failed++;
+      }
+
+      const entry: WhatsAppLogEntry = {
+        id: `wa-${Date.now()}-${Math.floor(Math.random() * 100000)}`,
+        classId: safeClass.id,
+        classTitle: safeClass.title,
+        studentId,
+        studentName,
+        phone: maskPhoneDisplay(phoneE164),
+        status: dispatch.ok ? "sent" : "failed",
+        mode: "manual",
+        twilioSid: dispatch.ok ? dispatch.sid : undefined,
+        error: dispatch.ok ? undefined : dispatch.error,
+        sentAt: new Date().toISOString()
+      };
+      recordWhatsAppLog(entry);
+      results.push(entry);
+    }
+
+    return res.status(200).json({
+      sent,
+      failed,
+      skipped,
+      results
+    });
+  });
+
+  app.post("/api/whatsapp/test", whatsappSendLimiter, async (req, res) => {
+    const verifiedCaller = await verifyFirebaseBearerToken(req);
+    if (!verifiedCaller) {
+      return res.status(401).json({ error: "Please sign in to send a test WhatsApp message." });
+    }
+
+    const twilioCfg = getTwilioConfig();
+    if (!twilioCfg.configured) {
+      return res.status(503).json({
+        error: `Twilio WhatsApp is not configured yet. Add ${twilioCfg.missingVars.join(", ")} in environment secrets.`
+      });
+    }
+
+    const rawCC = clampText(req.body?.defaultCountryCode, 6) || whatsappSchedulerState.config.defaultCountryCode || "+91";
+    const safeCC = /^\+?\d{1,4}$/.test(rawCC) ? (rawCC.startsWith("+") ? rawCC : `+${rawCC}`) : "+91";
+    const phoneE164 = normalizeWhatsAppPhone(req.body?.phone, safeCC);
+    if (!phoneE164) {
+      return res.status(400).json({ error: "Enter a valid WhatsApp phone number (e.g. +919876543210)." });
+    }
+
+    const body =
+      "Hello from Learnora! Your Twilio WhatsApp class reminder integration is connected and working.";
+    const dispatch = await sendTwilioWhatsAppMessage({
+      toPhoneE164: phoneE164,
+      body,
+      templateVars: {
+        "1": "Administrator",
+        "2": "Test Class Reminder",
+        "3": new Date().toISOString().slice(0, 16).replace("T", " "),
+        "4": "Learnora Portal"
+      }
+    });
+
+    const entry: WhatsAppLogEntry = {
+      id: `wa-${Date.now()}-${Math.floor(Math.random() * 100000)}`,
+      classId: "test",
+      classTitle: "Twilio Connection Test",
+      studentName: "Test recipient",
+      phone: maskPhoneDisplay(phoneE164),
+      status: dispatch.ok ? "sent" : "failed",
+      mode: "test",
+      twilioSid: dispatch.ok ? dispatch.sid : undefined,
+      error: dispatch.ok ? undefined : dispatch.error,
+      sentAt: new Date().toISOString()
+    };
+    recordWhatsAppLog(entry);
+
+    if (!dispatch.ok) {
+      return res.status(502).json({ ok: false, error: dispatch.error, entry });
+    }
+
+    return res.status(200).json({ ok: true, sid: dispatch.sid, entry });
+  });
+
   // Bind port 3000 immediately so healthchecks succeed without waiting for Vite cold-start
   httpServer.listen(PORT, "0.0.0.0", () => {
     console.log(`Server running on port ${PORT}`);
