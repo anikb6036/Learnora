@@ -1450,143 +1450,158 @@ export default function HomePage({ isDark, onEnterPortal, courses = [], onNaviga
       <LearnoraWaysToBeSeen />
 
       {/* Interactive Academic Pathways Explorer */}
-      <section id="cohort-programs" className="w-full border-t border-slate-200/60 bg-white py-16 md:py-24 relative z-10">
-        <div className="max-w-7xl mx-auto px-6">
-          
-          {/* Section Header */}
-          <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6 mb-16 text-left">
-            <div className="max-w-xl">
-              <div className="text-xs font-bold text-red-500 uppercase tracking-widest mb-2.5 flex items-center gap-1.5">
-                <Bookmark className="w-3.5 h-3.5 text-red-500" /> Curated Syllabus Pathways
-              </div>
-              <h2 className="text-3xl sm:text-4xl font-sans font-black text-[#1D1D1F] tracking-tight leading-tight">
-                Our Interactive Curriculum
-              </h2>
-              <p className="text-sm text-slate-600 mt-2 leading-relaxed">
-                Click on any course card below to view its month-by-month evolution roadmap, batch timings, and curriculum scope instantly.
-              </p>
-            </div>
-            
-            <div className="flex gap-4 sm:gap-8 shrink-0 bg-transparent p-4 rounded-2xl border border-slate-200/60 shadow-xs">
-              <div>
-                <div className="text-xs text-slate-500 font-medium">Available Pathways</div>
-                <div className="text-lg font-bold text-[#1D1D1F] mt-0.5">6 Core Tracks</div>
-              </div>
-              <div className="w-px bg-slate-200" />
-              <div>
-                <div className="text-xs text-slate-500 font-medium">Standard Duration</div>
-                <div className="text-lg font-bold text-[#1D1D1F] mt-0.5">5 Months</div>
-              </div>
-            </div>
-          </div>
+      {(() => {
+        const upcomingCourses = courses.filter(c => c.status === 'upcoming');
+        const uniqueTracks = new Set(
+          upcomingCourses.map(c => (c.name || '').trim().toLowerCase()).filter(Boolean)
+        ).size;
 
-          {/* Interactive Cohorts Dome & Admission Timeline (Level-Matched) */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
-              
-              {/* Left Column: 3D Course Dome Showcase (7 cols) */}
-              <div className="lg:col-span-7 flex flex-col">
-                <CourseDomeShowcase
-                  courses={courses.filter(c => c.status === 'upcoming')}
-                  onSelectCourse={(courseId) => {
-                    if (onNavigate) { onNavigate("/course/" + courseId); }
-                    window.scrollTo(0, 0);
-                  }}
-                  onSeeAllCourses={() => {
-                    if (onNavigate) { onNavigate('/all-courses'); }
-                    else { window.history.pushState({}, '', '/all-courses'); }
-                    window.scrollTo(0, 0);
-                  }}
-                  renderCategoryIcon={(courseName) => {
-                    const category = getCourseCategory(courseName);
-                    return (
-                      <>
-                        {category === 'Product Management with AI' && <PMIcon />}
-                        {category === 'Analytics and AI' && <AnalyticsIcon />}
-                        {category === 'Data Science and AI-ML' && <DataScienceIcon />}
-                        {category === 'Software Development Engineering' && <SDEIcon />}
-                        {category === 'Marketing and Analytics' && <MarketingIcon />}
-                        {category === 'Finance and Technology' && <FinanceIcon />}
-                      </>
-                    );
-                  }}
-                />
-              </div>
+        return (
+          <section
+            id="cohort-programs"
+            className="w-full border-t border-slate-200/90 dark:border-white/10 bg-white dark:bg-[#0C0C0E] py-16 md:py-24 relative z-10"
+          >
+            <div className="max-w-7xl mx-auto px-5 sm:px-8">
+              {/* Section Header */}
+              <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6 pb-8 mb-10 border-b border-slate-900/15 dark:border-white/15 text-left">
+                <div className="max-w-xl space-y-2.5">
+                  <p className="text-xs font-medium text-[#5D1E21] dark:text-rose-300">
+                    Open batches &amp; admissions
+                  </p>
+                  <h2 className="font-serif text-[clamp(2rem,3.6vw,2.75rem)] font-bold text-slate-950 dark:text-white tracking-tight leading-[1.1] [text-wrap:balance]">
+                    Browse our courses
+                  </h2>
+                  <p className="text-[15px] text-slate-600 dark:text-zinc-400 leading-relaxed">
+                    Select any upcoming batch to view its syllabus, fees, and start date, or follow the five steps to apply.
+                  </p>
+                </div>
 
-              {/* Right Column: Detailed Timeline Tracker (5 cols) */}
-              <div className="lg:col-span-5 flex flex-col">
-                <div className="bg-transparent border border-slate-200/60 p-6 rounded-3xl shadow-lg relative h-full flex flex-col justify-between">
+                <div className="flex items-baseline gap-6 text-left shrink-0 tabular-nums">
                   <div>
-                    <div className="flex items-center justify-between gap-2 mb-4">
-                      <div className="flex items-center gap-2">
-                        <h3 className="text-md font-bold text-[#1D1D1F] tracking-tight">
-                          Admission & Onboarding Roadmap
-                        </h3>
-                      </div>
-                      <span className="text-[9.5px] bg-transparent border border-amber-500/40 text-amber-600 dark:text-amber-400 font-bold px-2.5 py-0.5 rounded-md uppercase tracking-wider">
-                        Default Path
-                      </span>
-                    </div>
-
-                    <p className="text-xs text-slate-500 mb-6 leading-relaxed">
-                      Follow these essential stages to secure your academic seat, obtain automated scholarship approval, and onboard into your cohort.
+                    <p className="text-xs text-slate-500 dark:text-zinc-400">Open batches</p>
+                    <p className="font-serif text-2xl font-bold text-slate-950 dark:text-white mt-0.5">
+                      {upcomingCourses.length}
                     </p>
-
-                    {/* Admission Timeline Roadmap */}
-                    <div className="relative space-y-5 before:absolute before:inset-0 before:ml-4 before:-translate-x-px before:h-full before:w-0.5 before:bg-slate-200">
-                      {[
-                        {
-                          step: 1,
-                          title: "Online Registration",
-                          desc: "Fill in your demographic & academic metrics in our streamlined application system to register."
-                        },
-                        {
-                          step: 2,
-                          title: "Scholarship Computation",
-                          desc: "Calculate automated fee reductions up to 100% using our real-time merit & socioeconomic criteria algorithm."
-                        },
-                        {
-                          step: 3,
-                          title: "Academic Micro-Aptitude",
-                          desc: "Complete a structured, proctor-ready web test evaluating logical, data, or analytical fundamentals."
-                        },
-                        {
-                          step: 4,
-                          title: "Advisor Alignment Sync",
-                          desc: "Conduct a brief profile assessment and interview with Learnora faculty to match your academic aims."
-                        },
-                        {
-                          step: 5,
-                          title: "Secure Workspace Credentials",
-                          desc: "Obtain your digitized student portal profile, meet your cohort, and access your custom active progress roadmap."
-                        }
-                      ].map((step, idx) => (
-                        <div key={idx} className="relative flex items-start gap-4">
-                          <div className="flex items-center justify-center w-8 h-8 rounded-full bg-indigo-500 text-white font-black text-xs z-10 shrink-0 shadow-md">
-                            {step.step}
-                          </div>
-                          <div className="text-left bg-transparent p-3.5 rounded-xl border border-slate-200/60 w-full shadow-xs">
-                            <h4 className="font-bold text-xs text-[#1D1D1F]">Step {step.step}: {step.title}</h4>
-                            <p className="text-[10.5px] text-slate-500 mt-1 leading-relaxed">{step.desc}</p>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
                   </div>
-
-                  {/* Action CTA for Admission */}
-                  <div className="mt-6 pt-2">
-                    <button
-                      onClick={() => onEnterPortal('fastReg')}
-                      className="w-full py-3.5 bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-500 hover:to-indigo-600 text-white rounded-xl font-bold flex items-center justify-center gap-2 transition-all shadow-md active:scale-[0.98] text-xs cursor-pointer"
-                    >
-                      Start Admission Application <ArrowRight className="w-4 h-4" />
-                    </button>
+                  <div className="w-px self-stretch bg-slate-200 dark:bg-white/10" aria-hidden="true" />
+                  <div>
+                    <p className="text-xs text-slate-500 dark:text-zinc-400">Active courses</p>
+                    <p className="font-serif text-2xl font-bold text-slate-950 dark:text-white mt-0.5">
+                      {uniqueTracks || upcomingCourses.length}
+                    </p>
                   </div>
                 </div>
               </div>
+
+              {/* Two-Column Course Gallery & Admission Steps */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-stretch">
+                {/* Left Column: Course Gallery / 3D Dome (8 cols) */}
+                <div className="lg:col-span-7 flex flex-col">
+                  <CourseDomeShowcase
+                    courses={upcomingCourses}
+                    onSelectCourse={(courseId) => {
+                      if (onNavigate) { onNavigate("/course/" + courseId); }
+                      window.scrollTo(0, 0);
+                    }}
+                    onSeeAllCourses={() => {
+                      if (onNavigate) { onNavigate('/all-courses'); }
+                      else { window.history.pushState({}, '', '/all-courses'); }
+                      window.scrollTo(0, 0);
+                    }}
+                    renderCategoryIcon={(courseName) => {
+                      const category = getCourseCategory(courseName);
+                      return (
+                        <>
+                          {category === 'Product Management with AI' && <PMIcon />}
+                          {category === 'Analytics and AI' && <AnalyticsIcon />}
+                          {category === 'Data Science and AI-ML' && <DataScienceIcon />}
+                          {category === 'Software Development Engineering' && <SDEIcon />}
+                          {category === 'Marketing and Analytics' && <MarketingIcon />}
+                          {category === 'Finance and Technology' && <FinanceIcon />}
+                        </>
+                      );
+                    }}
+                  />
+                </div>
+
+                {/* Right Column: Quiet Editorial Admission Steps (5 cols) */}
+                <aside className="lg:col-span-5 flex flex-col">
+                  <div className="bg-[#FAF9F6] dark:bg-[#131316] border border-slate-200/90 dark:border-white/10 rounded-lg p-6 sm:p-8 h-full flex flex-col justify-between">
+                    <div>
+                      <div className="pb-4 border-b border-slate-200/90 dark:border-white/10 space-y-1.5">
+                        <p className="text-xs font-medium text-[#5D1E21] dark:text-rose-300">
+                          Admission guide
+                        </p>
+                        <h3 className="font-serif text-2xl font-bold text-slate-950 dark:text-white tracking-tight">
+                          How to apply
+                        </h3>
+                        <p className="text-[13.5px] text-slate-600 dark:text-zinc-400 leading-relaxed">
+                          Five straightforward steps from your application form to your first live class.
+                        </p>
+                      </div>
+
+                      <ol className="divide-y divide-slate-200/80 dark:divide-white/10">
+                        {[
+                          {
+                            num: '01',
+                            title: 'Submit your application',
+                            desc: 'Share your basic contact details, education background, and preferred batch.'
+                          },
+                          {
+                            num: '02',
+                            title: 'Check scholarship eligibility',
+                            desc: 'See any tuition waiver you qualify for based on your academic score.'
+                          },
+                          {
+                            num: '03',
+                            title: 'Take the entrance test',
+                            desc: 'Required only for batches that list an exam; other courses admit directly.'
+                          },
+                          {
+                            num: '04',
+                            title: 'Short advisor call',
+                            desc: 'Speak briefly with an instructor to confirm your batch timing and goals.'
+                          },
+                          {
+                            num: '05',
+                            title: 'Join your student portal',
+                            desc: 'Receive your login details, view your schedule, and start learning.'
+                          }
+                        ].map((step) => (
+                          <li key={step.num} className="py-4 flex items-baseline gap-4 text-left">
+                            <span className="font-mono text-xs text-slate-400 dark:text-zinc-500 tabular-nums shrink-0 w-6">
+                              {step.num}
+                            </span>
+                            <div className="min-w-0 space-y-0.5">
+                              <h4 className="text-sm font-semibold text-slate-900 dark:text-white leading-snug">
+                                {step.title}
+                              </h4>
+                              <p className="text-[13px] text-slate-600 dark:text-zinc-400 leading-relaxed">
+                                {step.desc}
+                              </p>
+                            </div>
+                          </li>
+                        ))}
+                      </ol>
+                    </div>
+
+                    <div className="pt-6 mt-2 border-t border-slate-200/90 dark:border-white/10">
+                      <button
+                        type="button"
+                        onClick={() => onEnterPortal('fastReg')}
+                        className="w-full py-3.5 px-5 bg-[#5D1E21] hover:bg-[#491619] dark:bg-[#F5F2EC] dark:hover:bg-white text-white dark:text-slate-900 rounded-md font-semibold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        <span>Start your application</span>
+                        <ArrowRight className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                </aside>
+              </div>
             </div>
-        </div>
-      </section>
+          </section>
+        );
+      })()}
 
       {/* About Our Learnora: Interactive Flow Section */}
       <section className="w-full border-t border-slate-200/60 bg-white py-16 md:py-24 relative z-10">
@@ -1713,1225 +1728,1142 @@ export default function HomePage({ isDark, onEnterPortal, courses = [], onNaviga
         </div>
       </section>
 
-      {/* Learnora Integrated System Workflows Section */}
-      <section id="learnora-workflows" className="w-full border-t border-slate-200/60 bg-slate-50 py-16 md:py-24 relative z-10 text-left">
-        <div className="max-w-7xl mx-auto px-6">
-          
+      {/* How Learning Runs at Learnora */}
+      <section
+        id="learnora-workflows"
+        className="w-full border-t border-slate-200/90 dark:border-white/10 bg-[#FAF9F6] dark:bg-[#111113] py-16 md:py-24 relative z-10 text-left"
+      >
+        <div className="max-w-7xl mx-auto px-5 sm:px-8">
+
           {/* Section Header */}
-          <div className="max-w-3xl mb-16 space-y-4">
-            <div className="inline-flex items-center px-3 py-1.5 rounded-full bg-transparent border border-red-500/20 text-red-600 text-[10px] font-bold tracking-wider uppercase">
-              SYSTEM PIPELINES
-            </div>
-            <h2 className="text-3xl sm:text-4xl font-sans font-black text-[#1D1D1F] tracking-tight leading-tight">
-              Interactive Operational Workflows
+          <div className="max-w-2xl mb-10 space-y-2.5">
+            <p className="text-xs font-medium text-[#5D1E21] dark:text-rose-300">
+              How learning runs here
+            </p>
+            <h2 className="font-serif text-[clamp(2rem,3.6vw,2.75rem)] font-bold text-slate-950 dark:text-white tracking-tight leading-[1.1] [text-wrap:balance]">
+              Inside the student experience
             </h2>
-            <p className="text-sm text-slate-600 leading-relaxed">
-              Explore the automated pipelines, human-guided mentor networks, and real-time grading engines that run behind the scenes. Select a workspace module below to see how our systems communicate to secure student progress.
+            <p className="text-[15px] text-slate-600 dark:text-zinc-400 leading-relaxed">
+              From joining your batch to attending live classes, finishing practical assignments, and preparing for interviews, here is how each part works.
             </p>
           </div>
 
-          {/* Workflow Tab Selectors */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-12">
+          {/* Hairline Underline Tabs */}
+          <div
+            role="tablist"
+            aria-label="Student experience sections"
+            className="flex overflow-x-auto border-b border-slate-200/90 dark:border-white/10 gap-6 sm:gap-9 mb-10 no-scrollbar"
+          >
             {[
-              {
-                id: 'student',
-                label: 'Student Portal Flow',
-                desc: 'Onboarding & Cohorts',
-                icon: Users,
-                activeColor: 'border-indigo-500 bg-indigo-500/5 text-indigo-600'
-              },
-              {
-                id: 'course',
-                label: 'Course Progression Flow',
-                desc: 'Modular Content Delivery',
-                icon: BookOpen,
-                activeColor: 'border-red-500 bg-red-500/5 text-red-600'
-              },
-              {
-                id: 'assessment',
-                label: 'Interactive Assessment',
-                desc: 'Sandbox Auto-Grading',
-                icon: Code2,
-                activeColor: 'border-amber-500 bg-amber-500/5 text-amber-600'
-              },
-              {
-                id: 'evolution',
-                label: 'Milestone Evolution',
-                desc: 'GPA & Career Placements',
-                icon: Award,
-                activeColor: 'border-emerald-500 bg-emerald-500/5 text-emerald-600'
-              }
+              { id: 'student', num: '01', label: 'Student Portal', sub: 'Joining & study groups' },
+              { id: 'course', num: '02', label: 'Classes & Lessons', sub: 'Live sessions & notes' },
+              { id: 'assessment', num: '03', label: 'Assignments & Tests', sub: 'Practice & review' },
+              { id: 'evolution', num: '04', label: 'Grades & Placement', sub: 'Certificates & careers' }
             ].map((tab) => {
-              const TabIcon = tab.icon;
               const isActive = activeWorkflowTab === tab.id;
-              
               return (
                 <button
                   key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
                   onClick={() => setActiveWorkflowTab(tab.id as any)}
-                  className={`p-4 rounded-2xl border text-left transition-all duration-200 cursor-pointer group hover:shadow-xs ${
-                    isActive 
-                      ? tab.activeColor + ' border-2 shadow-xs' 
-                      : 'border-slate-200 bg-white hover:border-slate-300'
+                  className={`pb-4 -mb-px border-b-2 text-left transition-colors cursor-pointer shrink-0 whitespace-nowrap ${
+                    isActive
+                      ? 'border-[#5D1E21] dark:border-[#F5F2EC] text-slate-950 dark:text-white'
+                      : 'border-transparent text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
-                  <div className="flex items-center gap-2.5">
-                    <div className={`p-1.5 rounded-lg border ${
-                      isActive 
-                        ? 'bg-white border-transparent' 
-                        : 'bg-slate-50 border-slate-200/60 group-hover:bg-slate-100'
+                  <div className="flex items-baseline gap-2">
+                    <span className={`font-mono text-[11px] tabular-nums ${
+                      isActive ? 'text-[#5D1E21] dark:text-rose-300' : 'text-slate-400 dark:text-zinc-500'
                     }`}>
-                      <TabIcon className={`w-4 h-4 ${
-                        isActive ? 'text-inherit' : 'text-slate-500'
-                      }`} />
-                    </div>
-                    <div>
-                      <div className="text-xs font-black text-[#1D1D1F] tracking-tight">{tab.label}</div>
-                      <div className="text-[10px] text-slate-500 mt-0.5">{tab.desc}</div>
-                    </div>
+                      {tab.num}
+                    </span>
+                    <span className="text-sm font-semibold tracking-tight">{tab.label}</span>
                   </div>
+                  <span className="block text-xs text-slate-500 dark:text-zinc-400 mt-0.5 pl-6">
+                    {tab.sub}
+                  </span>
                 </button>
               );
             })}
           </div>
 
-          {/* Core Content Area - Tabs View */}
-          <div className="bg-white border border-slate-200/60 rounded-3xl p-6 md:p-10 shadow-lg relative overflow-hidden">
-            <AnimatePresence mode="wait">
-              {activeWorkflowTab === 'student' && (
-                <motion.div
-                  key="student"
-                  initial={{ opacity: 0, x: 15 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -15 }}
-                  transition={{ duration: 0.25 }}
-                  className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center"
-                >
-                  {/* Left: Detailed Workflow Process */}
-                  <div className="lg:col-span-8 space-y-6">
-                    <div className="space-y-2">
-                      <span className="text-[10px] font-black text-indigo-500 uppercase tracking-widest block">PILLAR 01</span>
-                      <h3 className="text-2xl font-black text-[#1D1D1F] tracking-tight">Student Portal & Cohort Allocation Flow</h3>
-                      <p className="text-xs text-slate-600 leading-relaxed">
-                        Say goodbye to standard scattered spreadsheets. Our Student Management System automates scholarship checks, structures proctor-compliant student identities, and assigns balanced peer cohorts to maximize study group collaboration.
-                      </p>
-                    </div>
-
-                    <div className="relative space-y-6 before:absolute before:inset-0 before:left-4 before:h-full before:w-0.5 before:bg-slate-100">
-                      {[
-                        {
-                          step: "01",
-                          title: "Socioeconomic Scholarship Review",
-                          desc: "The system ingests self-reported credentials and merit indexes, automatically applying up to a 100% tuition waiver based on localized algorithms."
-                        },
-                        {
-                          step: "02",
-                          title: "Algorithmic Cohort Sorting",
-                          desc: "Learners with matching academic backgrounds and time zones are paired dynamically into focused peer workspaces."
-                        },
-                        {
-                          step: "03",
-                          title: "Calendar & Lecture Synchronization",
-                          desc: "Allocates active course schedules, setting proctored lecture counters and automatic Q&A reminder alarms directly on the user dashboard."
-                        },
-                        {
-                          step: "04",
-                          title: "Unified Student Workspace Credentials",
-                          desc: "Deploys a central identity profile with secure access, linking the student folder, live countdowns, and active chat groups."
-                        }
-                      ].map((item, i) => (
-                        <div key={i} className="relative flex items-start gap-4">
-                          <div className="flex items-center justify-center w-8 h-8 rounded-full bg-indigo-500 text-white font-black text-xs z-10 shrink-0 shadow-sm">
-                            {item.step}
-                          </div>
-                          <div>
-                            <h4 className="font-bold text-xs text-[#1D1D1F]">{item.title}</h4>
-                            <p className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">{item.desc}</p>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
+          {/* Active Tab Content */}
+          <AnimatePresence mode="wait">
+            {activeWorkflowTab === 'student' && (
+              <motion.div
+                key="student"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.18 }}
+                className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start"
+              >
+                {/* Left Column: Plain-English Overview */}
+                <div className="lg:col-span-6 space-y-6">
+                  <div className="space-y-2.5">
+                    <p className="font-mono text-xs text-slate-400 dark:text-zinc-500 tabular-nums">
+                      01 of 04
+                    </p>
+                    <h3 className="font-serif text-2xl sm:text-[1.85rem] font-bold text-slate-950 dark:text-white tracking-tight leading-tight">
+                      A clear home for your batch
+                    </h3>
+                    <p className="text-[14.5px] text-slate-600 dark:text-zinc-400 leading-relaxed">
+                      Once admitted, everything lives in one tidy student profile—your fee status, batch schedule, assigned study group, and instructor contacts—without chasing links across spreadsheets or chat threads.
+                    </p>
                   </div>
 
-                  {/* Right: Live Interactive Simulator */}
-                  <div className="lg:col-span-4 space-y-6 max-w-md lg:max-w-none mx-auto w-full">
-                    <div className="bg-white/40 dark:bg-zinc-900/40 backdrop-blur-md border border-slate-300/60 dark:border-zinc-700/60 rounded-2xl shadow-xl text-left text-slate-800 dark:text-slate-100 overflow-hidden flex flex-col">
-                      {/* macOS Window Header (macOS Sierra Style) */}
-                      <div className="bg-white/40 dark:bg-zinc-800/40 border-b border-slate-300/50 dark:border-zinc-700/50 px-3 py-2 flex items-center select-none shrink-0 relative min-h-[42px] backdrop-blur-md">
-                        {/* Left: macOS Dots (Absolutely Positioned) */}
-                        <div className="absolute left-3.5 flex items-center gap-1.5">
-                          <div className="w-2.5 h-2.5 rounded-full bg-[#FF5F56] border border-[#E0443E] shadow-[inset_0_0.5px_0.5px_rgba(0,0,0,0.15)] shrink-0" />
-                          <div className="w-2.5 h-2.5 rounded-full bg-[#FFBD2E] border border-[#DEA123] shadow-[inset_0_0.5px_0.5px_rgba(0,0,0,0.15)] shrink-0" />
-                          <div className="w-2.5 h-2.5 rounded-full bg-[#27C93F] border border-[#1AAB29] shadow-[inset_0_0.5px_0.5px_rgba(0,0,0,0.15)] shrink-0" />
+                  <ol className="divide-y divide-slate-200/80 dark:divide-white/10 border-t border-b border-slate-200/80 dark:border-white/10">
+                    {[
+                      {
+                        step: '01',
+                        title: 'Scholarship and fee review',
+                        desc: 'Share your academic score and fee details once so eligible tuition waivers are calculated before you pay.'
+                      },
+                      {
+                        step: '02',
+                        title: 'Balanced study group placement',
+                        desc: 'Learners in similar time zones and skill levels are grouped together so discussions and code reviews stay useful.'
+                      },
+                      {
+                        step: '03',
+                        title: 'Class calendar and reminders',
+                        desc: 'Upcoming live lectures, doubt-clearing hours, and assignment deadlines appear on your schedule automatically.'
+                      },
+                      {
+                        step: '04',
+                        title: 'One student login for everything',
+                        desc: 'Use a single portal account to open recordings, submit homework, check attendance, and message your batch.'
+                      }
+                    ].map((item) => (
+                      <li key={item.step} className="py-4 flex items-baseline gap-4">
+                        <span className="font-mono text-xs text-slate-400 dark:text-zinc-500 tabular-nums w-6 shrink-0">
+                          {item.step}
+                        </span>
+                        <div className="min-w-0 space-y-0.5">
+                          <h4 className="text-sm font-semibold text-slate-900 dark:text-white leading-snug">
+                            {item.title}
+                          </h4>
+                          <p className="text-[13px] text-slate-600 dark:text-zinc-400 leading-relaxed">
+                            {item.desc}
+                          </p>
                         </div>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
 
-                        {/* Center/Full: macOS Sierra style Tabs segment */}
-                        <div className="flex bg-white/40 dark:bg-zinc-800/40 border border-slate-300/50 dark:border-zinc-700/50 p-0.5 rounded-md shadow-[inset_0_1px_1px_rgba(0,0,0,0.05)] w-full ml-14 mr-1 backdrop-blur-sm">
+                {/* Right Column: Flat Editorial Record Preview */}
+                <div className="lg:col-span-6 space-y-5">
+                  <div className="bg-white dark:bg-[#161619] border border-slate-200/90 dark:border-white/10 rounded-lg overflow-hidden">
+                    <div className="bg-[#F7F6F2] dark:bg-white/[0.03] border-b border-slate-200/90 dark:border-white/10 px-5 pt-3.5 flex flex-wrap items-center justify-between gap-3">
+                      <span className="text-xs font-medium text-slate-500 dark:text-zinc-400 pb-3">
+                        Sample student record
+                      </span>
+                      <div className="flex items-center gap-5">
+                        {[
+                          { id: 'profile', label: 'Profile' },
+                          { id: 'cohort', label: 'Study group' },
+                          { id: 'scholarship', label: 'Fee estimate' }
+                        ].map((sub) => (
                           <button
-                            onClick={() => setStudentActiveTab('profile')}
-                            className={`flex-1 py-1 text-[11px] font-semibold rounded transition-all flex items-center justify-center gap-1.5 cursor-pointer min-w-0 ${
-                              studentActiveTab === 'profile'
-                                ? 'bg-white/90 dark:bg-zinc-700/90 text-slate-900 dark:text-white font-bold shadow-sm border border-slate-300/80 dark:border-zinc-600'
-                                : 'text-slate-600 dark:text-slate-300 hover:bg-white/30 border border-transparent'
+                            key={sub.id}
+                            type="button"
+                            onClick={() => setStudentActiveTab(sub.id as any)}
+                            className={`pb-3 -mb-px border-b-2 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                              studentActiveTab === sub.id
+                                ? 'border-[#5D1E21] dark:border-[#F5F2EC] text-slate-950 dark:text-white'
+                                : 'border-transparent text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
                             }`}
                           >
-                            <UserCheck className="w-3.5 h-3.5 shrink-0 text-slate-500" />
-                            <span className="truncate">Identity</span>
+                            {sub.label}
                           </button>
-                          <button
-                            onClick={() => setStudentActiveTab('cohort')}
-                            className={`flex-1 py-1 text-[11px] font-semibold rounded transition-all flex items-center justify-center gap-1.5 cursor-pointer min-w-0 border-l border-slate-200/50 ${
-                              studentActiveTab === 'cohort'
-                                ? 'bg-white/90 dark:bg-zinc-700/90 text-slate-900 dark:text-white font-bold shadow-sm border border-slate-300/80 dark:border-zinc-600'
-                                : 'text-slate-600 dark:text-slate-300 hover:bg-white/30 border border-transparent'
-                            }`}
-                          >
-                            <Users className="w-3.5 h-3.5 shrink-0 text-slate-500" />
-                            <span className="truncate">Cohort</span>
-                          </button>
-                          <button
-                            onClick={() => setStudentActiveTab('scholarship')}
-                            className={`flex-1 py-1 text-[11px] font-semibold rounded transition-all flex items-center justify-center gap-1.5 cursor-pointer min-w-0 border-l border-slate-200/50 ${
-                              studentActiveTab === 'scholarship'
-                                ? 'bg-white/90 dark:bg-zinc-700/90 text-slate-900 dark:text-white font-bold shadow-sm border border-slate-300/80 dark:border-zinc-600'
-                                : 'text-slate-600 dark:text-slate-300 hover:bg-white/30 border border-transparent'
-                            }`}
-                          >
-                            <Calculator className="w-3.5 h-3.5 shrink-0 text-slate-500" />
-                            <span className="truncate">Waiver</span>
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* Tab Contents with AnimatePresence */}
-                      <div className="flex-1 bg-white/30 dark:bg-zinc-900/30 backdrop-blur-md flex flex-col justify-between relative shadow-[inset_0_1px_0_rgba(255,255,255,0.3)]">
-                        <AnimatePresence mode="wait">
-                          {studentActiveTab === 'profile' && (
-                            <motion.div
-                              key="profile"
-                              initial={{ opacity: 0 }}
-                              animate={{ opacity: 1 }}
-                              exit={{ opacity: 0 }}
-                              transition={{ duration: 0.15 }}
-                              className="flex gap-6 p-6 items-start w-full min-h-[250px]"
-                            >
-                              <div className="shrink-0 pt-2">
-                                {/* Simulated App Icon / Logo */}
-                                <div className="w-24 h-24 rounded-full bg-gradient-to-br from-[#E2E2E2] to-[#B0B0B0] shadow-[inset_0_2px_4px_rgba(255,255,255,0.8),0_2px_10px_rgba(0,0,0,0.15)] flex items-center justify-center border border-[#999]">
-                                  <div className="w-20 h-20 rounded-full bg-slate-200 shadow-inner flex items-center justify-center text-white text-3xl font-light overflow-hidden">
-                                    <img 
-                                      src="https://t3.ftcdn.net/jpg/15/99/91/60/360_F_1599916082_RWnDyL7can2YDiNjyD2RXRkNuktlbto.jpg" 
-                                      alt="Rohan Sharma" 
-                                      className="w-full h-full object-cover"
-                                      referrerPolicy="no-referrer"
-                                    />
-                                  </div>
-                                </div>
-                              </div>
-                              <div className="flex-1 pt-1 space-y-1 text-[#333]">
-                                <h2 className="text-3xl font-light text-black tracking-tight mb-2">Rohan Sharma</h2>
-                                <p className="text-[11px] font-bold text-[#555] mb-4">Version 10.12.1 <span className="font-normal text-emerald-600">(Online)</span></p>
-                                
-                                <div className="text-[11px] font-bold text-[#555] pb-1">
-                                  Account <span className="font-normal text-black ml-4">rohan.sharma@example.com</span>
-                                </div>
-                                <div className="text-[11px] font-bold text-[#555] pb-1">
-                                  System ID <span className="font-normal text-black ml-[19px]">#LRN-984210-CO</span>
-                                </div>
-                                <div className="text-[11px] font-bold text-[#555] pb-1">
-                                  Clearance <span className="font-normal text-black ml-[15px]">Secure & Verified</span>
-                                </div>
-                                <div className="text-[11px] font-bold text-[#555] pb-4">
-                                  Storage <span className="font-normal text-black ml-[27px]">50 GB Allocated</span>
-                                </div>
-
-                                <div className="pt-2 flex gap-2">
-                                  <button className="px-4 py-1.5 bg-white/40 dark:bg-zinc-800/40 backdrop-blur-sm border border-slate-300/70 dark:border-zinc-700/70 rounded shadow-sm text-[11px] font-medium text-slate-800 dark:text-slate-100 hover:bg-white/60 active:bg-white/80 transition-all cursor-pointer">
-                                    System Report...
-                                  </button>
-                                  <button className="px-4 py-1.5 bg-white/40 dark:bg-zinc-800/40 backdrop-blur-sm border border-slate-300/70 dark:border-zinc-700/70 rounded shadow-sm text-[11px] font-medium text-slate-800 dark:text-slate-100 hover:bg-white/60 active:bg-white/80 transition-all cursor-pointer">
-                                    Network Diagnostics...
-                                  </button>
-                                </div>
-                              </div>
-                            </motion.div>
-                          )}
-
-                          {studentActiveTab === 'cohort' && (
-                            <motion.div
-                              key="cohort"
-                              initial={{ opacity: 0 }}
-                              animate={{ opacity: 1 }}
-                              exit={{ opacity: 0 }}
-                              transition={{ duration: 0.15 }}
-                              className="p-6 w-full min-h-[250px] flex flex-col"
-                            >
-                              <h2 className="text-xl font-light text-black tracking-tight mb-4 text-center">Assigned Study Group Squad</h2>
-                              
-                              <div className="bg-white border border-[#C3C3C3] rounded shadow-[inset_0_1px_2px_rgba(0,0,0,0.05)] flex-1 overflow-hidden">
-                                <div className="grid grid-cols-[1fr_1fr_1fr] text-[10px] text-[#666] border-b border-[#D5D5D5] bg-[#F5F5F5]">
-                                  <div className="px-3 py-1 border-r border-[#D5D5D5]">Peer Name</div>
-                                  <div className="px-3 py-1 border-r border-[#D5D5D5]">Role</div>
-                                  <div className="px-3 py-1">Status</div>
-                                </div>
-                                <div className="text-[11px] text-black">
-                                  <div className="grid grid-cols-[1fr_1fr_1fr] border-b border-[#EDEDED] bg-[#E7F3FF]">
-                                    <div className="px-3 py-1.5">Rohit S. (Bengaluru)</div>
-                                    <div className="px-3 py-1.5 text-[#555]">Study Lead</div>
-                                    <div className="px-3 py-1.5 text-emerald-600">Solving Module 2</div>
-                                  </div>
-                                  <div className="grid grid-cols-[1fr_1fr_1fr] border-b border-[#EDEDED]">
-                                    <div className="px-3 py-1.5">Alex M. (SF)</div>
-                                    <div className="px-3 py-1.5 text-[#555]">Peer Companion</div>
-                                    <div className="px-3 py-1.5 text-amber-600">Joined Classroom</div>
-                                  </div>
-                                  <div className="grid grid-cols-[1fr_1fr_1fr]">
-                                    <div className="px-3 py-1.5">Jane D. (London)</div>
-                                    <div className="px-3 py-1.5 text-[#555]">Alumni Mentor</div>
-                                    <div className="px-3 py-1.5 text-indigo-600">Monitoring Workspace</div>
-                                  </div>
-                                </div>
-                              </div>
-                            </motion.div>
-                          )}
-
-                          {studentActiveTab === 'scholarship' && (
-                            <motion.div
-                              key="scholarship"
-                              initial={{ opacity: 0 }}
-                              animate={{ opacity: 1 }}
-                              exit={{ opacity: 0 }}
-                              transition={{ duration: 0.15 }}
-                              className="p-6 w-full min-h-[250px] flex flex-col items-center justify-center"
-                            >
-                              <div className="text-center w-full max-w-sm">
-                                <div className="w-16 h-16 mx-auto mb-4 opacity-80">
-                                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1" className="w-full h-full text-slate-400">
-                                    <rect x="3" y="3" width="18" height="18" rx="2" />
-                                    <line x1="3" y1="9" x2="21" y2="9" />
-                                    <line x1="9" y1="21" x2="9" y2="9" />
-                                  </svg>
-                                </div>
-                                <h2 className="text-xl font-light text-black tracking-tight mb-2">Tuition Waiver Calculation</h2>
-                                <p className="text-[11px] text-[#555] mb-6">Select a financial tier to run simulations.</p>
-                                
-                                <div className="flex bg-[#F5F5F5] border border-[#C3C3C3] p-0.5 rounded shadow-[inset_0_1px_1px_rgba(0,0,0,0.05)] w-full">
-                                  {[
-                                    { id: 'standard', label: 'Standard (0%)' },
-                                    { id: 'merit', label: 'Merit (30%)' },
-                                    { id: 'socioeconomic', label: 'Grant (100%)' }
-                                  ].map((tier) => (
-                                    <button
-                                      key={tier.id}
-                                      onClick={() => setScholarshipTier(tier.id as any)}
-                                      className={`flex-1 py-1 text-[11px] font-semibold transition-all cursor-default rounded-sm ${
-                                        scholarshipTier === tier.id
-                                          ? 'bg-[#B1B1B1] text-white shadow-[inset_0_1px_2px_rgba(0,0,0,0.25)]'
-                                          : 'text-[#333] hover:bg-[#EAEAEA]'
-                                      }`}
-                                    >
-                                      {tier.label}
-                                    </button>
-                                  ))}
-                                </div>
-                                
-                                <div className="mt-6 text-[12px] text-black flex justify-between px-4">
-                                  <span>Net Outstanding Fee:</span>
-                                  <span className="font-bold">
-                                    {scholarshipTier === 'standard' && '$1,499 USD'}
-                                    {scholarshipTier === 'merit' && '$1,049 USD'}
-                                    {scholarshipTier === 'socioeconomic' && '$0 USD'}
-                                  </span>
-                                </div>
-                              </div>
-                            </motion.div>
-                          )}
-                        </AnimatePresence>
-
-                        {/* Interactive Footer */}
-                        <div className="h-7 border-t border-slate-300/50 dark:border-zinc-700/50 bg-white/30 dark:bg-zinc-900/30 backdrop-blur-sm flex items-center justify-between px-3 text-[10px] text-slate-600 dark:text-slate-300">
-                          <span className="flex items-center gap-1.5">
-                            <span>Proctor-Compliant Sorting Active</span>
-                          </span>
-                          <span className="font-bold">Locked & Verified</span>
-                        </div>
+                        ))}
                       </div>
                     </div>
 
-                    {/* Highlight Image */}
-                    <div className="relative rounded-2xl overflow-hidden aspect-[16/8] border border-slate-200/80 shadow-md">
-                      <img
-                        src="https://images.unsplash.com/photo-1522071820081-009f0129c71c?auto=format&fit=crop&w=800&q=80"
-                        alt="Student Cohorts Collaboration"
-                        className="w-full h-full object-cover"
-                        referrerPolicy="no-referrer"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-transparent to-transparent flex items-end p-4">
-                        <div className="text-left">
-                          <div className="text-[9px] text-indigo-300 font-bold uppercase tracking-wider">Operational Outcome</div>
-                          <p className="text-xs text-white font-bold leading-tight mt-0.5">Automated student registration & balanced team assignments.</p>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </motion.div>
-              )}
-
-              {activeWorkflowTab === 'course' && (
-                <motion.div
-                  key="course"
-                  initial={{ opacity: 0, x: 15 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -15 }}
-                  transition={{ duration: 0.25 }}
-                  className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center"
-                >
-                  {/* Left: Detailed Workflow Process */}
-                  <div className="lg:col-span-8 space-y-6">
-                    <div className="space-y-2">
-                      <span className="text-[10px] font-black text-red-500 uppercase tracking-widest block">PILLAR 02</span>
-                      <h3 className="text-2xl font-black text-[#1D1D1F] tracking-tight">Modular Course Flow & Content Delivery Engine</h3>
-                      <p className="text-xs text-slate-600 leading-relaxed">
-                        Traditional educational systems throw high-stress static text or long, boring pre-recorded videos at students. Learnora delivers a modular course pipeline where concepts unlock progressively through a series of live, proctored sessions.
-                      </p>
-                    </div>
-
-                    <div className="relative space-y-6 before:absolute before:inset-0 before:left-4 before:h-full before:w-0.5 before:bg-slate-100">
-                      {[
-                        {
-                          step: "01",
-                          title: "Concept-by-Concept Gated Unlocking",
-                          desc: "Advanced modules and curriculum sub-topics unlock dynamically as students achieve satisfactory grades in core prerequisites."
-                        },
-                        {
-                          step: "02",
-                          title: "Live Walkthrough & Discussion Session",
-                          desc: "Industry professionals lead interactive webinars using real-time split-screen code sandboxes, answering live student questions."
-                        },
-                        {
-                          step: "03",
-                          title: "Direct Codebase & Resource Ingestion",
-                          desc: "The system automatically pushes associated slide decks, template repos, and reference notes directly into the student's workspace tab."
-                        },
-                        {
-                          step: "04",
-                          title: "Adaptive Daily Micro-Challenges",
-                          desc: "Triggers mini logical assessments within the workspace, immediately establishing key coding intuition while concepts are fresh."
-                        }
-                      ].map((item, i) => (
-                        <div key={i} className="relative flex items-start gap-4">
-                          <div className="flex items-center justify-center w-8 h-8 rounded-full bg-red-500 text-white font-black text-xs z-10 shrink-0 shadow-sm">
-                            {item.step}
-                          </div>
-                          <div>
-                            <h4 className="font-bold text-xs text-[#1D1D1F]">{item.title}</h4>
-                            <p className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">{item.desc}</p>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Right: Live Interactive Simulator */}
-                  <div className="lg:col-span-4 space-y-6 max-w-md lg:max-w-none mx-auto w-full">
-                    <div className="bg-white/40 dark:bg-zinc-900/40 backdrop-blur-md border border-slate-300/60 dark:border-zinc-700/60 rounded-2xl shadow-xl text-left text-slate-800 dark:text-slate-100 overflow-hidden flex flex-col">
-                      {/* macOS Window Header (macOS Sierra Style) */}
-                      <div className="bg-white/40 dark:bg-zinc-800/40 border-b border-slate-300/50 dark:border-zinc-700/50 px-3 py-2 flex items-center select-none shrink-0 relative min-h-[42px] backdrop-blur-md">
-                        {/* Left: macOS Dots (Absolutely Positioned) */}
-                        <div className="absolute left-3.5 flex items-center gap-1.5">
-                          <div className="w-2.5 h-2.5 rounded-full bg-[#FF5F56] border border-[#E0443E] shadow-[inset_0_0.5px_0.5px_rgba(0,0,0,0.15)] shrink-0" />
-                          <div className="w-2.5 h-2.5 rounded-full bg-[#FFBD2E] border border-[#DEA123] shadow-[inset_0_0.5px_0.5px_rgba(0,0,0,0.15)] shrink-0" />
-                          <div className="w-2.5 h-2.5 rounded-full bg-[#27C93F] border border-[#1AAB29] shadow-[inset_0_0.5px_0.5px_rgba(0,0,0,0.15)] shrink-0" />
-                        </div>
-
-                        {/* Center/Full: macOS Sierra style Tabs segment */}
-                        <div className="flex bg-white/40 dark:bg-zinc-800/40 border border-slate-300/50 dark:border-zinc-700/50 p-0.5 rounded-md shadow-[inset_0_1px_1px_rgba(0,0,0,0.05)] w-full ml-14 mr-1 backdrop-blur-sm">
-                          <button
-                            onClick={() => setCourseActiveTab('progress')}
-                            className={`flex-1 py-1 text-[11px] font-semibold rounded transition-all flex items-center justify-center gap-1.5 cursor-pointer min-w-0 ${
-                              courseActiveTab === 'progress'
-                                ? 'bg-white/90 dark:bg-zinc-700/90 text-slate-900 dark:text-white font-bold shadow-sm border border-slate-300/80 dark:border-zinc-600'
-                                : 'text-slate-600 dark:text-slate-300 hover:bg-white/30 border border-transparent'
-                            }`}
+                    <div className="p-6 min-h-[296px] flex flex-col justify-between">
+                      <AnimatePresence mode="wait">
+                        {studentActiveTab === 'profile' && (
+                          <motion.div
+                            key="profile"
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            transition={{ duration: 0.14 }}
+                            className="space-y-5"
                           >
-                            <TrendingUp className="w-3.5 h-3.5 shrink-0 text-slate-500" />
-                            <span className="truncate">Roadmap</span>
-                          </button>
-                          <button
-                            onClick={() => setCourseActiveTab('lecture')}
-                            className={`flex-1 py-1 text-[11px] font-semibold rounded transition-all flex items-center justify-center gap-1.5 cursor-pointer min-w-0 border-l border-slate-200/50 ${
-                              courseActiveTab === 'lecture'
-                                ? 'bg-white/90 dark:bg-zinc-700/90 text-slate-900 dark:text-white font-bold shadow-sm border border-slate-300/80 dark:border-zinc-600'
-                                : 'text-slate-600 dark:text-slate-300 hover:bg-white/30 border border-transparent'
-                            }`}
-                          >
-                            <Play className="w-3.5 h-3.5 shrink-0 text-slate-500" />
-                            <span className="truncate">Class</span>
-                          </button>
-                          <button
-                            onClick={() => setCourseActiveTab('assets')}
-                            className={`flex-1 py-1 text-[11px] font-semibold rounded transition-all flex items-center justify-center gap-1.5 cursor-pointer min-w-0 border-l border-slate-200/50 ${
-                              courseActiveTab === 'assets'
-                                ? 'bg-white/90 dark:bg-zinc-700/90 text-slate-900 dark:text-white font-bold shadow-sm border border-slate-300/80 dark:border-zinc-600'
-                                : 'text-slate-600 dark:text-slate-300 hover:bg-white/30 border border-transparent'
-                            }`}
-                          >
-                            <BookMarked className="w-3.5 h-3.5 shrink-0 text-slate-500" />
-                            <span className="truncate">Docs</span>
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* Tab Contents with AnimatePresence */}
-                      <div className="flex-1 bg-white/30 dark:bg-zinc-900/30 backdrop-blur-md flex flex-col justify-between relative shadow-[inset_0_1px_0_rgba(255,255,255,0.3)]">
-                        <AnimatePresence mode="wait">
-                          {courseActiveTab === 'progress' && (
-                            <motion.div
-                              key="progress"
-                              initial={{ opacity: 0 }}
-                              animate={{ opacity: 1 }}
-                              exit={{ opacity: 0 }}
-                              transition={{ duration: 0.15 }}
-                              className="p-6 w-full min-h-[250px] flex flex-col"
-                            >
-                              <h2 className="text-xl font-light text-black tracking-tight mb-4 text-center">Cohort Progress Roadmap</h2>
-                              
-                              <div className="bg-white border border-[#C3C3C3] rounded shadow-[inset_0_1px_2px_rgba(0,0,0,0.05)] flex-1 overflow-hidden">
-                                <div className="grid grid-cols-[3fr_2fr_2fr] text-[10px] text-[#666] border-b border-[#D5D5D5] bg-[#F5F5F5]">
-                                  <div className="px-3 py-1 border-r border-[#D5D5D5]">Module</div>
-                                  <div className="px-3 py-1 border-r border-[#D5D5D5]">Status</div>
-                                  <div className="px-3 py-1">Completion</div>
-                                </div>
-                                <div className="text-[11px] text-black">
-                                  <div className="grid grid-cols-[3fr_2fr_2fr] border-b border-[#EDEDED]">
-                                    <div className="px-3 py-1.5 flex items-center gap-2"><span className="text-emerald-600">✓</span> M1: Fundamentals</div>
-                                    <div className="px-3 py-1.5 text-emerald-600">Passed</div>
-                                    <div className="px-3 py-1.5 text-[#555]">100%</div>
-                                  </div>
-                                  <div className="grid grid-cols-[3fr_2fr_2fr] border-b border-[#EDEDED] bg-[#E7F3FF]">
-                                    <div className="px-3 py-1.5 flex items-center gap-2"><span className="text-indigo-600">●</span> M2: Core JS</div>
-                                    <div className="px-3 py-1.5 text-indigo-600 font-bold">In Progress</div>
-                                    <div className="px-3 py-1.5 text-[#555]">--</div>
-                                  </div>
-                                  <div className="grid grid-cols-[3fr_2fr_2fr] text-[#888]">
-                                    <div className="px-3 py-1.5 flex items-center gap-2"><span className="text-[#888]">🔒</span> M3: Frameworks</div>
-                                    <div className="px-3 py-1.5">Locked</div>
-                                    <div className="px-3 py-1.5">--</div>
-                                  </div>
-                                </div>
-                              </div>
-                            </motion.div>
-                          )}
-
-                          {courseActiveTab === 'lecture' && (
-                            <motion.div
-                              key="lecture"
-                              initial={{ opacity: 0 }}
-                              animate={{ opacity: 1 }}
-                              exit={{ opacity: 0 }}
-                              transition={{ duration: 0.15 }}
-                              className="p-6 w-full min-h-[250px] flex flex-col items-center justify-center"
-                            >
-                              <div className="text-center w-full max-w-sm">
-                                <h2 className="text-xl font-light text-black tracking-tight mb-1">Live Classroom Session</h2>
-                                <p className="text-[11px] text-red-600 font-bold mb-4 flex items-center justify-center gap-1">
-                                  <span className="w-1.5 h-1.5 rounded-full bg-red-600 animate-[pulse_1.5s_infinite]" />
-                                  Proctored Feed Active
+                            <div className="flex items-center gap-4 pb-5 border-b border-slate-200/80 dark:border-white/10">
+                              <img
+                                src="https://t3.ftcdn.net/jpg/15/99/91/60/360_F_1599916082_RWnDyL7can2YDiNjyD2RXRkNuktlbto.jpg"
+                                alt="Rohan Sharma"
+                                className="w-16 h-16 rounded-full object-cover border border-slate-200 dark:border-white/15 shrink-0"
+                                referrerPolicy="no-referrer"
+                              />
+                              <div className="min-w-0">
+                                <h4 className="font-serif text-xl font-bold text-slate-950 dark:text-white leading-tight">
+                                  Rohan Sharma
+                                </h4>
+                                <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1">
+                                  Full-Stack Web Development · Batch FS-04
                                 </p>
-                                
-                                <div className="bg-[#F5F5F5] border border-[#C3C3C3] p-4 rounded shadow-[inset_0_1px_2px_rgba(0,0,0,0.05)] text-left mb-4">
-                                  <div className="text-[10px] font-bold text-[#666] uppercase mb-1">Topic</div>
-                                  <div className="text-[12px] font-medium text-black mb-3">Advanced Asynchronous Engines & Event Loop</div>
-                                  <div className="text-[10px] font-bold text-[#666] uppercase mb-1">Instructor</div>
-                                  <div className="text-[11px] text-[#333]">Jane Foster, Principal Engineer</div>
-                                </div>
+                              </div>
+                            </div>
 
+                            <dl className="divide-y divide-slate-200/70 dark:divide-white/10 text-sm">
+                              {[
+                                { label: 'Email', value: 'rohan.sharma@example.com' },
+                                { label: 'Student ID', value: 'LRN-984210', mono: true },
+                                { label: 'Class schedule', value: 'Mon, Wed, Fri · 7:30 PM IST' },
+                                { label: 'Batch advisor', value: 'Ananya Nair' }
+                              ].map((row) => (
+                                <div key={row.label} className="py-2.5 flex items-baseline justify-between gap-4">
+                                  <dt className="text-xs text-slate-500 dark:text-zinc-400 shrink-0">{row.label}</dt>
+                                  <dd className={`text-[13px] font-medium text-slate-900 dark:text-white text-right truncate ${row.mono ? 'font-mono tabular-nums' : ''}`}>
+                                    {row.value}
+                                  </dd>
+                                </div>
+                              ))}
+                            </dl>
+                          </motion.div>
+                        )}
+
+                        {studentActiveTab === 'cohort' && (
+                          <motion.div
+                            key="cohort"
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            transition={{ duration: 0.14 }}
+                            className="space-y-4"
+                          >
+                            <div>
+                              <h4 className="font-serif text-lg font-bold text-slate-950 dark:text-white">
+                                Assigned study group
+                              </h4>
+                              <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
+                                Small peer teams that meet once a week to review homework together.
+                              </p>
+                            </div>
+
+                            <div className="border-t border-b border-slate-200/80 dark:border-white/10 divide-y divide-slate-200/70 dark:divide-white/10">
+                              <div className="grid grid-cols-12 py-2 text-[11px] font-medium text-slate-500 dark:text-zinc-400">
+                                <span className="col-span-5">Member</span>
+                                <span className="col-span-3">Role</span>
+                                <span className="col-span-4 text-right">Current focus</span>
+                              </div>
+                              {[
+                                { name: 'Rohit S. (Bengaluru)', role: 'Group lead', focus: 'Module 2 exercises' },
+                                { name: 'Alex M. (Pune)', role: 'Peer member', focus: 'Live class notes' },
+                                { name: 'Meera D. (Kolkata)', role: 'Alumni mentor', focus: 'Weekly code review' }
+                              ].map((member) => (
+                                <div key={member.name} className="grid grid-cols-12 py-3 items-baseline gap-2 text-[13px]">
+                                  <span className="col-span-5 font-medium text-slate-900 dark:text-white truncate">{member.name}</span>
+                                  <span className="col-span-3 text-xs text-slate-600 dark:text-zinc-400">{member.role}</span>
+                                  <span className="col-span-4 text-xs text-slate-700 dark:text-zinc-300 text-right">{member.focus}</span>
+                                </div>
+                              ))}
+                            </div>
+                          </motion.div>
+                        )}
+
+                        {studentActiveTab === 'scholarship' && (
+                          <motion.div
+                            key="scholarship"
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            transition={{ duration: 0.14 }}
+                            className="space-y-5"
+                          >
+                            <div>
+                              <h4 className="font-serif text-lg font-bold text-slate-950 dark:text-white">
+                                Example tuition waiver
+                              </h4>
+                              <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
+                                Preview how a scholarship adjusts the illustrative course fee below.
+                              </p>
+                            </div>
+
+                            <div className="grid grid-cols-3 border border-slate-200 dark:border-white/15 rounded-md overflow-hidden">
+                              {[
+                                { id: 'standard', label: 'Standard (0%)' },
+                                { id: 'merit', label: 'Merit (30%)' },
+                                { id: 'socioeconomic', label: 'Grant (100%)' }
+                              ].map((tier, idx) => (
                                 <button
-                                  onClick={() => {
-                                    setIsJoiningClassroom(true);
-                                    setJoinedClassroomSuccess(false);
-                                    setTimeout(() => {
-                                      setIsJoiningClassroom(false);
-                                      setJoinedClassroomSuccess(true);
-                                    }, 1200);
-                                  }}
-                                  disabled={isJoiningClassroom || joinedClassroomSuccess}
-                                  className={`px-4 py-1.5 border rounded shadow-sm text-[11px] font-medium transition-all cursor-pointer w-full ${
-                                    joinedClassroomSuccess
-                                      ? 'bg-emerald-500/20 backdrop-blur-sm border-emerald-500/40 text-emerald-800 dark:text-emerald-300'
-                                      : 'bg-white/40 dark:bg-zinc-800/40 backdrop-blur-sm border-slate-300/70 dark:border-zinc-700/70 text-slate-800 dark:text-slate-100 hover:bg-white/60 active:bg-white/80'
+                                  key={tier.id}
+                                  type="button"
+                                  onClick={() => setScholarshipTier(tier.id as any)}
+                                  className={`py-2.5 px-2 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                                    idx > 0 ? 'border-l border-slate-200 dark:border-white/15' : ''
+                                  } ${
+                                    scholarshipTier === tier.id
+                                      ? 'bg-[#5D1E21] text-white dark:bg-[#F5F2EC] dark:text-slate-900'
+                                      : 'bg-white dark:bg-transparent text-slate-700 dark:text-zinc-300 hover:bg-[#FAF9F6] dark:hover:bg-white/5'
                                   }`}
                                 >
-                                  {isJoiningClassroom ? 'Initializing Camera...' : joinedClassroomSuccess ? 'Stream Connected' : 'Join Classroom...'}
+                                  {tier.label}
                                 </button>
+                              ))}
+                            </div>
+
+                            <div className="border-t border-slate-200/80 dark:border-white/10 pt-4 space-y-2.5 text-sm">
+                              <div className="flex items-baseline justify-between">
+                                <span className="text-xs text-slate-500 dark:text-zinc-400">Course tuition</span>
+                                <span className="font-mono text-xs text-slate-600 dark:text-zinc-400 tabular-nums">₹14,999</span>
                               </div>
-                            </motion.div>
-                          )}
-
-                          {courseActiveTab === 'assets' && (
-                            <motion.div
-                              key="assets"
-                              initial={{ opacity: 0 }}
-                              animate={{ opacity: 1 }}
-                              exit={{ opacity: 0 }}
-                              transition={{ duration: 0.15 }}
-                              className="p-6 w-full min-h-[250px] flex flex-col"
-                            >
-                              <h2 className="text-xl font-light text-black tracking-tight mb-4 text-center">Modular Asset Provisioning</h2>
-                              
-                              <div className="bg-white border border-[#C3C3C3] rounded shadow-[inset_0_1px_2px_rgba(0,0,0,0.05)] flex-1 overflow-hidden">
-                                <div className="grid grid-cols-[4fr_2fr_1fr] text-[10px] text-[#666] border-b border-[#D5D5D5] bg-[#F5F5F5]">
-                                  <div className="px-3 py-1 border-r border-[#D5D5D5]">Asset Name</div>
-                                  <div className="px-3 py-1 border-r border-[#D5D5D5]">Type</div>
-                                  <div className="px-3 py-1">Size</div>
-                                </div>
-                                <div className="text-[11px] text-black">
-                                  {[
-                                    { name: "JS_Async_v2_Loop.pdf", type: "Slides & Notes", size: "4.2 MB" },
-                                    { name: "M2_Node_Event_Boilerplate", type: "GitHub Starter", size: "12 KB" },
-                                    { name: "Event_Emitter_Cheat_Sheet", type: "Quick Reference", size: "1.1 MB" }
-                                  ].map((asset, idx) => (
-                                    <div key={idx} className="grid grid-cols-[4fr_2fr_1fr] border-b border-[#EDEDED] hover:bg-[#E7F3FF]">
-                                      <div className="px-3 py-1.5 truncate">{asset.name}</div>
-                                      <div className="px-3 py-1.5 text-[#555]">{asset.type}</div>
-                                      <div className="px-3 py-1.5 text-[#555]">{asset.size}</div>
-                                    </div>
-                                  ))}
-                                </div>
-                              </div>
-                            </motion.div>
-                          )}
-                        </AnimatePresence>
-
-                        {/* Interactive Footer */}
-                        <div className="h-7 border-t border-slate-300/50 dark:border-zinc-700/50 bg-white/30 dark:bg-zinc-900/30 backdrop-blur-sm flex items-center justify-between px-3 text-[10px] text-slate-600 dark:text-slate-300">
-                          <span className="flex items-center gap-1.5">
-                            <span>Progress Lock Synced</span>
-                          </span>
-                          <span className="font-bold">Active Path Valid</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Highlight Image */}
-                    <div className="relative rounded-2xl overflow-hidden aspect-[16/8] border border-slate-200/80 shadow-md">
-                      <img
-                        src="https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=800&q=80"
-                        alt="Digital Course Progression"
-                        className="w-full h-full object-cover"
-                        referrerPolicy="no-referrer"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-transparent to-transparent flex items-end p-4">
-                        <div className="text-left">
-                          <div className="text-[9px] text-red-400 font-bold uppercase tracking-wider">Operational Outcome</div>
-                          <p className="text-xs text-white font-bold leading-tight mt-0.5">Syllabus progression mapping and real-time asset provisioning.</p>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </motion.div>
-              )}
-
-              {activeWorkflowTab === 'assessment' && (
-                <motion.div
-                  key="assessment"
-                  initial={{ opacity: 0, x: 15 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -15 }}
-                  transition={{ duration: 0.25 }}
-                  className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center"
-                >
-                  {/* Left: Detailed Workflow Process */}
-                  <div className="lg:col-span-8 space-y-6">
-                    <div className="space-y-2">
-                      <span className="text-[10px] font-black text-amber-500 uppercase tracking-widest block">PILLAR 03</span>
-                      <h3 className="text-2xl font-black text-[#1D1D1F] tracking-tight">Proctor-Aligned Sandbox & Assessment Flow</h3>
-                      <p className="text-xs text-slate-600 leading-relaxed">
-                        The heartbeat of practical intelligence. Rather than relying on simple quiz questions, student evaluation on Learnora runs entirely through coding sandbox milestones. Our sandbox compiles student logic live against test suites right inside the web page.
-                      </p>
-                    </div>
-
-                    <div className="relative space-y-6 before:absolute before:inset-0 before:left-4 before:h-full before:w-0.5 before:bg-slate-100">
-                      {[
-                        {
-                          step: "01",
-                          title: "Challenge Prompt Initialization",
-                          desc: "Once a milestone chapter is active, the sandbox pre-loads custom starter snippets with specific parameter constraints."
-                        },
-                        {
-                          step: "02",
-                          title: "Active Anti-Proctoring Monitor",
-                          desc: "High-stakes certification challenges log tab focus indices, warning the student to maintain concentrate flow."
-                        },
-                        {
-                          step: "03",
-                          title: "Interactive Test Suite Evaluation",
-                          desc: "Clicking 'Run Code' instantly triggers standard input/output checks, reporting detailed results on the web terminal."
-                        },
-                        {
-                          step: "04",
-                          title: "Deep-Seed Random Input Grading",
-                          desc: "On final submission, code runs against 45+ comprehensive edge-case seeds, evaluating big-O complexity profiles."
-                        }
-                      ].map((item, i) => (
-                        <div key={i} className="relative flex items-start gap-4">
-                          <div className="flex items-center justify-center w-8 h-8 rounded-full bg-amber-500 text-white font-black text-xs z-10 shrink-0 shadow-sm">
-                            {item.step}
-                          </div>
-                          <div>
-                            <h4 className="font-bold text-xs text-[#1D1D1F]">{item.title}</h4>
-                            <p className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">{item.desc}</p>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Right: Live Interactive Simulator */}
-                  <div className="lg:col-span-4 space-y-6 max-w-md lg:max-w-none mx-auto w-full">
-                    <div className="bg-white/40 dark:bg-zinc-900/40 backdrop-blur-md border border-slate-300/60 dark:border-zinc-700/60 rounded-2xl shadow-xl text-left text-slate-800 dark:text-slate-100 overflow-hidden flex flex-col">
-                      {/* macOS Window Header (macOS Sierra Style) */}
-                      <div className="bg-white/40 dark:bg-zinc-800/40 border-b border-slate-300/50 dark:border-zinc-700/50 px-3 py-2 flex items-center select-none shrink-0 relative min-h-[42px] backdrop-blur-md">
-                        {/* Left: macOS Dots (Absolutely Positioned) */}
-                        <div className="absolute left-3.5 flex items-center gap-1.5">
-                          <div className="w-2.5 h-2.5 rounded-full bg-[#FF5F56] border border-[#E0443E] shadow-[inset_0_0.5px_0.5px_rgba(0,0,0,0.15)] shrink-0" />
-                          <div className="w-2.5 h-2.5 rounded-full bg-[#FFBD2E] border border-[#DEA123] shadow-[inset_0_0.5px_0.5px_rgba(0,0,0,0.15)] shrink-0" />
-                          <div className="w-2.5 h-2.5 rounded-full bg-[#27C93F] border border-[#1AAB29] shadow-[inset_0_0.5px_0.5px_rgba(0,0,0,0.15)] shrink-0" />
-                        </div>
-
-                        {/* Center/Full: macOS Sierra style Tabs segment */}
-                        <div className="flex bg-white/40 dark:bg-zinc-800/40 border border-slate-300/50 dark:border-zinc-700/50 p-0.5 rounded-md shadow-[inset_0_1px_1px_rgba(0,0,0,0.05)] w-full ml-14 mr-1 backdrop-blur-sm">
-                          <button
-                            onClick={() => setAssessmentActiveTab('sandbox')}
-                            className={`flex-1 py-1 text-[11px] font-semibold rounded transition-all flex items-center justify-center gap-1.5 cursor-pointer min-w-0 ${
-                              assessmentActiveTab === 'sandbox'
-                                ? 'bg-white/90 dark:bg-zinc-700/90 text-slate-900 dark:text-white font-bold shadow-sm border border-slate-300/80 dark:border-zinc-600'
-                                : 'text-slate-600 dark:text-slate-300 hover:bg-white/30 border border-transparent'
-                            }`}
-                          >
-                            <Terminal className="w-3.5 h-3.5 shrink-0 text-slate-500" />
-                            <span className="truncate">Sandbox</span>
-                          </button>
-                          <button
-                            onClick={() => setAssessmentActiveTab('proctor')}
-                            className={`flex-1 py-1 text-[11px] font-semibold rounded transition-all flex items-center justify-center gap-1.5 cursor-pointer min-w-0 border-l border-slate-200/50 ${
-                              assessmentActiveTab === 'proctor'
-                                ? 'bg-white/90 dark:bg-zinc-700/90 text-slate-900 dark:text-white font-bold shadow-sm border border-slate-300/80 dark:border-zinc-600'
-                                : 'text-slate-600 dark:text-slate-300 hover:bg-white/30 border border-transparent'
-                            }`}
-                          >
-                            <Eye className="w-3.5 h-3.5 shrink-0 text-slate-500" />
-                            <span className="truncate">Proctor</span>
-                          </button>
-                          <button
-                            onClick={() => setAssessmentActiveTab('grading')}
-                            className={`flex-1 py-1 text-[11px] font-semibold rounded transition-all flex items-center justify-center gap-1.5 cursor-pointer min-w-0 border-l border-slate-200/50 ${
-                              assessmentActiveTab === 'grading'
-                                ? 'bg-white/90 dark:bg-zinc-700/90 text-slate-900 dark:text-white font-bold shadow-sm border border-slate-300/80 dark:border-zinc-600'
-                                : 'text-slate-600 dark:text-slate-300 hover:bg-white/30 border border-transparent'
-                            }`}
-                          >
-                            <Award className="w-3.5 h-3.5 shrink-0 text-slate-500" />
-                            <span className="truncate">Grading</span>
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* Tab Contents with AnimatePresence */}
-                      <div className="flex-1 bg-white/30 dark:bg-zinc-900/30 backdrop-blur-md flex flex-col justify-between relative shadow-[inset_0_1px_0_rgba(255,255,255,0.3)]">
-                        <AnimatePresence mode="wait">
-                          {assessmentActiveTab === 'sandbox' && (
-                            <motion.div
-                              key="sandbox"
-                              initial={{ opacity: 0 }}
-                              animate={{ opacity: 1 }}
-                              exit={{ opacity: 0 }}
-                              transition={{ duration: 0.15 }}
-                              className="p-6 w-full min-h-[250px] flex flex-col"
-                            >
-                              <div className="flex justify-between items-center mb-2">
-                                <h2 className="text-[14px] font-bold text-[#333]">JavaScript Workspace Sandbox</h2>
-                                <span className="font-mono text-[10px] text-[#666]">index.js</span>
-                              </div>
-
-                              <div className="bg-white border border-[#C3C3C3] rounded shadow-[inset_0_1px_2px_rgba(0,0,0,0.1)] flex-1 overflow-hidden font-mono text-[11px] text-[#333] mb-4 flex flex-col relative">
-                                <div className="bg-[#F5F5F5] border-b border-[#D5D5D5] px-3 py-1 flex items-center justify-between text-[#888] select-none text-[9px]">
-                                  <span>// Implement core array reduction logic</span>
-                                  <span>ES6</span>
-                                </div>
-                                <textarea
-                                  value={userCode}
-                                  onChange={(e) => {
-                                    setUserCode(e.target.value);
-                                    setRunCodeSuccess(false);
-                                  }}
-                                  className="w-full flex-1 p-3 bg-transparent border-0 outline-hidden focus:ring-0 resize-none leading-relaxed text-[#333]"
-                                  spellCheck={false}
-                                />
-                                <div className="absolute bottom-1 right-2 text-[9px] text-[#999] bg-white px-1">
-                                  Lines: {userCode.split('\n').length}
-                                </div>
-                              </div>
-
-                              <div className="space-y-2">
-                                <button
-                                  onClick={() => {
-                                    setIsRunningCode(true);
-                                    setRunCodeSuccess(false);
-                                    setTimeout(() => {
-                                      setIsRunningCode(false);
-                                      setRunCodeSuccess(true);
-                                    }, 900);
-                                  }}
-                                  disabled={isRunningCode || runCodeSuccess}
-                                  className={`px-4 py-1.5 border rounded shadow-sm text-[11px] font-medium transition-all cursor-pointer w-full ${
-                                    runCodeSuccess
-                                      ? 'bg-emerald-500/20 backdrop-blur-sm border-emerald-500/40 text-emerald-800 dark:text-emerald-300'
-                                      : 'bg-white/40 dark:bg-zinc-800/40 backdrop-blur-sm border-slate-300/70 dark:border-zinc-700/70 text-slate-800 dark:text-slate-100 hover:bg-white/60 active:bg-white/80'
-                                  }`}
-                                >
-                                  {isRunningCode ? 'Compiling and running assertions...' : runCodeSuccess ? 'All Test Cases Passed Successfully (100%)' : 'Run Local Sandbox Assertion Suite...'}
-                                </button>
-
-                                {runCodeSuccess && (
-                                  <motion.div
-                                    initial={{ opacity: 0, y: 5 }}
-                                    animate={{ opacity: 1, y: 0 }}
-                                    className="bg-white border border-[#C3C3C3] rounded p-2 font-mono text-[10px] leading-relaxed text-[#333] shadow-[inset_0_1px_2px_rgba(0,0,0,0.05)]"
-                                  >
-                                    <p className="text-emerald-700 font-bold mb-1 border-b border-[#EAEAEA] pb-1">// ASSERTION TEST LOGS</p>
-                                    <p>✓ [PASS] sum(2, 3) | Output: 5 (Expected: 5)</p>
-                                    <p>✓ [PASS] sum(-10, 10) | Output: 0 (Expected: 0)</p>
-                                    <p className="text-[#333] font-bold pt-1 border-t border-[#EAEAEA] mt-1">Result: Success. Benchmark runtime: 12 ms</p>
-                                  </motion.div>
-                                )}
-                              </div>
-                            </motion.div>
-                          )}
-
-                          {assessmentActiveTab === 'proctor' && (
-                            <motion.div
-                              key="proctor"
-                              initial={{ opacity: 0 }}
-                              animate={{ opacity: 1 }}
-                              exit={{ opacity: 0 }}
-                              transition={{ duration: 0.15 }}
-                              className="p-6 w-full min-h-[250px] flex flex-col"
-                            >
-                              <h2 className="text-[14px] font-bold text-[#333] mb-3">Security & Integrity Metrics</h2>
-                              
-                              <div className="bg-white border border-[#C3C3C3] rounded shadow-[inset_0_1px_2px_rgba(0,0,0,0.05)] font-mono text-[11px] mb-4 overflow-hidden">
-                                <div className="grid grid-cols-[2fr_1fr] border-b border-[#EAEAEA] bg-[#F9F9F9]">
-                                  <div className="px-3 py-1.5 border-r border-[#EAEAEA] text-[#555]">Webcam Biometric Feed</div>
-                                  <div className="px-3 py-1.5 text-emerald-700 font-bold">ACTIVE (Dual-Match)</div>
-                                </div>
-                                <div className="grid grid-cols-[2fr_1fr] border-b border-[#EAEAEA]">
-                                  <div className="px-3 py-1.5 border-r border-[#EAEAEA] text-[#555]">Active Workspace Focus</div>
-                                  <div className="px-3 py-1.5 text-emerald-700 font-bold">UNBROKEN (100%)</div>
-                                </div>
-                                <div className="grid grid-cols-[2fr_1fr] border-b border-[#EAEAEA] bg-[#F9F9F9]">
-                                  <div className="px-3 py-1.5 border-r border-[#EAEAEA] text-[#555]">Device Tab Focus Shifts</div>
-                                  <div className="px-3 py-1.5 text-emerald-700 font-bold">0 Detected</div>
-                                </div>
-                                <div className="grid grid-cols-[2fr_1fr]">
-                                  <div className="px-3 py-1.5 border-r border-[#EAEAEA] text-[#555]">Clipboard Injection Block</div>
-                                  <div className="px-3 py-1.5 text-[#333]">INTEGRITY OK</div>
-                                </div>
-                              </div>
-
-                              <div className="p-3 bg-[#FFF9E6] border border-[#E5D5A5] rounded text-xs text-[#8B6E23] flex items-start gap-2">
-                                <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5" />
-                                <div>
-                                  <p className="font-bold">Identity Confirmed via Web Biometrics</p>
-                                  <p className="mt-0.5 text-[11px]">Attendance metrics, timezone location, and keystroke patterns are continuously verified as compliant with accrediting guidelines.</p>
-                                </div>
-                              </div>
-                            </motion.div>
-                          )}
-
-                          {assessmentActiveTab === 'grading' && (
-                            <motion.div
-                              key="grading"
-                              initial={{ opacity: 0 }}
-                              animate={{ opacity: 1 }}
-                              exit={{ opacity: 0 }}
-                              transition={{ duration: 0.15 }}
-                              className="p-6 w-full min-h-[250px] flex flex-col"
-                            >
-                              <h2 className="text-[14px] font-bold text-[#333] mb-2 uppercase tracking-wide text-[10px] text-[#666]">Requirement Verification Checklist</h2>
-                              
-                              <div className="bg-white border border-[#C3C3C3] rounded shadow-[inset_0_1px_2px_rgba(0,0,0,0.05)] text-[11px] mb-4 overflow-hidden text-[#333]">
-                                <div className="flex items-center justify-between px-3 py-2 border-b border-[#EAEAEA]">
-                                  <span>✓ Input Validation Constraints</span>
-                                  <span className="text-emerald-700 font-bold">Passed (100%)</span>
-                                </div>
-                                <div className="flex items-center justify-between px-3 py-2 border-b border-[#EAEAEA] bg-[#F9F9F9]">
-                                  <span>✓ Boundary Limit Executions</span>
-                                  <span className="text-emerald-700 font-bold">Passed (100%)</span>
-                                </div>
-                                <div className="flex items-center justify-between px-3 py-2">
-                                  <span>✓ Algorithmic Optimization O(N)</span>
-                                  <span className="text-emerald-700 font-bold">Passed (100%)</span>
-                                </div>
-                              </div>
-
-                              <div className="flex gap-4">
-                                <div className="flex-1 bg-white border border-[#C3C3C3] rounded p-3 shadow-[0_1px_1px_rgba(0,0,0,0.02)]">
-                                  <div className="text-[9px] text-[#666] font-bold uppercase mb-1">Execution Speed</div>
-                                  <div className="text-[16px] font-bold text-[#333]">12 ms</div>
-                                </div>
-                                <div className="flex-1 bg-white border border-[#C3C3C3] rounded p-3 shadow-[0_1px_1px_rgba(0,0,0,0.02)]">
-                                  <div className="text-[9px] text-[#666] font-bold uppercase mb-1">Performance Score</div>
-                                  <div className="text-[16px] font-bold text-emerald-700">100 / 100</div>
-                                </div>
-                              </div>
-                            </motion.div>
-                          )}
-                        </AnimatePresence>
-
-                        {/* Interactive Footer */}
-                        <div className="h-7 border-t border-slate-300/50 dark:border-zinc-700/50 bg-white/30 dark:bg-zinc-900/30 backdrop-blur-sm flex items-center justify-between px-3 text-[10px] text-slate-600 dark:text-slate-300">
-                          <span className="flex items-center gap-1.5">
-                            <span>Proctor Integrity Active</span>
-                          </span>
-                          <span className="font-bold">Secure Assessment Verified</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Highlight Image */}
-                    <div className="relative rounded-2xl overflow-hidden aspect-[16/8] border border-slate-200/80 shadow-md">
-                      <img
-                        src="https://images.unsplash.com/photo-1555066931-4365d14bab8c?auto=format&fit=crop&w=800&q=80"
-                        alt="Proctored Coding Sandbox"
-                        className="w-full h-full object-cover"
-                        referrerPolicy="no-referrer"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-transparent to-transparent flex items-end p-4">
-                        <div className="text-left">
-                          <div className="text-[9px] text-amber-400 font-bold uppercase tracking-wider">Operational Outcome</div>
-                          <p className="text-xs text-white font-bold leading-tight mt-0.5">Real-time code compilation, validation, and proctor analysis.</p>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </motion.div>
-              )}
-
-              {activeWorkflowTab === 'evolution' && (
-                <motion.div
-                  key="evolution"
-                  initial={{ opacity: 0, x: 15 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -15 }}
-                  transition={{ duration: 0.25 }}
-                  className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center"
-                >
-                  {/* Left: Detailed Workflow Process */}
-                  <div className="lg:col-span-8 space-y-6">
-                    <div className="space-y-2">
-                      <span className="text-[10px] font-black text-emerald-500 uppercase tracking-widest block">PILLAR 04</span>
-                      <h3 className="text-2xl font-black text-[#1D1D1F] tracking-tight">Milestone Evolution & Placements Engine</h3>
-                      <p className="text-xs text-slate-600 leading-relaxed">
-                        We prioritize continuous consistency over high-stress cramming. Four consecutive weekly milestone badges qualify a student to "evolve" into the next tier, locking in high performance metrics and triggering automatic career placement referrals.
-                      </p>
-                    </div>
-
-                    <div className="relative space-y-6 before:absolute before:inset-0 before:left-4 before:h-full before:w-0.5 before:bg-slate-100">
-                      {[
-                        {
-                          step: "01",
-                          title: "Continuous Milestone Checkpoints",
-                          desc: "Collects sandbox grades and proctor feedback weekly, building a holistic GPA tracker that maps long-term coding consistency."
-                        },
-                        {
-                          step: "02",
-                          title: "Cohort Evolution Validation",
-                          desc: "The system runs performance sweeps, validating if students maintain the required 80% baseline to advance to the next level."
-                        },
-                        {
-                          step: "03",
-                          title: "Verifiable PDF Certificate Minting",
-                          desc: "Generates digital graduation certificates with permanent, public hashes confirming skills mastery and proctored authenticity."
-                        },
-                        {
-                          step: "04",
-                          title: "Direct Recruiter Placement Push",
-                          desc: "Top-performing profiles are automatically synchronized with partner networks for direct interview pipelines and fast placements."
-                        }
-                      ].map((item, i) => (
-                        <div key={i} className="relative flex items-start gap-4">
-                          <div className="flex items-center justify-center w-8 h-8 rounded-full bg-emerald-500 text-white font-black text-xs z-10 shrink-0 shadow-sm">
-                            {item.step}
-                          </div>
-                          <div>
-                            <h4 className="font-bold text-xs text-[#1D1D1F]">{item.title}</h4>
-                            <p className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">{item.desc}</p>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Right: Live Interactive Simulator */}
-                  <div className="lg:col-span-4 space-y-6 max-w-md lg:max-w-none mx-auto w-full">
-                    {/* Professional Milestone & Graduation Tracker Card */}
-                    <div className="bg-white/40 dark:bg-zinc-900/40 backdrop-blur-md border border-slate-300/60 dark:border-zinc-700/60 rounded-2xl shadow-xl text-left text-slate-800 dark:text-slate-100 overflow-hidden flex flex-col">
-                      {/* macOS Window Header (macOS Sierra Style) */}
-                      <div className="bg-white/40 dark:bg-zinc-800/40 border-b border-slate-300/50 dark:border-zinc-700/50 px-3 py-2 flex items-center select-none shrink-0 relative min-h-[42px] backdrop-blur-md">
-                        {/* Left: macOS Dots (Absolutely Positioned) */}
-                        <div className="absolute left-3.5 flex items-center gap-1.5">
-                          <div className="w-2.5 h-2.5 rounded-full bg-[#FF5F56] border border-[#E0443E] shadow-[inset_0_0.5px_0.5px_rgba(0,0,0,0.15)] shrink-0" />
-                          <div className="w-2.5 h-2.5 rounded-full bg-[#FFBD2E] border border-[#DEA123] shadow-[inset_0_0.5px_0.5px_rgba(0,0,0,0.15)] shrink-0" />
-                          <div className="w-2.5 h-2.5 rounded-full bg-[#27C93F] border border-[#1AAB29] shadow-[inset_0_0.5px_0.5px_rgba(0,0,0,0.15)] shrink-0" />
-                        </div>
-
-                        {/* Center/Full: macOS Sierra style Tabs segment */}
-                        <div className="flex bg-white/40 dark:bg-zinc-800/40 border border-slate-300/50 dark:border-zinc-700/50 p-0.5 rounded-md shadow-[inset_0_1px_1px_rgba(0,0,0,0.05)] w-full ml-14 mr-1 backdrop-blur-sm">
-                          <button
-                            onClick={() => setEvolutionActiveTab('milestones')}
-                            className={`flex-1 py-1 text-[11px] font-semibold rounded transition-all flex items-center justify-center gap-1.5 cursor-pointer min-w-0 ${
-                              evolutionActiveTab === 'milestones'
-                                ? 'bg-white/90 dark:bg-zinc-700/90 text-slate-900 dark:text-white font-bold shadow-sm border border-slate-300/80 dark:border-zinc-600'
-                                : 'text-slate-600 dark:text-slate-300 hover:bg-white/30 border border-transparent'
-                            }`}
-                          >
-                            <Award className="w-3.5 h-3.5 shrink-0 text-slate-500" />
-                            <span className="truncate">Milestones</span>
-                          </button>
-                          <button
-                            onClick={() => setEvolutionActiveTab('credential')}
-                            className={`flex-1 py-1 text-[11px] font-semibold rounded transition-all flex items-center justify-center gap-1.5 cursor-pointer min-w-0 border-l border-slate-200/50 ${
-                              evolutionActiveTab === 'credential'
-                                ? 'bg-white/90 dark:bg-zinc-700/90 text-slate-900 dark:text-white font-bold shadow-sm border border-slate-300/80 dark:border-zinc-600'
-                                : 'text-slate-600 dark:text-slate-300 hover:bg-white/30 border border-transparent'
-                            }`}
-                          >
-                            <GraduationCap className="w-3.5 h-3.5 shrink-0 text-slate-500" />
-                            <span className="truncate">Certificate</span>
-                          </button>
-                          <button
-                            onClick={() => setEvolutionActiveTab('placements')}
-                            className={`flex-1 py-1 text-[11px] font-semibold rounded transition-all flex items-center justify-center gap-1.5 cursor-pointer min-w-0 border-l border-slate-200/50 ${
-                              evolutionActiveTab === 'placements'
-                                ? 'bg-white/90 dark:bg-zinc-700/90 text-slate-900 dark:text-white font-bold shadow-sm border border-slate-300/80 dark:border-zinc-600'
-                                : 'text-slate-600 dark:text-slate-300 hover:bg-white/30 border border-transparent'
-                            }`}
-                          >
-                            <Briefcase className="w-3.5 h-3.5 shrink-0 text-slate-500" />
-                            <span className="truncate">Placements</span>
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* Tab Contents with AnimatePresence */}
-                      <div className="flex-1 bg-white/30 dark:bg-zinc-900/30 backdrop-blur-md flex flex-col justify-between relative shadow-[inset_0_1px_0_rgba(255,255,255,0.3)]">
-                        <AnimatePresence mode="wait">
-                          {evolutionActiveTab === 'milestones' && (
-                            <motion.div
-                              key="milestones"
-                              initial={{ opacity: 0 }}
-                              animate={{ opacity: 1 }}
-                              exit={{ opacity: 0 }}
-                              transition={{ duration: 0.15 }}
-                              className="p-6 w-full min-h-[250px] flex flex-col"
-                            >
-                              <div className="flex gap-4 items-center mb-4">
-                                <div className="relative w-16 h-16 flex items-center justify-center shrink-0">
-                                  <svg className="w-full h-full transform -rotate-90">
-                                    <circle cx="32" cy="32" r="28" stroke="#D5D5D5" strokeWidth="4" fill="transparent" />
-                                    <circle cx="32" cy="32" r="28" stroke="#4F46E5" strokeWidth="4" fill="transparent" strokeDasharray={175} strokeDashoffset={175 * (1 - 3.88 / 4.0)} />
-                                  </svg>
-                                  <div className="absolute text-center flex flex-col items-center justify-center">
-                                    <span className="text-sm font-extrabold text-[#333] leading-none">3.88</span>
-                                    <span className="text-[8px] text-[#888] font-bold uppercase mt-0.5">GPA</span>
-                                  </div>
-                                </div>
-                                <div>
-                                  <h2 className="text-[14px] font-bold text-[#333]">Academic Standing</h2>
-                                  <p className="text-[11px] text-[#555] font-medium">Top 3% of Active Cohort</p>
-                                  <p className="text-[10px] text-emerald-700 font-bold mt-1 flex items-center gap-1">
-                                    <CheckCircle2 className="w-3 h-3 shrink-0" />
-                                    5 of 5 Milestones Locked-in
-                                  </p>
-                                </div>
-                              </div>
-
-                              <div className="bg-white border border-[#C3C3C3] rounded shadow-[inset_0_1px_2px_rgba(0,0,0,0.05)] flex-1 overflow-hidden flex flex-col">
-                                <div className="grid grid-cols-[3fr_1fr_1fr] text-[10px] text-[#666] border-b border-[#D5D5D5] bg-[#F5F5F5]">
-                                  <div className="px-3 py-1 border-r border-[#D5D5D5]">Milestone Badge</div>
-                                  <div className="px-3 py-1 border-r border-[#D5D5D5]">Score</div>
-                                  <div className="px-3 py-1">Status</div>
-                                </div>
-                                <div className="text-[11px] text-black overflow-y-auto">
-                                  {[
-                                    { week: "Week 1", topic: "Programming Foundations", score: "96%", status: "PASSED" },
-                                    { week: "Week 2", topic: "Advanced Web Architecture", score: "98%", status: "PASSED" },
-                                    { week: "Week 3", topic: "Framework Optimization", score: "95%", status: "PASSED" },
-                                    { week: "Week 4", topic: "Scalable Deployments & CI/CD", score: "100%", status: "PASSED" }
-                                  ].map((badge, idx) => (
-                                    <div key={idx} className="grid grid-cols-[3fr_1fr_1fr] border-b border-[#EDEDED] items-center">
-                                      <div className="px-3 py-1.5 flex items-center gap-2">
-                                        <span className="text-emerald-600">✓</span>
-                                        <div className="truncate">
-                                          <span className="block truncate">{badge.topic}</span>
-                                          <span className="text-[9px] text-[#888]">{badge.week}</span>
-                                        </div>
-                                      </div>
-                                      <div className="px-3 py-1.5 font-mono">{badge.score}</div>
-                                      <div className="px-3 py-1.5 text-emerald-700 font-bold">{badge.status}</div>
-                                    </div>
-                                  ))}
-                                </div>
-                              </div>
-                            </motion.div>
-                          )}
-
-                          {evolutionActiveTab === 'credential' && (
-                            <motion.div
-                              key="credential"
-                              initial={{ opacity: 0 }}
-                              animate={{ opacity: 1 }}
-                              exit={{ opacity: 0 }}
-                              transition={{ duration: 0.15 }}
-                              className="p-6 w-full min-h-[250px] flex flex-col items-center justify-center"
-                            >
-                              <div className="bg-white border-2 border-[#D5D5D5] p-5 w-full max-w-sm text-center relative shadow-[0_2px_4px_rgba(0,0,0,0.05)]">
-                                <div className="absolute top-1 left-1 w-6 h-6 border-t border-l border-[#A0A0A0]" />
-                                <div className="absolute top-1 right-1 w-6 h-6 border-t border-r border-[#A0A0A0]" />
-                                <div className="absolute bottom-1 left-1 w-6 h-6 border-b border-l border-[#A0A0A0]" />
-                                <div className="absolute bottom-1 right-1 w-6 h-6 border-b border-r border-[#A0A0A0]" />
-                                
-                                <Award className="w-8 h-8 mx-auto text-[#666] mb-2" />
-                                <div className="text-[8px] font-bold text-[#666] uppercase tracking-widest mb-1">Learnora Professional Academy</div>
-                                <div className="text-[14px] font-light text-black uppercase tracking-tight mb-2">Verified Graduate Credential</div>
-                                <div className="text-[9px] text-[#555]">This certifies that</div>
-                                <div className="text-[12px] font-bold text-black border-b border-[#D5D5D5] inline-block px-4 pb-1 mt-1 mb-2">student@example.com</div>
-                                <div className="text-[9px] text-[#555] leading-relaxed max-w-[240px] mx-auto">
-                                  has completed the comprehensive engineering curriculum, demonstrating absolute mastery over proctored assessments.
-                                </div>
-                                <div className="mt-3 text-[8px] font-mono text-[#888] flex justify-between border-t border-[#EAEAEA] pt-2">
-                                  <span>HASH: SHA256://8a2c7...</span>
-                                  <span className="text-emerald-700 font-bold uppercase">✓ VERIFIED</span>
-                                </div>
-                              </div>
-                              
-                              <div className="mt-4 w-full max-w-sm">
-                                <button
-                                  onClick={() => {
-                                    setVerifyingLedger(true);
-                                    setVerificationResult(false);
-                                    setTimeout(() => {
-                                      setVerifyingLedger(false);
-                                      setVerificationResult(true);
-                                    }, 1200);
-                                  }}
-                                  disabled={verifyingLedger}
-                                  className={`px-4 py-1.5 border rounded shadow-sm text-[11px] font-medium transition-all cursor-pointer w-full ${
-                                    verificationResult
-                                      ? 'bg-emerald-500/20 backdrop-blur-sm border-emerald-500/40 text-emerald-800 dark:text-emerald-300'
-                                      : 'bg-white/40 dark:bg-zinc-800/40 backdrop-blur-sm border-slate-300/70 dark:border-zinc-700/70 text-slate-800 dark:text-slate-100 hover:bg-white/60 active:bg-white/80'
-                                  }`}
-                                >
-                                  {verifyingLedger ? 'Verifying Ledger...' : verificationResult ? 'Cryptographically Secured' : 'Verify Blockchain Authenticity...'}
-                                </button>
-                              </div>
-                            </motion.div>
-                          )}
-
-                          {evolutionActiveTab === 'placements' && (
-                            <motion.div
-                              key="placements"
-                              initial={{ opacity: 0 }}
-                              animate={{ opacity: 1 }}
-                              exit={{ opacity: 0 }}
-                              transition={{ duration: 0.15 }}
-                              className="p-6 w-full min-h-[250px] flex flex-col"
-                            >
-                              <div className="flex justify-between items-center mb-2">
-                                <h2 className="text-[14px] font-bold text-[#333]">Top Recruiter Match Pipeline</h2>
-                                <span className="text-[10px] bg-white border border-[#C3C3C3] text-[#666] font-bold px-2 py-0.5 rounded shadow-[0_1px_1px_rgba(0,0,0,0.05)]">
-                                  14 Partners Live
+                              <div className="flex items-baseline justify-between pt-2 border-t border-slate-200/70 dark:border-white/10">
+                                <span className="text-xs font-medium text-slate-900 dark:text-white">Estimated payable</span>
+                                <span className="font-serif text-2xl font-bold text-slate-950 dark:text-white tabular-nums">
+                                  {scholarshipTier === 'standard' && '₹14,999'}
+                                  {scholarshipTier === 'merit' && '₹10,499'}
+                                  {scholarshipTier === 'socioeconomic' && '₹0'}
                                 </span>
                               </div>
-
-                              <div className="bg-white border border-[#C3C3C3] rounded shadow-[inset_0_1px_2px_rgba(0,0,0,0.05)] flex-1 overflow-hidden flex flex-col mb-4">
-                                <div className="grid grid-cols-[2fr_3fr_2fr] text-[10px] text-[#666] border-b border-[#D5D5D5] bg-[#F5F5F5]">
-                                  <div className="px-3 py-1 border-r border-[#D5D5D5]">Company</div>
-                                  <div className="px-3 py-1 border-r border-[#D5D5D5]">Role / Match</div>
-                                  <div className="px-3 py-1">Status</div>
-                                </div>
-                                <div className="text-[11px] text-black overflow-y-auto">
-                                  {[
-                                    { company: "Stripe", role: "Software Engineer I", match: "98% Match", badge: "Direct Interview" },
-                                    { company: "Canva", role: "Full-Stack Developer", match: "95% Match", badge: "Reviewing Profile" },
-                                    { company: "Airbnb", role: "Frontend Specialist", match: "92% Match", badge: "Resume Dispatched" }
-                                  ].map((partner, idx) => (
-                                    <div key={idx} className="grid grid-cols-[2fr_3fr_2fr] border-b border-[#EDEDED] items-center">
-                                      <div className="px-3 py-1.5 font-bold">{partner.company}</div>
-                                      <div className="px-3 py-1.5">
-                                        <span className="block truncate">{partner.role}</span>
-                                        <span className="text-[9px] text-indigo-700 font-bold">{partner.match}</span>
-                                      </div>
-                                      <div className="px-3 py-1.5 font-medium text-[#555]">{partner.badge}</div>
-                                    </div>
-                                  ))}
-                                </div>
-                              </div>
-
-                              <button
-                                onClick={() => {
-                                  setIsPingingRecruiters(true);
-                                  setPingSuccess(false);
-                                  setTimeout(() => {
-                                    setIsPingingRecruiters(false);
-                                    setPingSuccess(true);
-                                  }, 1500);
-                                }}
-                                disabled={isPingingRecruiters || pingSuccess}
-                                className={`px-4 py-1.5 border rounded shadow-sm text-[11px] font-medium transition-all cursor-pointer w-full ${
-                                  pingSuccess
-                                    ? 'bg-emerald-500/20 backdrop-blur-sm border-emerald-500/40 text-emerald-800 dark:text-emerald-300'
-                                    : 'bg-white/40 dark:bg-zinc-800/40 backdrop-blur-sm border-slate-300/70 dark:border-zinc-700/70 text-slate-800 dark:text-slate-100 hover:bg-white/60 active:bg-white/80'
-                                }`}
-                              >
-                                {isPingingRecruiters ? 'Synchronizing portfolio...' : pingSuccess ? 'Profile Dispatched & Synced!' : 'Dispatch Profile to Recruiters...'}
-                              </button>
-                            </motion.div>
-                          )}
-                        </AnimatePresence>
-                        
-                        {/* Interactive Footer */}
-                        <div className="h-7 border-t border-slate-300/50 dark:border-zinc-700/50 bg-white/30 dark:bg-zinc-900/30 backdrop-blur-sm flex items-center justify-between px-3 text-[10px] text-slate-600 dark:text-slate-300">
-                          <span className="flex items-center gap-1.5">
-                            <span>Placement Network Active</span>
-                          </span>
-                          <span className="font-bold">Ready for Review</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Highlight Image */}
-                    <div className="relative rounded-2xl overflow-hidden aspect-[16/8] border border-slate-200/80 shadow-md">
-                      <img
-                        src="https://images.unsplash.com/photo-1434030216411-0b793f4b4173?auto=format&fit=crop&w=800&q=80"
-                        alt="Milestone Placement Achievement"
-                        className="w-full h-full object-cover"
-                        referrerPolicy="no-referrer"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-transparent to-transparent flex items-end p-4">
-                        <div className="text-left">
-                          <div className="text-[9px] text-emerald-400 font-bold uppercase tracking-wider">Operational Outcome</div>
-                          <p className="text-xs text-white font-bold leading-tight mt-0.5">Secure credential minting & automated placement sync.</p>
-                        </div>
-                      </div>
+                              <p className="text-[11.5px] text-slate-500 dark:text-zinc-400 pt-1">
+                                Exact admission fees and monthly plans are listed on each course page.
+                              </p>
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
                     </div>
                   </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
 
+                  {/* Subtle Editorial Photo Note */}
+                  <div className="flex items-center gap-4 pt-1">
+                    <img
+                      src="https://images.unsplash.com/photo-1522071820081-009f0129c71c?auto=format&fit=crop&w=400&q=80"
+                      alt="Students working together in a study group"
+                      className="w-24 h-16 rounded-md object-cover border border-slate-200/80 dark:border-white/10 shrink-0"
+                      referrerPolicy="no-referrer"
+                    />
+                    <p className="text-[13px] text-slate-600 dark:text-zinc-400 leading-relaxed">
+                      Small batch sizes keep discussions personal, so instructors know your progress by name.
+                    </p>
+                  </div>
+                </div>
+              </motion.div>
+            )}
+
+            {activeWorkflowTab === 'course' && (
+              <motion.div
+                key="course"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.18 }}
+                className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start"
+              >
+                {/* Left Column */}
+                <div className="lg:col-span-6 space-y-6">
+                  <div className="space-y-2.5">
+                    <p className="font-mono text-xs text-slate-400 dark:text-zinc-500 tabular-nums">
+                      02 of 04
+                    </p>
+                    <h3 className="font-serif text-2xl sm:text-[1.85rem] font-bold text-slate-950 dark:text-white tracking-tight leading-tight">
+                      Guided weekly lessons, not prerecorded marathons
+                    </h3>
+                    <p className="text-[14.5px] text-slate-600 dark:text-zinc-400 leading-relaxed">
+                      Each course moves week by week with live teaching, shared notes, and short practice sets—so you build foundations before moving on to harder topics.
+                    </p>
+                  </div>
+
+                  <ol className="divide-y divide-slate-200/80 dark:divide-white/10 border-t border-b border-slate-200/80 dark:border-white/10">
+                    {[
+                      {
+                        step: '01',
+                        title: 'Step-by-step module sequence',
+                        desc: 'New topics open once you finish the core lessons and exercises from the previous module.'
+                      },
+                      {
+                        step: '02',
+                        title: 'Live walkthroughs and Q&A',
+                        desc: 'Instructors build examples live on screen and pause throughout the class to answer questions.'
+                      },
+                      {
+                        step: '03',
+                        title: 'Slides, starter code, and reading notes',
+                        desc: 'Every session includes downloadable handouts and starter files saved neatly inside the module.'
+                      },
+                      {
+                        step: '04',
+                        title: 'Short daily practice prompts',
+                        desc: 'Brief exercises between classes reinforce what you learned while the concepts are still fresh.'
+                      }
+                    ].map((item) => (
+                      <li key={item.step} className="py-4 flex items-baseline gap-4">
+                        <span className="font-mono text-xs text-slate-400 dark:text-zinc-500 tabular-nums w-6 shrink-0">
+                          {item.step}
+                        </span>
+                        <div className="min-w-0 space-y-0.5">
+                          <h4 className="text-sm font-semibold text-slate-900 dark:text-white leading-snug">
+                            {item.title}
+                          </h4>
+                          <p className="text-[13px] text-slate-600 dark:text-zinc-400 leading-relaxed">
+                            {item.desc}
+                          </p>
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+
+                {/* Right Column */}
+                <div className="lg:col-span-6 space-y-5">
+                  <div className="bg-white dark:bg-[#161619] border border-slate-200/90 dark:border-white/10 rounded-lg overflow-hidden">
+                    <div className="bg-[#F7F6F2] dark:bg-white/[0.03] border-b border-slate-200/90 dark:border-white/10 px-5 pt-3.5 flex flex-wrap items-center justify-between gap-3">
+                      <span className="text-xs font-medium text-slate-500 dark:text-zinc-400 pb-3">
+                        Sample syllabus view
+                      </span>
+                      <div className="flex items-center gap-5">
+                        {[
+                          { id: 'progress', label: 'Modules' },
+                          { id: 'lecture', label: 'Live class' },
+                          { id: 'assets', label: 'Notes' }
+                        ].map((sub) => (
+                          <button
+                            key={sub.id}
+                            type="button"
+                            onClick={() => setCourseActiveTab(sub.id as any)}
+                            className={`pb-3 -mb-px border-b-2 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                              courseActiveTab === sub.id
+                                ? 'border-[#5D1E21] dark:border-[#F5F2EC] text-slate-950 dark:text-white'
+                                : 'border-transparent text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
+                            }`}
+                          >
+                            {sub.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="p-6 min-h-[296px] flex flex-col justify-between">
+                      <AnimatePresence mode="wait">
+                        {courseActiveTab === 'progress' && (
+                          <motion.div
+                            key="progress"
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            transition={{ duration: 0.14 }}
+                            className="space-y-4"
+                          >
+                            <div>
+                              <h4 className="font-serif text-lg font-bold text-slate-950 dark:text-white">
+                                Module progression
+                              </h4>
+                              <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
+                                Track which lessons are complete, underway, or coming up next.
+                              </p>
+                            </div>
+
+                            <div className="border-t border-b border-slate-200/80 dark:border-white/10 divide-y divide-slate-200/70 dark:divide-white/10">
+                              <div className="grid grid-cols-12 py-2 text-[11px] font-medium text-slate-500 dark:text-zinc-400">
+                                <span className="col-span-6">Module</span>
+                                <span className="col-span-3">Status</span>
+                                <span className="col-span-3 text-right">Progress</span>
+                              </div>
+                              <div className="grid grid-cols-12 py-3 items-center text-[13px]">
+                                <span className="col-span-6 font-medium text-slate-900 dark:text-white flex items-center gap-2">
+                                  <Check className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
+                                  M1: Fundamentals
+                                </span>
+                                <span className="col-span-3 text-xs text-emerald-700 dark:text-emerald-400 font-medium">Completed</span>
+                                <span className="col-span-3 text-xs font-mono text-slate-600 dark:text-zinc-400 text-right tabular-nums">100%</span>
+                              </div>
+                              <div className="grid grid-cols-12 py-3 items-center text-[13px]">
+                                <span className="col-span-6 font-medium text-slate-900 dark:text-white flex items-center gap-2">
+                                  <span className="w-2 h-2 rounded-full bg-[#5D1E21] dark:bg-rose-300 shrink-0 mx-[3px]" />
+                                  M2: Core JavaScript
+                                </span>
+                                <span className="col-span-3 text-xs text-[#5D1E21] dark:text-rose-300 font-medium">In progress</span>
+                                <span className="col-span-3 text-xs font-mono text-slate-600 dark:text-zinc-400 text-right tabular-nums">60%</span>
+                              </div>
+                              <div className="grid grid-cols-12 py-3 items-center text-[13px] text-slate-400 dark:text-zinc-500">
+                                <span className="col-span-6 flex items-center gap-2">
+                                  <Lock className="w-3.5 h-3.5 shrink-0" />
+                                  M3: Frameworks
+                                </span>
+                                <span className="col-span-3 text-xs">Opens next</span>
+                                <span className="col-span-3 text-xs font-mono text-right tabular-nums">—</span>
+                              </div>
+                            </div>
+                          </motion.div>
+                        )}
+
+                        {courseActiveTab === 'lecture' && (
+                          <motion.div
+                            key="lecture"
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            transition={{ duration: 0.14 }}
+                            className="space-y-5"
+                          >
+                            <div>
+                              <h4 className="font-serif text-lg font-bold text-slate-950 dark:text-white">
+                                Upcoming live class
+                              </h4>
+                              <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
+                                Session links open directly inside your portal fifteen minutes before start time.
+                              </p>
+                            </div>
+
+                            <dl className="divide-y divide-slate-200/70 dark:divide-white/10 border-t border-b border-slate-200/80 dark:border-white/10 text-sm">
+                              <div className="py-2.5 flex items-baseline justify-between gap-4">
+                                <dt className="text-xs text-slate-500 dark:text-zinc-400">Topic</dt>
+                                <dd className="text-[13px] font-medium text-slate-900 dark:text-white text-right">
+                                  Async JavaScript &amp; Event Loop
+                                </dd>
+                              </div>
+                              <div className="py-2.5 flex items-baseline justify-between gap-4">
+                                <dt className="text-xs text-slate-500 dark:text-zinc-400">Instructor</dt>
+                                <dd className="text-[13px] font-medium text-slate-900 dark:text-white text-right">
+                                  Priya Menon, Senior Engineer
+                                </dd>
+                              </div>
+                              <div className="py-2.5 flex items-baseline justify-between gap-4">
+                                <dt className="text-xs text-slate-500 dark:text-zinc-400">Timing</dt>
+                                <dd className="text-[13px] font-medium text-slate-900 dark:text-white text-right">
+                                  Wednesday · 7:30 PM IST
+                                </dd>
+                              </div>
+                            </dl>
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setIsJoiningClassroom(true);
+                                setJoinedClassroomSuccess(false);
+                                setTimeout(() => {
+                                  setIsJoiningClassroom(false);
+                                  setJoinedClassroomSuccess(true);
+                                }, 900);
+                              }}
+                              disabled={isJoiningClassroom || joinedClassroomSuccess}
+                              className={`w-full py-2.5 px-4 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                                joinedClassroomSuccess
+                                  ? 'bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-300'
+                                  : 'bg-[#5D1E21] hover:bg-[#491619] dark:bg-[#F5F2EC] dark:hover:bg-white text-white dark:text-slate-900'
+                              }`}
+                            >
+                              {isJoiningClassroom
+                                ? 'Opening sample room...'
+                                : joinedClassroomSuccess
+                                  ? 'Preview room ready'
+                                  : 'Try joining sample class'}
+                            </button>
+                          </motion.div>
+                        )}
+
+                        {courseActiveTab === 'assets' && (
+                          <motion.div
+                            key="assets"
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            transition={{ duration: 0.14 }}
+                            className="space-y-4"
+                          >
+                            <div>
+                              <h4 className="font-serif text-lg font-bold text-slate-950 dark:text-white">
+                                Class notes &amp; handouts
+                              </h4>
+                              <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
+                                Attached automatically under each lecture recording for quick revision.
+                              </p>
+                            </div>
+
+                            <div className="border-t border-b border-slate-200/80 dark:border-white/10 divide-y divide-slate-200/70 dark:divide-white/10">
+                              <div className="grid grid-cols-12 py-2 text-[11px] font-medium text-slate-500 dark:text-zinc-400">
+                                <span className="col-span-6">File</span>
+                                <span className="col-span-4">Format</span>
+                                <span className="col-span-2 text-right">Size</span>
+                              </div>
+                              {[
+                                { name: 'Async_Event_Loop_Slides.pdf', type: 'Lecture slides', size: '4.2 MB' },
+                                { name: 'Module_02_Starter_Repo', type: 'Starter code', size: '12 KB' },
+                                { name: 'Quick_Reference_Sheet.pdf', type: 'Summary notes', size: '1.1 MB' }
+                              ].map((asset) => (
+                                <div key={asset.name} className="grid grid-cols-12 py-3 items-baseline gap-2 text-[13px]">
+                                  <span className="col-span-6 font-medium text-slate-900 dark:text-white truncate">{asset.name}</span>
+                                  <span className="col-span-4 text-xs text-slate-600 dark:text-zinc-400">{asset.type}</span>
+                                  <span className="col-span-2 text-xs font-mono text-slate-500 dark:text-zinc-500 text-right tabular-nums">{asset.size}</span>
+                                </div>
+                              ))}
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-4 pt-1">
+                    <img
+                      src="https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=400&q=80"
+                      alt="Student reviewing course lessons on a laptop"
+                      className="w-24 h-16 rounded-md object-cover border border-slate-200/80 dark:border-white/10 shrink-0"
+                      referrerPolicy="no-referrer"
+                    />
+                    <p className="text-[13px] text-slate-600 dark:text-zinc-400 leading-relaxed">
+                      Every live session is recorded and paired with slides, so you can catch up whenever you need to revise.
+                    </p>
+                  </div>
+                </div>
+              </motion.div>
+            )}
+
+            {activeWorkflowTab === 'assessment' && (
+              <motion.div
+                key="assessment"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.18 }}
+                className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start"
+              >
+                {/* Left Column */}
+                <div className="lg:col-span-6 space-y-6">
+                  <div className="space-y-2.5">
+                    <p className="font-mono text-xs text-slate-400 dark:text-zinc-500 tabular-nums">
+                      03 of 04
+                    </p>
+                    <h3 className="font-serif text-2xl sm:text-[1.85rem] font-bold text-slate-950 dark:text-white tracking-tight leading-tight">
+                      Hands-on exercises with clear feedback
+                    </h3>
+                    <p className="text-[14.5px] text-slate-600 dark:text-zinc-400 leading-relaxed">
+                      Instead of relying only on multiple-choice quizzes, you practice by solving real coding problems in the browser and getting immediate feedback on what passed and what needs work.
+                    </p>
+                  </div>
+
+                  <ol className="divide-y divide-slate-200/80 dark:divide-white/10 border-t border-b border-slate-200/80 dark:border-white/10">
+                    {[
+                      {
+                        step: '01',
+                        title: 'Clear starter prompt',
+                        desc: 'Each task opens with starter code, expected outputs, and simple instructions so you know where to begin.'
+                      },
+                      {
+                        step: '02',
+                        title: 'Fair exam guidelines',
+                        desc: 'During graded tests, simple rules keep submissions honest while letting you focus on solving the problem.'
+                      },
+                      {
+                        step: '03',
+                        title: 'Instant sample checks',
+                        desc: 'Run your solution against sample inputs before submitting to spot logic mistakes early.'
+                      },
+                      {
+                        step: '04',
+                        title: 'Detailed test results',
+                        desc: 'Submitted code is checked on edge cases as well, with a plain-English breakdown of your score.'
+                      }
+                    ].map((item) => (
+                      <li key={item.step} className="py-4 flex items-baseline gap-4">
+                        <span className="font-mono text-xs text-slate-400 dark:text-zinc-500 tabular-nums w-6 shrink-0">
+                          {item.step}
+                        </span>
+                        <div className="min-w-0 space-y-0.5">
+                          <h4 className="text-sm font-semibold text-slate-900 dark:text-white leading-snug">
+                            {item.title}
+                          </h4>
+                          <p className="text-[13px] text-slate-600 dark:text-zinc-400 leading-relaxed">
+                            {item.desc}
+                          </p>
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+
+                {/* Right Column */}
+                <div className="lg:col-span-6 space-y-5">
+                  <div className="bg-white dark:bg-[#161619] border border-slate-200/90 dark:border-white/10 rounded-lg overflow-hidden">
+                    <div className="bg-[#F7F6F2] dark:bg-white/[0.03] border-b border-slate-200/90 dark:border-white/10 px-5 pt-3.5 flex flex-wrap items-center justify-between gap-3">
+                      <span className="text-xs font-medium text-slate-500 dark:text-zinc-400 pb-3">
+                        Sample code exercise
+                      </span>
+                      <div className="flex items-center gap-5">
+                        {[
+                          { id: 'sandbox', label: 'Code editor' },
+                          { id: 'proctor', label: 'Guidelines' },
+                          { id: 'grading', label: 'Results' }
+                        ].map((sub) => (
+                          <button
+                            key={sub.id}
+                            type="button"
+                            onClick={() => setAssessmentActiveTab(sub.id as any)}
+                            className={`pb-3 -mb-px border-b-2 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                              assessmentActiveTab === sub.id
+                                ? 'border-[#5D1E21] dark:border-[#F5F2EC] text-slate-950 dark:text-white'
+                                : 'border-transparent text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
+                            }`}
+                          >
+                            {sub.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="p-6 min-h-[296px] flex flex-col justify-between">
+                      <AnimatePresence mode="wait">
+                        {assessmentActiveTab === 'sandbox' && (
+                          <motion.div
+                            key="sandbox"
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            transition={{ duration: 0.14 }}
+                            className="space-y-4"
+                          >
+                            <div className="flex items-baseline justify-between gap-2">
+                              <h4 className="font-serif text-lg font-bold text-slate-950 dark:text-white">
+                                Practice editor
+                              </h4>
+                              <span className="font-mono text-[11px] text-slate-500 dark:text-zinc-400">
+                                index.js
+                              </span>
+                            </div>
+
+                            <div className="border border-slate-200 dark:border-white/15 rounded-md overflow-hidden bg-[#FAF9F6] dark:bg-[#0C0C0E]">
+                              <div className="px-3 py-1.5 border-b border-slate-200/80 dark:border-white/10 flex items-center justify-between text-[11px] text-slate-500 dark:text-zinc-400 font-mono">
+                                <span>// Edit and run sample checks</span>
+                                <span className="tabular-nums">{userCode.split('\n').length} lines</span>
+                              </div>
+                              <textarea
+                                value={userCode}
+                                onChange={(e) => {
+                                  setUserCode(e.target.value);
+                                  setRunCodeSuccess(false);
+                                }}
+                                rows={4}
+                                className="w-full p-3 bg-transparent border-0 outline-hidden focus:ring-0 resize-none font-mono text-xs leading-relaxed text-slate-800 dark:text-zinc-200"
+                                spellCheck={false}
+                                aria-label="Sample JavaScript exercise editor"
+                              />
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setIsRunningCode(true);
+                                setRunCodeSuccess(false);
+                                setTimeout(() => {
+                                  setIsRunningCode(false);
+                                  setRunCodeSuccess(true);
+                                }, 750);
+                              }}
+                              disabled={isRunningCode || runCodeSuccess}
+                              className={`w-full py-2.5 px-4 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                                runCodeSuccess
+                                  ? 'bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-300'
+                                  : 'bg-[#5D1E21] hover:bg-[#491619] dark:bg-[#F5F2EC] dark:hover:bg-white text-white dark:text-slate-900'
+                              }`}
+                            >
+                              {isRunningCode
+                                ? 'Running sample checks...'
+                                : runCodeSuccess
+                                  ? 'All sample checks passed'
+                                  : 'Run sample checks'}
+                            </button>
+
+                            {runCodeSuccess && (
+                              <div className="border-t border-slate-200/80 dark:border-white/10 pt-3 font-mono text-[11px] leading-relaxed text-slate-700 dark:text-zinc-300 space-y-1">
+                                <p className="text-emerald-700 dark:text-emerald-400">PASS  sum(2, 3) returned 5</p>
+                                <p className="text-emerald-700 dark:text-emerald-400">PASS  sum(-10, 10) returned 0</p>
+                                <p className="text-slate-500 dark:text-zinc-400">Completed in 12 ms</p>
+                              </div>
+                            )}
+                          </motion.div>
+                        )}
+
+                        {assessmentActiveTab === 'proctor' && (
+                          <motion.div
+                            key="proctor"
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            transition={{ duration: 0.14 }}
+                            className="space-y-4"
+                          >
+                            <div>
+                              <h4 className="font-serif text-lg font-bold text-slate-950 dark:text-white">
+                                Graded exam guidelines
+                              </h4>
+                              <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
+                                Simple rules apply only to final assessments and entrance tests.
+                              </p>
+                            </div>
+
+                            <dl className="border-t border-b border-slate-200/80 dark:border-white/10 divide-y divide-slate-200/70 dark:divide-white/10 text-sm">
+                              {[
+                                { label: 'Browser tab', value: 'Keep the exam window active' },
+                                { label: 'Time limit', value: 'Shown clearly before you start' },
+                                { label: 'Submissions', value: 'Original code written by you' },
+                                { label: 'Practice tasks', value: 'Open-book, unlimited attempts' }
+                              ].map((row) => (
+                                <div key={row.label} className="py-3 flex items-baseline justify-between gap-4">
+                                  <dt className="text-xs text-slate-500 dark:text-zinc-400 shrink-0">{row.label}</dt>
+                                  <dd className="text-[13px] font-medium text-slate-900 dark:text-white text-right">{row.value}</dd>
+                                </div>
+                              ))}
+                            </dl>
+
+                            <p className="text-xs text-slate-600 dark:text-zinc-400 leading-relaxed">
+                              If you lose internet during a graded test, notify your batch advisor right away for a reschedule.
+                            </p>
+                          </motion.div>
+                        )}
+
+                        {assessmentActiveTab === 'grading' && (
+                          <motion.div
+                            key="grading"
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            transition={{ duration: 0.14 }}
+                            className="space-y-5"
+                          >
+                            <div>
+                              <h4 className="font-serif text-lg font-bold text-slate-950 dark:text-white">
+                                Example feedback summary
+                              </h4>
+                              <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
+                                Every submission shows which checks passed along with timing notes.
+                              </p>
+                            </div>
+
+                            <div className="border-t border-b border-slate-200/80 dark:border-white/10 divide-y divide-slate-200/70 dark:divide-white/10 text-[13px]">
+                              {[
+                                'Input validation checks',
+                                'Edge case handling',
+                                'Linear time efficiency'
+                              ].map((check) => (
+                                <div key={check} className="py-2.5 flex items-center justify-between gap-4">
+                                  <span className="text-slate-900 dark:text-white flex items-center gap-2">
+                                    <Check className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
+                                    {check}
+                                  </span>
+                                  <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400">Passed</span>
+                                </div>
+                              ))}
+                            </div>
+
+                            <div className="flex items-baseline gap-8 pt-1 tabular-nums">
+                              <div>
+                                <p className="text-xs text-slate-500 dark:text-zinc-400">Runtime</p>
+                                <p className="font-serif text-xl font-bold text-slate-950 dark:text-white mt-0.5">12 ms</p>
+                              </div>
+                              <div className="w-px self-stretch bg-slate-200 dark:bg-white/10" aria-hidden="true" />
+                              <div>
+                                <p className="text-xs text-slate-500 dark:text-zinc-400">Final score</p>
+                                <p className="font-serif text-xl font-bold text-slate-950 dark:text-white mt-0.5">100 / 100</p>
+                              </div>
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-4 pt-1">
+                    <img
+                      src="https://images.unsplash.com/photo-1555066931-4365d14bab8c?auto=format&fit=crop&w=400&q=80"
+                      alt="Code exercise on screen"
+                      className="w-24 h-16 rounded-md object-cover border border-slate-200/80 dark:border-white/10 shrink-0"
+                      referrerPolicy="no-referrer"
+                    />
+                    <p className="text-[13px] text-slate-600 dark:text-zinc-400 leading-relaxed">
+                      Instructors review trickier submissions directly and leave practical notes you can apply in your next assignment.
+                    </p>
+                  </div>
+                </div>
+              </motion.div>
+            )}
+
+            {activeWorkflowTab === 'evolution' && (
+              <motion.div
+                key="evolution"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.18 }}
+                className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start"
+              >
+                {/* Left Column */}
+                <div className="lg:col-span-6 space-y-6">
+                  <div className="space-y-2.5">
+                    <p className="font-mono text-xs text-slate-400 dark:text-zinc-500 tabular-nums">
+                      04 of 04
+                    </p>
+                    <h3 className="font-serif text-2xl sm:text-[1.85rem] font-bold text-slate-950 dark:text-white tracking-tight leading-tight">
+                      Steady progress, certificates, and career support
+                    </h3>
+                    <p className="text-[14.5px] text-slate-600 dark:text-zinc-400 leading-relaxed">
+                      We reward consistent weekly effort rather than last-minute cramming. As you finish modules and capstone work, your record updates automatically toward graduation and interview preparation.
+                    </p>
+                  </div>
+
+                  <ol className="divide-y divide-slate-200/80 dark:divide-white/10 border-t border-b border-slate-200/80 dark:border-white/10">
+                    {[
+                      {
+                        step: '01',
+                        title: 'Weekly progress check-ins',
+                        desc: 'Assignment scores and attendance roll up into a simple term report so you always know where you stand.'
+                      },
+                      {
+                        step: '02',
+                        title: 'Clear graduation requirements',
+                        desc: 'Complete required modules and maintain an 80% average across projects to earn your course completion.'
+                      },
+                      {
+                        step: '03',
+                        title: 'Shareable course certificate',
+                        desc: 'Graduates receive a downloadable certificate with a unique verification code employers can confirm.'
+                      },
+                      {
+                        step: '04',
+                        title: 'Mock interviews and referrals',
+                        desc: 'Ready graduates get resume feedback, mock interviews, and introductions to hiring teams.'
+                      }
+                    ].map((item) => (
+                      <li key={item.step} className="py-4 flex items-baseline gap-4">
+                        <span className="font-mono text-xs text-slate-400 dark:text-zinc-500 tabular-nums w-6 shrink-0">
+                          {item.step}
+                        </span>
+                        <div className="min-w-0 space-y-0.5">
+                          <h4 className="text-sm font-semibold text-slate-900 dark:text-white leading-snug">
+                            {item.title}
+                          </h4>
+                          <p className="text-[13px] text-slate-600 dark:text-zinc-400 leading-relaxed">
+                            {item.desc}
+                          </p>
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+
+                {/* Right Column */}
+                <div className="lg:col-span-6 space-y-5">
+                  <div className="bg-white dark:bg-[#161619] border border-slate-200/90 dark:border-white/10 rounded-lg overflow-hidden">
+                    <div className="bg-[#F7F6F2] dark:bg-white/[0.03] border-b border-slate-200/90 dark:border-white/10 px-5 pt-3.5 flex flex-wrap items-center justify-between gap-3">
+                      <span className="text-xs font-medium text-slate-500 dark:text-zinc-400 pb-3">
+                        Sample progress record
+                      </span>
+                      <div className="flex items-center gap-5">
+                        {[
+                          { id: 'milestones', label: 'Weekly progress' },
+                          { id: 'credential', label: 'Certificate' },
+                          { id: 'placements', label: 'Hiring support' }
+                        ].map((sub) => (
+                          <button
+                            key={sub.id}
+                            type="button"
+                            onClick={() => setEvolutionActiveTab(sub.id as any)}
+                            className={`pb-3 -mb-px border-b-2 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                              evolutionActiveTab === sub.id
+                                ? 'border-[#5D1E21] dark:border-[#F5F2EC] text-slate-950 dark:text-white'
+                                : 'border-transparent text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
+                            }`}
+                          >
+                            {sub.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="p-6 min-h-[296px] flex flex-col justify-between">
+                      <AnimatePresence mode="wait">
+                        {evolutionActiveTab === 'milestones' && (
+                          <motion.div
+                            key="milestones"
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            transition={{ duration: 0.14 }}
+                            className="space-y-4"
+                          >
+                            <div className="flex items-center gap-4 pb-3 border-b border-slate-200/80 dark:border-white/10">
+                              <div className="relative w-14 h-14 flex items-center justify-center shrink-0">
+                                <svg className="w-full h-full transform -rotate-90" viewBox="0 0 64 64">
+                                  <circle cx="32" cy="32" r="27" stroke="currentColor" strokeWidth="3.5" fill="transparent" className="text-slate-200 dark:text-white/10" />
+                                  <circle cx="32" cy="32" r="27" stroke="currentColor" strokeWidth="3.5" fill="transparent" strokeDasharray={170} strokeDashoffset={170 * (1 - 3.88 / 4.0)} className="text-[#5D1E21] dark:text-rose-300" />
+                                </svg>
+                                <span className="absolute font-mono text-xs font-bold text-slate-950 dark:text-white tabular-nums">
+                                  3.88
+                                </span>
+                              </div>
+                              <div>
+                                <h4 className="font-serif text-lg font-bold text-slate-950 dark:text-white leading-tight">
+                                  Term standing
+                                </h4>
+                                <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
+                                  4 of 4 weekly milestones completed
+                                </p>
+                              </div>
+                            </div>
+
+                            <div className="divide-y divide-slate-200/70 dark:divide-white/10 text-[13px]">
+                              {[
+                                { week: 'Week 1', topic: 'Programming foundations', score: '96%' },
+                                { week: 'Week 2', topic: 'Web architecture basics', score: '98%' },
+                                { week: 'Week 3', topic: 'Frontend & API practice', score: '95%' },
+                                { week: 'Week 4', topic: 'Deployment project', score: '100%' }
+                              ].map((badge) => (
+                                <div key={badge.week} className="py-2.5 flex items-baseline justify-between gap-4">
+                                  <div className="min-w-0">
+                                    <span className="font-mono text-[11px] text-slate-400 dark:text-zinc-500 mr-2.5">{badge.week}</span>
+                                    <span className="font-medium text-slate-900 dark:text-white">{badge.topic}</span>
+                                  </div>
+                                  <span className="font-mono text-xs text-emerald-700 dark:text-emerald-400 tabular-nums shrink-0">{badge.score}</span>
+                                </div>
+                              ))}
+                            </div>
+                          </motion.div>
+                        )}
+
+                        {evolutionActiveTab === 'credential' && (
+                          <motion.div
+                            key="credential"
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            transition={{ duration: 0.14 }}
+                            className="space-y-4"
+                          >
+                            <div className="bg-[#FAF9F6] dark:bg-[#0C0C0E] border border-slate-300/80 dark:border-white/15 rounded-md p-6 text-center space-y-2">
+                              <p className="text-[11px] font-medium text-[#5D1E21] dark:text-rose-300">
+                                Learnora Academy
+                              </p>
+                              <h4 className="font-serif text-xl font-bold text-slate-950 dark:text-white">
+                                Certificate of Completion
+                              </h4>
+                              <p className="text-xs text-slate-500 dark:text-zinc-400 pt-1">
+                                Awarded to
+                              </p>
+                              <p className="font-serif text-lg text-slate-900 dark:text-white border-b border-slate-300/80 dark:border-white/15 inline-block px-6 pb-1">
+                                Rohan Sharma
+                              </p>
+                              <p className="text-xs text-slate-600 dark:text-zinc-400 leading-relaxed max-w-xs mx-auto pt-1">
+                                For completing all required modules, live classes, and final project review.
+                              </p>
+                              <p className="font-mono text-[11px] text-slate-400 dark:text-zinc-500 pt-3 tabular-nums">
+                                Certificate ID: LRN-2026-8A2C7
+                              </p>
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setVerifyingLedger(true);
+                                setVerificationResult(false);
+                                setTimeout(() => {
+                                  setVerifyingLedger(false);
+                                  setVerificationResult(true);
+                                }, 850);
+                              }}
+                              disabled={verifyingLedger}
+                              className={`w-full py-2.5 px-4 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                                verificationResult
+                                  ? 'bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-300'
+                                  : 'bg-[#5D1E21] hover:bg-[#491619] dark:bg-[#F5F2EC] dark:hover:bg-white text-white dark:text-slate-900'
+                              }`}
+                            >
+                              {verifyingLedger
+                                ? 'Checking record...'
+                                : verificationResult
+                                  ? 'Record confirmed'
+                                  : 'Verify sample certificate'}
+                            </button>
+                          </motion.div>
+                        )}
+
+                        {evolutionActiveTab === 'placements' && (
+                          <motion.div
+                            key="placements"
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            transition={{ duration: 0.14 }}
+                            className="space-y-4"
+                          >
+                            <div>
+                              <h4 className="font-serif text-lg font-bold text-slate-950 dark:text-white">
+                                Interview &amp; hiring pipeline
+                              </h4>
+                              <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
+                                Example roles shared with graduates after portfolio review.
+                              </p>
+                            </div>
+
+                            <div className="border-t border-b border-slate-200/80 dark:border-white/10 divide-y divide-slate-200/70 dark:divide-white/10 text-[13px]">
+                              <div className="grid grid-cols-12 py-2 text-[11px] font-medium text-slate-500 dark:text-zinc-400">
+                                <span className="col-span-4">Team</span>
+                                <span className="col-span-5">Role</span>
+                                <span className="col-span-3 text-right">Stage</span>
+                              </div>
+                              {[
+                                { company: 'Razorpay', role: 'Software Engineer', stage: 'Interview' },
+                                { company: 'Freshworks', role: 'Full-Stack Dev', stage: 'Reviewing' },
+                                { company: 'Zoho', role: 'Frontend Engineer', stage: 'Referred' }
+                              ].map((partner) => (
+                                <div key={partner.company} className="grid grid-cols-12 py-3 items-baseline gap-2">
+                                  <span className="col-span-4 font-semibold text-slate-900 dark:text-white">{partner.company}</span>
+                                  <span className="col-span-5 text-xs text-slate-600 dark:text-zinc-400 truncate">{partner.role}</span>
+                                  <span className="col-span-3 text-xs text-slate-700 dark:text-zinc-300 text-right">{partner.stage}</span>
+                                </div>
+                              ))}
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setIsPingingRecruiters(true);
+                                setPingSuccess(false);
+                                setTimeout(() => {
+                                  setIsPingingRecruiters(false);
+                                  setPingSuccess(true);
+                                }, 900);
+                              }}
+                              disabled={isPingingRecruiters || pingSuccess}
+                              className={`w-full py-2.5 px-4 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                                pingSuccess
+                                  ? 'bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-300'
+                                  : 'bg-[#5D1E21] hover:bg-[#491619] dark:bg-[#F5F2EC] dark:hover:bg-white text-white dark:text-slate-900'
+                              }`}
+                            >
+                              {isPingingRecruiters
+                                ? 'Sharing sample profile...'
+                                : pingSuccess
+                                  ? 'Profile shared with advisors'
+                                  : 'Share sample profile'}
+                            </button>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-4 pt-1">
+                    <img
+                      src="https://images.unsplash.com/photo-1434030216411-0b793f4b4173?auto=format&fit=crop&w=400&q=80"
+                      alt="Graduate reviewing notes and portfolio"
+                      className="w-24 h-16 rounded-md object-cover border border-slate-200/80 dark:border-white/10 shrink-0"
+                      referrerPolicy="no-referrer"
+                    />
+                    <p className="text-[13px] text-slate-600 dark:text-zinc-400 leading-relaxed">
+                      Advisors stay in touch after graduation for mock interviews and portfolio feedback until you land your role.
+                    </p>
+                  </div>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
       </section>
 

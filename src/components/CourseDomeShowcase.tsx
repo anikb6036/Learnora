@@ -192,22 +192,32 @@ export const CourseDomeShowcase: React.FC<CourseDomeShowcaseProps> = ({
   const radiusX = stageWidth < 460 ? 150 : stageWidth < 600 ? 195 : 235;
   const stepAngleDeg = count <= 3 ? 44 : count <= 5 ? 40 : 36;
 
+  const formatDuration = (course: Course) =>
+    course.durationUnit === 'weeks' ||
+    (!course.durationUnit && course.durationWeeks && !course.durationMonths)
+      ? `${course.durationMonths || course.durationWeeks || 12} Weeks`
+      : `${course.durationMonths || 6} Months`;
+
+  const formatAdmission = (course: Course) =>
+    course.admissionFeeEnabled && Number(course.admissionFee) > 0
+      ? `Admission: ₹${Math.round(Number(course.admissionFee)).toLocaleString('en-IN')}`
+      : 'Free admission';
+
   return (
     <div
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      className="bg-transparent border border-slate-200/60 dark:border-zinc-800 p-4 sm:p-6 rounded-3xl shadow-lg relative flex flex-col justify-between h-full overflow-hidden"
+      className="relative flex flex-col justify-between h-full"
     >
-
-      {/* Header Row — aligned at exact level with right-hand card header */}
-      <div className="relative z-10">
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <div className="flex items-center gap-2.5">
-            <h3 className="text-md font-bold text-[#1D1D1F] dark:text-white tracking-tight">
-              Syllabus & Curriculum
+      {/* Header Row */}
+      <div className="pb-4 border-b border-slate-200/90 dark:border-white/10">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-baseline gap-2.5 flex-wrap">
+            <h3 className="font-serif text-2xl font-bold text-slate-950 dark:text-white tracking-tight">
+              Upcoming batches
             </h3>
-            <span className="text-[9.5px] bg-transparent border border-indigo-500/40 text-indigo-600 dark:text-indigo-400 font-bold px-2.5 py-0.5 rounded-md uppercase tracking-wider">
-              {count} {count === 1 ? 'Course' : 'Cohorts'}
+            <span className="text-xs text-slate-500 dark:text-zinc-400 tabular-nums">
+              {count} {count === 1 ? 'batch' : 'batches'}
             </span>
           </div>
 
@@ -217,8 +227,9 @@ export const CourseDomeShowcase: React.FC<CourseDomeShowcaseProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsAutoOrbit((v) => !v)}
-                  title={isAutoOrbit ? 'Pause dome orbit' : 'Resume dome orbit'}
-                  className="p-1.5 rounded-lg bg-transparent border border-slate-200/80 dark:border-zinc-700 text-slate-600 dark:text-zinc-300 hover:text-indigo-600 hover:border-indigo-300 transition-colors cursor-pointer shadow-2xs"
+                  title={isAutoOrbit ? 'Pause rotation' : 'Resume rotation'}
+                  aria-label={isAutoOrbit ? 'Pause rotation' : 'Resume rotation'}
+                  className="p-2 rounded-md border border-slate-200 dark:border-white/15 text-slate-600 dark:text-zinc-300 hover:text-slate-950 dark:hover:text-white hover:border-slate-400 dark:hover:border-white/30 transition-colors cursor-pointer"
                 >
                   {isAutoOrbit ? (
                     <Pause className="w-3.5 h-3.5" />
@@ -230,7 +241,7 @@ export const CourseDomeShowcase: React.FC<CourseDomeShowcaseProps> = ({
                   type="button"
                   onClick={() => stepBy(-1)}
                   aria-label="Previous course"
-                  className="p-1.5 rounded-lg bg-transparent border border-slate-200/80 dark:border-zinc-700 text-slate-600 dark:text-zinc-300 hover:text-indigo-600 hover:border-indigo-300 transition-colors cursor-pointer shadow-2xs"
+                  className="p-2 rounded-md border border-slate-200 dark:border-white/15 text-slate-600 dark:text-zinc-300 hover:text-slate-950 dark:hover:text-white hover:border-slate-400 dark:hover:border-white/30 transition-colors cursor-pointer"
                 >
                   <ChevronLeft className="w-3.5 h-3.5" />
                 </button>
@@ -238,7 +249,7 @@ export const CourseDomeShowcase: React.FC<CourseDomeShowcaseProps> = ({
                   type="button"
                   onClick={() => stepBy(1)}
                   aria-label="Next course"
-                  className="p-1.5 rounded-lg bg-transparent border border-slate-200/80 dark:border-zinc-700 text-slate-600 dark:text-zinc-300 hover:text-indigo-600 hover:border-indigo-300 transition-colors cursor-pointer shadow-2xs"
+                  className="p-2 rounded-md border border-slate-200 dark:border-white/15 text-slate-600 dark:text-zinc-300 hover:text-slate-950 dark:hover:text-white hover:border-slate-400 dark:hover:border-white/30 transition-colors cursor-pointer"
                 >
                   <ChevronRight className="w-3.5 h-3.5" />
                 </button>
@@ -251,17 +262,17 @@ export const CourseDomeShowcase: React.FC<CourseDomeShowcaseProps> = ({
                 onClick={() => {
                   setViewMode((m) => (m === 'dome' ? 'grid' : 'dome'));
                 }}
-                className="px-2.5 py-1.5 rounded-lg bg-transparent border border-slate-200/80 dark:border-zinc-700 text-[11px] font-bold text-slate-700 dark:text-zinc-200 hover:border-indigo-300 hover:text-indigo-600 transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                className="px-3 py-1.5 rounded-md border border-slate-200 dark:border-white/15 text-xs font-medium text-slate-700 dark:text-zinc-200 hover:border-slate-400 dark:hover:border-white/30 hover:text-slate-950 dark:hover:text-white transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
                 {viewMode === 'dome' ? (
                   <>
                     <LayoutGrid className="w-3.5 h-3.5" />
-                    <span>All Grid</span>
+                    <span>Grid view</span>
                   </>
                 ) : (
                   <>
                     <Orbit className="w-3.5 h-3.5" />
-                    <span>3D Dome</span>
+                    <span>3D view</span>
                   </>
                 )}
               </button>
@@ -269,99 +280,79 @@ export const CourseDomeShowcase: React.FC<CourseDomeShowcaseProps> = ({
           </div>
         </div>
 
-        <p className="text-xs text-slate-500 dark:text-zinc-400 leading-relaxed">
+        <p className="text-[13.5px] text-slate-600 dark:text-zinc-400 leading-relaxed mt-1.5">
           {viewMode === 'dome'
-            ? 'Drag horizontally or click flanking cohorts on the curved 3D dome to explore programs and inspect their interactive syllabus.'
-            : 'Browse every upcoming cohort inside the level-matched gallery and click any card to view its full roadmap.'}
+            ? 'Drag left or right, or select any batch to read its syllabus and fee details.'
+            : 'Click any batch to view its syllabus, fees, admission exam, and start date.'}
         </p>
       </div>
 
       {/* Main Content Stage */}
       {count === 0 ? (
-        <div className="relative z-10 flex-1 flex flex-col items-center justify-center p-10 text-center rounded-2xl bg-transparent border border-slate-200/60 dark:border-zinc-800 my-4">
-          <BookOpen className="w-8 h-8 text-slate-400 mx-auto mb-3" />
-          <p className="text-sm font-semibold text-slate-600 dark:text-zinc-300">
-            No upcoming cohorts currently open for enrollment. Check back soon.
+        <div className="flex-1 flex flex-col items-center justify-center p-10 text-center rounded-lg border border-slate-200 dark:border-white/10 bg-[#FAF9F6] dark:bg-[#131316] my-5">
+          <BookOpen className="w-7 h-7 text-slate-400 mx-auto mb-3" />
+          <p className="text-sm font-medium text-slate-600 dark:text-zinc-300">
+            No upcoming batches are open right now. Check back soon.
           </p>
         </div>
       ) : viewMode === 'grid' ? (
-        <div className="relative z-10 flex-1 min-h-[380px] sm:min-h-[420px] max-h-[505px] overflow-y-auto pr-0.5 sm:pr-1 my-4">
-          <div className="grid grid-cols-2 gap-2.5 sm:gap-4">
+        <div className="flex-1 min-h-[380px] sm:min-h-[420px] max-h-[520px] overflow-y-auto pr-1 my-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
             {courses.map((course) => {
               const heroImg = course.imageUrl || FALLBACK_COURSE_IMG;
+              const isMonthly = course.paymentMode === 'monthly';
+              const batchText = course.batchNumber || course.code || 'Open batch';
               return (
-                <div
+                <article
                   key={course.id}
                   onClick={() => onSelectCourse(course.id)}
-                  className="group bg-transparent border border-slate-200/60 dark:border-zinc-800 hover:border-amber-200/80 dark:hover:border-amber-900/50 rounded-xl sm:rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 cursor-pointer flex flex-col active:scale-[0.98]"
+                  className="group bg-white dark:bg-[#131316] border border-slate-200/90 dark:border-white/10 hover:border-slate-400 dark:hover:border-white/25 rounded-lg overflow-hidden transition-colors duration-200 cursor-pointer flex flex-col"
                 >
-                  <div className="relative h-24 sm:h-32 bg-slate-100 dark:bg-zinc-800 overflow-hidden shrink-0">
-                    <div className="absolute inset-0 bg-gradient-to-t from-slate-900/80 via-slate-900/20 to-transparent z-10" />
+                  <div className="relative aspect-[16/9] bg-[#EAE8E1] dark:bg-zinc-800 overflow-hidden shrink-0">
                     <img
                       src={heroImg}
                       alt={course.name}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out"
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500 ease-out"
                     />
-                    <div className="absolute top-1.5 left-1.5 sm:top-2.5 sm:left-2.5 z-10 max-w-[70%]">
-                      <span className="bg-white/95 dark:bg-zinc-900/95 text-slate-800 dark:text-zinc-200 text-[7.5px] sm:text-[9px] font-bold px-1.5 py-0.5 sm:px-2.5 sm:py-1 rounded-full shadow-sm flex items-center gap-1 sm:gap-1.5 uppercase tracking-wider backdrop-blur-xs truncate">
-                        <span className="w-1 h-1 sm:w-1.5 sm:h-1.5 rounded-full bg-red-500 animate-pulse shrink-0" />
-                        <span className="truncate">BATCH {course.batchNumber || 'STB_001'}</span>
-                      </span>
-                    </div>
-                    <div className="absolute top-1.5 right-1.5 sm:top-2 sm:right-2 shrink-0 bg-white/90 dark:bg-zinc-900/90 rounded-xl border border-slate-100 dark:border-zinc-800 shadow-sm backdrop-blur-xs z-10 scale-[0.5] sm:scale-[0.65] origin-top-right">
-                      {renderCategoryIcon(course.name)}
-                    </div>
                   </div>
-                  <div className="p-2.5 sm:p-3.5 flex-1 flex flex-col justify-between text-left">
+
+                  <div className="p-4 flex-1 flex flex-col justify-between text-left">
                     <div>
-                      <h4 className="font-extrabold text-xs sm:text-sm text-slate-900 dark:text-white leading-snug tracking-tight group-hover:text-amber-500 transition-colors line-clamp-1">
+                      <p className="text-[11px] font-mono text-slate-500 dark:text-zinc-400 truncate">
+                        {batchText} · {formatDuration(course)}
+                      </p>
+                      <h4 className="font-serif text-[17px] font-bold text-slate-950 dark:text-white leading-snug mt-1 line-clamp-1 group-hover:text-[#5D1E21] dark:group-hover:text-rose-200 transition-colors">
                         {course.name}
                       </h4>
-                      <p className="text-[10px] sm:text-[11px] text-slate-500 dark:text-zinc-400 mt-1 line-clamp-2 leading-relaxed">
+                      <p className="text-[12.5px] text-slate-600 dark:text-zinc-400 mt-1.5 line-clamp-2 leading-relaxed">
                         {course.description ||
-                          'Deep dive career pathway designed with comprehensive roadmap and 1-on-1 cohort sessions.'}
+                          'Structured batch with live classes, assignments, and mentor guidance.'}
                       </p>
-                      <div className="mt-2 sm:mt-2.5 flex items-center justify-between gap-1 border-t border-slate-100 dark:border-zinc-800/80 pt-2">
-                        <div className="flex flex-col min-w-0">
-                          <span className="text-[7.5px] sm:text-[8.5px] text-slate-400 font-bold uppercase tracking-wider truncate">
-                            {course.paymentMode === 'monthly' ? 'Monthly' : 'One-Shot'}
-                            <span className="hidden sm:inline">
-                              {course.paymentMode === 'monthly' ? ' Payout' : ' Fee'}
-                            </span>
-                          </span>
-                          <span className="text-xs sm:text-sm font-black text-slate-900 dark:text-white tracking-tight mt-0.5 whitespace-nowrap">
-                            <span className="mr-0.5 sm:mr-1 inline-block font-sans font-black">₹</span>
-                            {(course.fee || 14999).toLocaleString('en-IN')}
-                            {course.paymentMode === 'monthly' && (
-                              <span className="text-[9px] sm:text-[10px] font-bold text-emerald-600 ml-0.5">/mo</span>
-                            )}
-                          </span>
-                        </div>
-                        <div className="bg-slate-100 dark:bg-zinc-800 px-1.5 py-0.5 sm:px-2 sm:py-0.5 rounded-md sm:rounded-lg border border-slate-200 dark:border-zinc-700 text-center shrink-0">
-                          <span className="text-[7px] sm:text-[8px] uppercase font-bold text-slate-600 dark:text-zinc-400 tracking-wider block">
-                            Duration
-                          </span>
-                          <span className="text-[9.5px] sm:text-[10.5px] font-black text-slate-800 dark:text-zinc-200 block whitespace-nowrap">
-                            {course.durationUnit === 'weeks' ||
-                            (!course.durationUnit && course.durationWeeks && !course.durationMonths)
-                              ? `${course.durationMonths || course.durationWeeks || 12} Weeks`
-                              : `${course.durationMonths || 6} Months`}
-                          </span>
-                        </div>
-                      </div>
                     </div>
-                    <div className="border-t border-slate-100 dark:border-zinc-800/80 pt-2 mt-2 sm:mt-2.5 flex items-center justify-between text-[9.5px] sm:text-[10.5px] text-slate-500 font-medium gap-1">
-                      <span className="hidden sm:inline text-[9px] font-bold text-slate-400 font-mono truncate">
-                        ID: {course.code || course.batchNumber || 'COHORT'}
-                      </span>
-                      <span className="font-bold flex items-center justify-end sm:justify-start w-full sm:w-auto gap-0.5 sm:gap-1 text-slate-500 group-hover:text-slate-800 dark:group-hover:text-zinc-200 whitespace-nowrap">
-                        <span className="sm:hidden">Syllabus</span>
-                        <span className="hidden sm:inline">Interactive Syllabus</span>
-                        <ChevronRight className="w-3 h-3" />
+
+                    <div className="border-t border-slate-200/80 dark:border-white/10 pt-3 mt-4 flex items-end justify-between gap-2">
+                      <div className="min-w-0 tabular-nums">
+                        <p className="text-[15px] font-bold text-slate-950 dark:text-white leading-none whitespace-nowrap">
+                          ₹{(course.fee || 14999).toLocaleString('en-IN')}
+                          {isMonthly && (
+                            <span className="text-xs font-normal text-slate-500 dark:text-zinc-400 ml-0.5">
+                              /mo
+                            </span>
+                          )}
+                        </p>
+                        <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-1 whitespace-nowrap">
+                          {formatAdmission(course)}
+                        </p>
+                      </div>
+
+                      <span className="text-xs font-medium text-[#5D1E21] dark:text-rose-300 inline-flex items-center gap-1 whitespace-nowrap shrink-0 group-hover:translate-x-0.5 transition-transform">
+                        <span>Syllabus</span>
+                        <ChevronRight className="w-3.5 h-3.5" />
                       </span>
                     </div>
                   </div>
-                </div>
+                </article>
               );
             })}
           </div>
@@ -374,16 +365,16 @@ export const CourseDomeShowcase: React.FC<CourseDomeShowcaseProps> = ({
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
-          className={`relative z-10 flex-1 min-h-[430px] sm:min-h-[460px] flex items-center justify-center my-3 select-none touch-pan-y ${
+          className={`relative flex-1 min-h-[430px] sm:min-h-[460px] flex items-center justify-center my-3 select-none touch-pan-y ${
             isDragging ? 'cursor-grabbing' : count > 1 ? 'cursor-grab' : ''
           }`}
           style={{ perspective: '1250px' }}
         >
-          {/* Subtle SVG Dome Meridian & Arc Ring */}
+          {/* Subtle architectural ellipse guides */}
           <svg
             aria-hidden="true"
             viewBox="0 0 600 380"
-            className="pointer-events-none absolute inset-0 w-full h-full opacity-45 dark:opacity-25"
+            className="pointer-events-none absolute inset-0 w-full h-full opacity-40 dark:opacity-20"
           >
             <ellipse
               cx="300"
@@ -393,7 +384,7 @@ export const CourseDomeShowcase: React.FC<CourseDomeShowcaseProps> = ({
               fill="none"
               stroke="currentColor"
               strokeDasharray="4 6"
-              className="text-indigo-300 dark:text-indigo-500/40"
+              className="text-slate-300 dark:text-zinc-700"
               strokeWidth="1"
             />
             <ellipse
@@ -404,13 +395,6 @@ export const CourseDomeShowcase: React.FC<CourseDomeShowcaseProps> = ({
               fill="none"
               stroke="currentColor"
               className="text-slate-300/70 dark:text-zinc-700"
-              strokeWidth="1"
-            />
-            <path
-              d="M 55 225 Q 300 45 545 225"
-              fill="none"
-              stroke="currentColor"
-              className="text-indigo-200/70 dark:text-indigo-500/25"
               strokeWidth="1"
             />
           </svg>
@@ -439,9 +423,11 @@ export const CourseDomeShowcase: React.FC<CourseDomeShowcaseProps> = ({
               const zIndex = Math.round(100 - absDelta * 20);
               const isFront = idx === activeIndex || absDelta < 0.45;
               const heroImg = course.imageUrl || FALLBACK_COURSE_IMG;
+              const isMonthly = course.paymentMode === 'monthly';
+              const batchText = course.batchNumber || course.code || 'Open batch';
 
               return (
-                <div
+                <article
                   key={course.id}
                   onClick={() => {
                     if (didDragRef.current) return;
@@ -461,98 +447,73 @@ export const CourseDomeShowcase: React.FC<CourseDomeShowcaseProps> = ({
                     zIndex,
                     willChange: 'transform, opacity',
                   }}
-                  className={`absolute w-[258px] sm:w-[278px] bg-white dark:bg-zinc-900 rounded-2xl overflow-hidden flex flex-col transition-all duration-300 cursor-pointer ${
+                  className={`absolute w-[258px] sm:w-[278px] bg-white dark:bg-[#131316] rounded-lg overflow-hidden flex flex-col transition-all duration-300 cursor-pointer border ${
                     isFront
-                      ? 'border border-indigo-200/90 dark:border-indigo-500/40 shadow-[0_22px_45px_-15px_rgba(79,70,229,0.22)] ring-1 ring-indigo-500/10 hover:border-indigo-400 hover:shadow-[0_26px_52px_-12px_rgba(79,70,229,0.28)]'
-                      : 'border border-slate-200/80 dark:border-zinc-800 shadow-lg hover:border-indigo-200'
+                      ? 'border-slate-900/25 dark:border-white/30 shadow-[0_20px_40px_-20px_rgba(15,23,42,0.28)]'
+                      : 'border-slate-200 dark:border-white/10 shadow-md hover:border-slate-400'
                   }`}
                 >
-                  {/* Card Header Image */}
-                  <div className="relative h-36 bg-slate-100 dark:bg-zinc-800 overflow-hidden shrink-0">
-                    <div className="absolute inset-0 bg-gradient-to-t from-slate-900/80 via-slate-900/20 to-transparent z-10" />
+                  <div className="relative h-36 bg-[#EAE8E1] dark:bg-zinc-800 overflow-hidden shrink-0">
                     <img
                       src={heroImg}
                       alt={course.name}
                       draggable={false}
+                      referrerPolicy="no-referrer"
                       className="w-full h-full object-cover"
                     />
-                    <div className="absolute top-3 left-3 z-10">
-                      <span className="bg-white/95 dark:bg-zinc-900/95 text-slate-800 dark:text-zinc-200 text-[9px] font-bold px-2.5 py-1 rounded-full shadow-sm flex items-center gap-1.5 uppercase tracking-wider backdrop-blur-xs">
-                        <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />
-                        BATCH {course.batchNumber || 'STB_001'}
-                      </span>
-                    </div>
-                    <div className="absolute top-2.5 right-2.5 shrink-0 bg-white/90 dark:bg-zinc-900/90 rounded-xl border border-slate-100 dark:border-zinc-800 shadow-sm backdrop-blur-xs z-10 scale-[0.68] origin-top-right">
-                      {renderCategoryIcon(course.name)}
-                    </div>
                   </div>
 
-                  {/* Card Body */}
-                  <div className="p-4 flex-1 flex flex-col justify-between bg-white dark:bg-zinc-900">
+                  <div className="p-4 flex-1 flex flex-col justify-between text-left bg-white dark:bg-[#131316]">
                     <div>
-                      <h4 className="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white leading-snug tracking-tight line-clamp-1">
+                      <p className="text-[11px] font-mono text-slate-500 dark:text-zinc-400 truncate">
+                        {batchText} · {formatDuration(course)}
+                      </p>
+                      <h4 className="font-serif text-[17px] font-bold text-slate-950 dark:text-white leading-snug mt-1 line-clamp-1">
                         {course.name}
                       </h4>
-                      <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-1 line-clamp-2 leading-relaxed">
+                      <p className="text-[12px] text-slate-600 dark:text-zinc-400 mt-1 line-clamp-2 leading-relaxed">
                         {course.description ||
-                          'Deep dive career pathway designed with comprehensive roadmap and 1-on-1 cohort sessions.'}
+                          'Structured batch with live classes, assignments, and mentor guidance.'}
                       </p>
-
-                      <div className="mt-3 flex items-center justify-between border-t border-slate-100 dark:border-zinc-800/80 pt-2.5">
-                        <div className="flex flex-col">
-                          <span className="text-[8.5px] text-slate-400 dark:text-zinc-500 font-bold uppercase tracking-wider">
-                            {course.paymentMode === 'monthly' ? 'Monthly Payout' : 'One-Shot Fee'}
-                          </span>
-                          <span className="text-sm font-black text-slate-900 dark:text-white tracking-tight mt-0.5">
-                            <span className="mr-1 inline-block font-sans font-black">₹</span>
-                            {(course.fee || 14999).toLocaleString('en-IN')}
-                            {course.paymentMode === 'monthly' && (
-                              <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 ml-0.5">
-                                /mo
-                              </span>
-                            )}
-                          </span>
-                        </div>
-                        <div className="bg-slate-100 dark:bg-zinc-800 px-2 py-0.5 rounded-lg border border-slate-200 dark:border-zinc-700 text-center">
-                          <span className="text-[8.5px] uppercase font-bold text-slate-600 dark:text-zinc-400 tracking-wider block">
-                            Duration
-                          </span>
-                          <span className="text-[11px] font-black text-slate-800 dark:text-zinc-200 mt-0.5 block">
-                            {course.durationUnit === 'weeks' ||
-                            (!course.durationUnit && course.durationWeeks && !course.durationMonths)
-                              ? `${course.durationMonths || course.durationWeeks || 12} Weeks`
-                              : `${course.durationMonths || 6} Months`}
-                          </span>
-                        </div>
-                      </div>
                     </div>
 
-                    <div className="border-t border-slate-100 dark:border-zinc-800/80 pt-2.5 mt-3 flex items-center justify-between text-[11px] text-slate-500 dark:text-zinc-400 font-medium">
-                      <span className="flex items-center gap-1 text-[9px] font-bold text-slate-400 dark:text-zinc-500 font-mono">
-                        ID: {course.code || course.batchNumber || 'COHORT'}
-                      </span>
+                    <div className="border-t border-slate-200/80 dark:border-white/10 pt-3 mt-3.5 flex items-end justify-between gap-2">
+                      <div className="tabular-nums">
+                        <p className="text-[15px] font-bold text-slate-950 dark:text-white leading-none whitespace-nowrap">
+                          ₹{(course.fee || 14999).toLocaleString('en-IN')}
+                          {isMonthly && (
+                            <span className="text-xs font-normal text-slate-500 dark:text-zinc-400 ml-0.5">
+                              /mo
+                            </span>
+                          )}
+                        </p>
+                        <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-1 whitespace-nowrap">
+                          {formatAdmission(course)}
+                        </p>
+                      </div>
                       <button
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
                           onSelectCourse(course.id);
                         }}
-                        className="text-[10.5px] font-bold transition-colors flex items-center gap-1 text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 cursor-pointer"
+                        className="text-xs font-medium text-[#5D1E21] dark:text-rose-300 hover:underline inline-flex items-center gap-0.5 cursor-pointer whitespace-nowrap"
                       >
-                        Interactive Syllabus <ChevronRight className="w-3 h-3" />
+                        <span>Syllabus</span>
+                        <ChevronRight className="w-3.5 h-3.5" />
                       </button>
                     </div>
                   </div>
-                </div>
+                </article>
               );
             })}
           </div>
         </div>
       )}
 
-      {/* Bottom Bar — keeps bottom CTA level aligned with right-hand Admission button */}
+      {/* Bottom Bar */}
       {count > 0 && (
-        <div className="relative z-10 pt-2 flex flex-col gap-3">
+        <div className="pt-4 border-t border-slate-200/90 dark:border-white/10 flex flex-col gap-3">
           {viewMode === 'dome' && count > 1 && (
             <div className="flex items-center justify-center gap-1.5 flex-wrap">
               {courses.map((c, idx) => {
@@ -563,10 +524,10 @@ export const CourseDomeShowcase: React.FC<CourseDomeShowcaseProps> = ({
                     type="button"
                     onClick={() => jumpToCourse(idx)}
                     aria-label={`Focus ${c.name}`}
-                    className={`h-2 rounded-full transition-all duration-300 cursor-pointer ${
+                    className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
                       isSelected
-                        ? 'w-7 bg-indigo-600 dark:bg-indigo-400'
-                        : 'w-2 bg-slate-300 dark:bg-zinc-700 hover:bg-indigo-300'
+                        ? 'w-6 bg-[#5D1E21] dark:bg-rose-300'
+                        : 'w-1.5 bg-slate-300 dark:bg-zinc-700 hover:bg-slate-400'
                     }`}
                   />
                 );
@@ -583,10 +544,10 @@ export const CourseDomeShowcase: React.FC<CourseDomeShowcaseProps> = ({
                 onSelectCourse(activeCourse.id);
               }
             }}
-            className="w-full py-3.5 bg-transparent hover:bg-indigo-50/70 dark:hover:bg-zinc-800 text-[#1D1D1F] dark:text-white border border-slate-200/80 dark:border-zinc-700 hover:border-indigo-300 rounded-xl font-bold flex items-center justify-center gap-2 transition-all shadow-xs active:scale-[0.98] text-xs cursor-pointer"
+            className="w-full py-3.5 px-5 bg-white dark:bg-transparent hover:bg-[#F7F6F2] dark:hover:bg-white/[0.04] text-slate-900 dark:text-white border border-slate-300 dark:border-white/20 rounded-md font-semibold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
           >
-            <span>See All Courses</span>
-            <ArrowRight className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+            <span>See all courses</span>
+            <ArrowRight className="w-4 h-4" />
           </button>
         </div>
       )}

@@ -312,6 +312,11 @@ export const AllCoursesPage: React.FC<AllCoursesPageProps> = ({
                               </span>
                             )}
                           </span>
+                          <span className="text-[8.5px] sm:text-[10px] text-slate-500 dark:text-zinc-400 font-medium mt-0.5 whitespace-nowrap tabular-nums">
+                            {course.admissionFeeEnabled && Number(course.admissionFee) > 0
+                              ? `Admission: ₹${Math.round(Number(course.admissionFee)).toLocaleString('en-IN')}`
+                              : 'Free admission'}
+                          </span>
                         </div>
                         <div className="bg-slate-100 dark:bg-zinc-800 px-1.5 py-0.5 sm:px-2.5 sm:py-1 rounded-md sm:rounded-lg border border-slate-200 dark:border-zinc-700 text-center shrink-0">
                           <span className="text-[7px] sm:text-[8.5px] uppercase font-bold text-slate-600 dark:text-zinc-400 tracking-wider block">

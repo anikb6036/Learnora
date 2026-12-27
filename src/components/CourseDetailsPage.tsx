@@ -1,8 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { 
-  ArrowLeft, Clock, BookOpen, ArrowRight, CheckCircle2, ShieldCheck, 
-  Award, Users, Calendar, HelpCircle, Play, 
-  ChevronDown, ChevronUp, Layers, Briefcase, GraduationCap 
+  ArrowLeft, ArrowRight, ChevronDown, ChevronUp
 } from 'lucide-react';
 import { Course, UserAccount } from '../types';
 import { getCoursePrerequisiteMeta } from '../utils/prerequisiteUtils';
@@ -170,374 +168,449 @@ export default function CourseDetailsPage({ courseId, courses, users = [], onBac
     window.scrollTo(0, 0);
   }, [courseId]);
 
+  const formatDisplayDate = (raw?: string): string => {
+    if (!raw) return 'To be announced';
+    const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(raw.trim());
+    if (!match) return raw;
+    const d = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+    if (Number.isNaN(d.getTime())) return raw;
+    return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  };
+
   if (!selectedCourse) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-zinc-950 text-slate-800 dark:text-slate-200">
-        <div className="text-center space-y-4 p-8 bg-white dark:bg-zinc-900 rounded-3xl border border-slate-200 dark:border-zinc-800 shadow-xl max-w-md">
-          <BookOpen className="w-12 h-12 text-slate-400 mx-auto" />
-          <h2 className="text-2xl font-bold">Course Not Found</h2>
-          <p className="text-sm text-slate-500 dark:text-zinc-400">The requested cohort curriculum could not be located in the system registry.</p>
-          <button 
-            onClick={onBack} 
-            className="px-6 py-3 bg-slate-900 text-white rounded-xl font-bold text-sm hover:bg-slate-800 transition-colors cursor-pointer"
-          >
-            Return to All Courses
-          </button>
+      <div className={`min-h-screen flex items-center justify-center bg-[#FAF9F6] dark:bg-[#0D0D0F] text-slate-900 dark:text-zinc-100 px-6 ${isDark ? 'dark' : ''}`}>
+        <div className="text-center space-y-4 max-w-md py-12 border-t border-b border-slate-200 dark:border-white/10">
+          <p className="text-xs font-medium text-slate-500 dark:text-zinc-400">Course registry</p>
+          <h2 className="font-serif text-3xl font-bold text-slate-900 dark:text-white tracking-tight">
+            Course not found
+          </h2>
+          <p className="text-sm text-slate-600 dark:text-zinc-400 leading-relaxed">
+            The requested course or batch could not be found. It may have been removed or renamed.
+          </p>
+          <div className="pt-2">
+            <button
+              type="button"
+              onClick={onBack}
+              className="px-5 py-2.5 bg-[#5D1E21] hover:bg-[#4A1719] text-white dark:bg-[#F5F2EC] dark:hover:bg-white dark:text-slate-900 rounded-md font-medium text-sm transition-colors cursor-pointer whitespace-nowrap"
+            >
+              Return to all courses
+            </button>
+          </div>
         </div>
       </div>
     );
   }
 
-  const isWeeks = selectedCourse.durationUnit === 'weeks' || (!selectedCourse.durationUnit && selectedCourse.durationWeeks && !selectedCourse.durationMonths);
-  const durationLabel = isWeeks 
+  const isWeeks =
+    selectedCourse.durationUnit === 'weeks' ||
+    (!selectedCourse.durationUnit && selectedCourse.durationWeeks && !selectedCourse.durationMonths);
+  const durationLabel = isWeeks
     ? `${selectedCourse.durationMonths || selectedCourse.durationWeeks || 12} Weeks`
     : `${selectedCourse.durationMonths || 6} Months`;
 
-  const getCourseRoadmap = (name: string, code: string) => {
-    const defaultMap = [
-      { month: 1, title: 'Foundations & Development Tooling', description: 'Introduction to core industry architecture, environment setup, CLI tools, and version control best practices.' },
-      { month: 2, title: 'Core Principles & Algorithms', description: 'Deep dive into fundamental algorithms, data flow design, and modular code patterns.' },
-      { month: 3, title: 'Advanced Frameworks & Architecture', description: 'Building high-throughput scalable systems, state management, and real-time backend communication.' },
-      { month: 4, title: 'Practical Application & Live Micro-Projects', description: 'Hands-on construction of industry-ready modules with continuous proctored evaluations.' },
-      { month: 5, title: 'Optimization, Security & Testing', description: 'Performance profiling, vulnerability mitigation, automated end-to-end testing, and deployment pipelines.' },
-      { month: 6, title: 'Capstone Project & Career Placement', description: 'End-to-end production build deployment, portfolio audit, and 1-on-1 career placement guidance.' }
-    ];
-    return defaultMap;
-  };
+  const getCourseRoadmap = () => [
+    { month: 1, title: 'Foundations & Development Tooling', description: 'Introduction to core industry architecture, environment setup, CLI tools, and version control best practices.' },
+    { month: 2, title: 'Core Principles & Algorithms', description: 'Deep dive into fundamental algorithms, data flow design, and modular code patterns.' },
+    { month: 3, title: 'Advanced Frameworks & Architecture', description: 'Building high-throughput scalable systems, state management, and real-time backend communication.' },
+    { month: 4, title: 'Practical Application & Live Micro-Projects', description: 'Hands-on construction of industry-ready modules with continuous proctored evaluations.' },
+    { month: 5, title: 'Optimization, Security & Testing', description: 'Performance profiling, vulnerability mitigation, automated end-to-end testing, and deployment pipelines.' },
+    { month: 6, title: 'Capstone Project & Career Placement', description: 'End-to-end production build deployment, portfolio audit, and 1-on-1 career placement guidance.' }
+  ];
 
-  const roadmapData = selectedCourse.roadmap && selectedCourse.roadmap.length > 0
-    ? selectedCourse.roadmap
-    : getCourseRoadmap(selectedCourse.name || '', selectedCourse.code || '');
+  const roadmapData =
+    selectedCourse.roadmap && selectedCourse.roadmap.length > 0
+      ? selectedCourse.roadmap
+      : getCourseRoadmap();
+
+  const isMonthly = selectedCourse.paymentMode === 'monthly';
+  const hasAdmissionFee = Boolean(
+    selectedCourse.admissionFeeEnabled && Number(selectedCourse.admissionFee) > 0
+  );
+  const admissionFeeAmt = hasAdmissionFee ? Math.round(Number(selectedCourse.admissionFee)) : 0;
+  const courseFeeAmt = Number(selectedCourse.fee ?? 14999);
+  const requiresExam = selectedCourse.requiresAdmissionExam !== false;
+  const examPass = selectedCourse.admissionExam?.passingScore;
+  const examQCount = selectedCourse.admissionExam?.questions?.length;
+  const prereqMeta = getCoursePrerequisiteMeta(
+    selectedCourse.name,
+    selectedCourse.batchNumber,
+    courses
+  );
+  const levelLabel = prereqMeta.level.charAt(0).toUpperCase() + prereqMeta.level.slice(1);
+  const prereqParts = [
+    ...prereqMeta.prerequisiteCourses,
+    prereqMeta.prerequisiteQualification
+  ].filter(Boolean);
+
+  const statusHeadline =
+    selectedCourse.status === 'ongoing'
+      ? 'Ongoing batch'
+      : selectedCourse.status === 'completed'
+        ? 'Batch completed'
+        : 'Admissions open';
+
+  const statusDescription =
+    selectedCourse.status === 'ongoing'
+      ? 'Ongoing — classes are active'
+      : selectedCourse.status === 'completed'
+        ? 'Completed cohort'
+        : 'Upcoming — open for applications';
+
+  const detailItems = [
+    {
+      label: isMonthly ? 'Monthly course fee' : 'Course fee',
+      value: isMonthly
+        ? `₹${courseFeeAmt.toLocaleString('en-IN')} / month`
+        : `₹${courseFeeAmt.toLocaleString('en-IN')}`,
+      note: isMonthly
+        ? hasAdmissionFee
+          ? 'Charged monthly starting from month 2 after admission.'
+          : 'Paid monthly to keep classroom access active.'
+        : 'Single one-time payment for full course access.'
+    },
+    {
+      label: 'Admission fee',
+      value: hasAdmissionFee
+        ? `₹${admissionFeeAmt.toLocaleString('en-IN')}`
+        : 'Free',
+      note: hasAdmissionFee
+        ? isMonthly
+          ? 'One-time fee on joining to confirm your seat and unlock month 1.'
+          : 'Separate one-time registration fee paid on joining.'
+        : 'No joining or registration fee required.'
+    },
+    {
+      label: 'Course duration',
+      value: durationLabel,
+      note: `${roadmapData.length} structured ${roadmapData.length === 1 ? 'module' : 'modules'} in the syllabus.`
+    },
+    {
+      label: 'Admission exam',
+      value: requiresExam ? 'Required' : 'Not required',
+      note: requiresExam
+        ? [
+            examQCount ? `${examQCount} questions` : 'Entrance assessment',
+            examPass !== undefined ? `pass mark ${examPass}%` : null
+          ]
+            .filter(Boolean)
+            .join(' · ')
+        : 'Direct admission without an entrance test.'
+    },
+    {
+      label: 'Batch & code',
+      value: selectedCourse.batchNumber
+        ? `${selectedCourse.batchNumber}${selectedCourse.code ? ` · ${selectedCourse.code}` : ''}`
+        : selectedCourse.code || 'Standard batch',
+      note: statusDescription
+    },
+    {
+      label: 'Start date',
+      value: formatDisplayDate(selectedCourse.publishDate),
+      note: selectedCourse.admissionLastDate
+        ? `Apply by ${formatDisplayDate(selectedCourse.admissionLastDate)}`
+        : 'Admissions open while seats remain.'
+    },
+    {
+      label: 'Level & eligibility',
+      value: levelLabel,
+      note:
+        prereqParts.length > 0
+          ? prereqParts.join(' · ')
+          : 'Open to all learners — no prior course required.'
+    },
+    {
+      label: 'Free trial',
+      value: selectedCourse.trialDays
+        ? `${selectedCourse.trialDays} ${selectedCourse.trialDays === 1 ? 'day' : 'days'} included`
+        : 'None',
+      note: selectedCourse.trialDays
+        ? 'Try the course before your first payment is due.'
+        : 'Standard admission fee applies when joining.'
+    }
+  ];
 
   return (
-    <div className={`min-h-screen bg-white dark:bg-[#09090b] text-slate-900 dark:text-slate-100 font-sans ${isDark ? 'dark' : ''}`}>
-      {/* Top Header Navigation */}
-      <header className="sticky top-0 z-40 w-full bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md border-b border-slate-200/80 dark:border-zinc-800 px-4 sm:px-8 py-3.5 flex items-center justify-between">
-        <button
-          onClick={onBack}
-          className="flex items-center gap-2 px-3.5 py-2 text-xs font-bold text-slate-700 dark:text-zinc-200 hover:text-slate-900 dark:hover:text-white bg-slate-100 dark:bg-zinc-800/80 hover:bg-slate-200 dark:hover:bg-zinc-700 rounded-xl transition-all cursor-pointer"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          <span>Back to Home</span>
-        </button>
-
-        <div className="flex items-center gap-2">
-          <span className="hidden sm:inline-block px-3 py-1 bg-transparent border border-amber-500/20 text-amber-600 dark:text-amber-400 font-bold text-[11px] rounded-full uppercase tracking-wider">
-            BATCH {selectedCourse.batchNumber || 'STB_001'}
-          </span>
+    <div className={`min-h-screen bg-white dark:bg-[#0C0C0E] text-slate-900 dark:text-zinc-100 font-sans ${isDark ? 'dark' : ''}`}>
+      {/* Quiet Top Bar */}
+      <header className="sticky top-0 z-40 w-full bg-[#F7F6F2]/95 dark:bg-[#111113]/95 backdrop-blur-sm border-b border-slate-200/90 dark:border-white/10">
+        <div className="max-w-6xl mx-auto px-5 sm:px-8 h-14 flex items-center justify-between gap-6">
           <button
-            onClick={() => onEnroll(selectedCourse)}
-            className="px-4 py-2 bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 text-xs font-bold rounded-xl shadow-sm transition-all active:scale-[0.98] cursor-pointer flex items-center gap-1.5"
+            type="button"
+            onClick={onBack}
+            className="inline-flex items-center gap-1.5 text-[13px] font-medium text-slate-700 dark:text-zinc-300 hover:text-slate-950 dark:hover:text-white transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
-            <span>Apply Now</span>
-            <ArrowRight className="w-3.5 h-3.5" />
+            <ArrowLeft className="w-4 h-4" />
+            <span>Back to courses</span>
           </button>
+
+          <div className="flex items-center gap-5 shrink-0">
+            {selectedCourse.batchNumber && (
+              <span className="hidden sm:inline text-xs font-mono text-slate-500 dark:text-zinc-400 whitespace-nowrap">
+                Batch {selectedCourse.batchNumber}
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={() => onEnroll(selectedCourse)}
+              className="px-4 py-2 bg-[#5D1E21] hover:bg-[#491619] dark:bg-[#F5F2EC] dark:hover:bg-white text-white dark:text-slate-900 text-xs font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              Apply now
+            </button>
+          </div>
         </div>
       </header>
 
-      {/* Main Container */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
-        
-        {/* Course Header Title Banner */}
-        <div className="mb-8 space-y-3">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span className="px-3 py-1 bg-transparent border border-indigo-200/60 dark:border-indigo-500/20 text-indigo-700 dark:text-indigo-400 font-bold text-xs rounded-lg uppercase tracking-wider">
-              {selectedCourse.code || 'COHORT_REG'}
+      {/* Warm Editorial Masthead */}
+      <section className="bg-[#F7F6F2] dark:bg-[#111113] border-b border-slate-200/90 dark:border-white/10">
+        <div className="max-w-6xl mx-auto px-5 sm:px-8 py-10 sm:py-14 space-y-4">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-slate-600 dark:text-zinc-400">
+            <span className="font-mono text-slate-700 dark:text-zinc-300">
+              {selectedCourse.code || 'COHORT'}
             </span>
-            <span className="text-slate-400 text-xs">•</span>
-            <span className="text-xs text-slate-600 dark:text-zinc-300 font-medium flex items-center gap-1.5 tabular-nums">
-              <Users className="w-3.5 h-3.5" />
+            <span aria-hidden="true" className="text-slate-400 dark:text-zinc-600">·</span>
+            <span className="tabular-nums">
               {enrolledCount > 0
-                ? `${enrolledCount} Enrolled ${enrolledCount === 1 ? 'Student' : 'Students'}`
-                : 'New Cohort — Open for Enrollment'}
+                ? `${enrolledCount} enrolled ${enrolledCount === 1 ? 'student' : 'students'}`
+                : 'New cohort'}
             </span>
+            <span aria-hidden="true" className="text-slate-400 dark:text-zinc-600">·</span>
+            <span>{statusHeadline}</span>
           </div>
 
-          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-slate-900 dark:text-white tracking-tight leading-tight">
+          <h1 className="font-serif text-[clamp(2.25rem,4.5vw,3.5rem)] font-bold text-slate-950 dark:text-white tracking-tight leading-[1.08] max-w-3xl [text-wrap:balance]">
             {selectedCourse.name}
           </h1>
 
-          <p className="text-sm sm:text-base text-slate-600 dark:text-zinc-400 max-w-4xl leading-relaxed font-normal whitespace-pre-wrap break-words">
-            {selectedCourse.description || "A comprehensive, industry-aligned career program structured with live interactive sessions, proctored evaluations, continuous project milestones, and dedicated 1-on-1 mentorship."}
+          <p className="text-[15px] sm:text-base text-slate-600 dark:text-zinc-400 max-w-2xl leading-[1.68] whitespace-pre-wrap break-words">
+            {selectedCourse.description ||
+              'A structured program with live interactive sessions, practical assignments, assessments, and direct mentor guidance.'}
           </p>
         </div>
+      </section>
 
-        {/* 2-Column Layout */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
-          
-          {/* LEFT COLUMN: Main Content (8 cols) */}
-          <div className="lg:col-span-8 space-y-10">
-            
-            {/* Key Highlights Grid */}
-            <div className="bg-white dark:bg-zinc-900 p-6 sm:p-8 rounded-3xl border border-slate-200/80 dark:border-zinc-800 shadow-sm space-y-6">
-              <h3 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <span>What You Will Gain</span>
-              </h3>
+      {/* Main Two-Column Reading & Enrollment Layout */}
+      <main className="max-w-6xl mx-auto px-5 sm:px-8 py-10 sm:py-14">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-14 items-start">
+          {/* LEFT COLUMN: Open Editorial Ledger & Syllabus */}
+          <div className="lg:col-span-8 space-y-14">
+            {/* Course Details Ledger (no outer box, hairline rules only) */}
+            <section aria-labelledby="course-details-heading">
+              <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1 pb-4 border-b border-slate-900/15 dark:border-white/15">
+                <h2
+                  id="course-details-heading"
+                  className="font-serif text-2xl sm:text-[26px] font-bold text-slate-950 dark:text-white tracking-tight"
+                >
+                  Course details
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-zinc-400">
+                  Fees, schedule, and admission requirements
+                </p>
+              </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {[
-                  { title: "Live Daily Interactive Classes", description: "Engage in real-time problem solving with expert faculty and cohort peers." },
-                  { title: "Proctored Code Assessments", description: "Automated telemetry and real-time environment validation for skills." },
-                  { title: "1-on-1 Faculty Mentorship", description: "Weekly personalized progress reviews and career guidance." },
-                  { title: "Production Capstone Portfolio", description: "Build and deploy real-world production systems to present to recruiters." },
-                  { title: "Continuous Progress Dashboard", description: "Track attendance, quiz evaluations, homework submissions, and milestones." },
-                  { title: "Lifetime LMS Access", description: "Full record of recorded lecture archives, notes, and study resources." }
-                ].map((item, idx) => (
-                  <div key={idx} className="p-4 rounded-2xl bg-transparent border border-slate-200/60 dark:border-zinc-700/50 flex items-start gap-3">
-                    <div className="space-y-1">
-                      <h4 className="font-bold text-sm text-slate-900 dark:text-white leading-snug">{item.title}</h4>
-                      <p className="text-xs text-slate-500 dark:text-zinc-400 leading-relaxed">{item.description}</p>
-                    </div>
+              <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-10">
+                {detailItems.map((item) => (
+                  <div
+                    key={item.label}
+                    className="py-5 border-b border-slate-200/80 dark:border-white/10 space-y-1"
+                  >
+                    <dt className="text-xs font-medium text-slate-500 dark:text-zinc-400">
+                      {item.label}
+                    </dt>
+                    <dd className="text-base font-semibold text-slate-950 dark:text-white leading-snug tabular-nums">
+                      {item.value}
+                    </dd>
+                    <p className="text-[13px] text-slate-500 dark:text-zinc-400 leading-relaxed pt-0.5">
+                      {item.note}
+                    </p>
                   </div>
                 ))}
-              </div>
-            </div>
+              </dl>
+            </section>
 
-            {/* Interactive Curriculum Roadmap Accordion */}
-            <div className="bg-white dark:bg-zinc-900 p-6 sm:p-8 rounded-3xl border border-slate-200/80 dark:border-zinc-800 shadow-sm space-y-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                    <Layers className="w-5 h-5 text-red-500" />
-                    <span>Curriculum & Syllabus Roadmap</span>
-                  </h3>
-                  <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1">
-                    Detailed step-by-step learning journey over {durationLabel}.
-                  </p>
-                </div>
-                <span className="text-xs font-bold text-slate-500 dark:text-zinc-400 bg-transparent border border-slate-200 dark:border-zinc-800 px-3 py-1 rounded-full">
-                  {roadmapData.length} Modules
-                </span>
+            {/* Curriculum & Syllabus Accordion */}
+            <section aria-labelledby="syllabus-heading">
+              <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1 pb-4 border-b border-slate-900/15 dark:border-white/15">
+                <h2
+                  id="syllabus-heading"
+                  className="font-serif text-2xl sm:text-[26px] font-bold text-slate-950 dark:text-white tracking-tight"
+                >
+                  Course syllabus
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-zinc-400 tabular-nums">
+                  {roadmapData.length} {roadmapData.length === 1 ? 'module' : 'modules'} · {durationLabel}
+                </p>
               </div>
 
-              <div className="space-y-4">
+              <div className="divide-y divide-slate-200/80 dark:divide-white/10 border-b border-slate-200/80 dark:border-white/10">
                 {roadmapData.map((step: any, idx: number) => {
                   const unitLabel = isWeeks ? 'Week' : 'Month';
-                  const cleanTitle = (step.title || '').replace(/^(Month|Week)\s*\d+\s*[:\-]\s*/i, '').trim();
+                  const stepNum = step.month ?? idx + 1;
+                  const cleanTitle = (step.title || '')
+                    .replace(/^(Month|Week)\s*\d+\s*[:\-]\s*/i, '')
+                    .trim();
                   const isOpen = expandedSyllabusIdx === idx;
+                  const indexLabel = String(stepNum).padStart(2, '0');
 
                   return (
-                    <div 
-                      key={idx}
-                      className="border border-slate-200/80 dark:border-zinc-800 rounded-2xl overflow-hidden transition-all duration-200 bg-transparent"
-                    >
+                    <div key={`${stepNum}-${idx}`}>
                       <button
+                        type="button"
                         onClick={() => setExpandedSyllabusIdx(isOpen ? null : idx)}
-                        className="w-full p-5 flex items-center justify-between text-left hover:bg-slate-50 dark:hover:bg-zinc-800/50 transition-colors cursor-pointer"
+                        aria-expanded={isOpen}
+                        className="w-full py-5 flex items-baseline justify-between gap-4 text-left group cursor-pointer"
                       >
-                        <div className="flex items-center gap-4">
-                          <div className="w-9 h-9 rounded-xl bg-[#ffde21] text-[#0a0a0a] font-black text-xs flex items-center justify-center shrink-0 shadow-sm">
-                            {step.month}
-                          </div>
-                          <div>
-                            <span className="text-[10px] font-bold text-[#000080] dark:text-blue-400 uppercase tracking-widest block">
-                              {unitLabel} {step.month}
+                        <div className="flex items-baseline gap-4 min-w-0">
+                          <span className="font-mono text-xs text-slate-400 dark:text-zinc-500 tabular-nums shrink-0 w-6">
+                            {indexLabel}
+                          </span>
+                          <div className="min-w-0">
+                            <span className="text-[11px] font-medium text-slate-500 dark:text-zinc-400 block">
+                              {unitLabel} {stepNum}
                             </span>
-                            <h4 className="font-bold text-sm sm:text-base text-slate-900 dark:text-white">
+                            <h3 className="text-[15px] sm:text-base font-semibold text-slate-900 dark:text-white group-hover:text-[#5D1E21] dark:group-hover:text-rose-200 transition-colors leading-snug mt-0.5">
                               {cleanTitle}
-                            </h4>
+                            </h3>
                           </div>
                         </div>
 
                         {isOpen ? (
-                          <ChevronUp className="w-5 h-5 text-slate-400 shrink-0" />
+                          <ChevronUp className="w-4 h-4 text-slate-500 dark:text-zinc-400 shrink-0 self-center" />
                         ) : (
-                          <ChevronDown className="w-5 h-5 text-slate-400 shrink-0" />
+                          <ChevronDown className="w-4 h-4 text-slate-400 dark:text-zinc-500 shrink-0 self-center group-hover:text-slate-700 dark:group-hover:text-zinc-300 transition-colors" />
                         )}
                       </button>
 
                       {isOpen && (
-                        <div className="px-5 pb-5 pt-1 border-t border-slate-200/60 dark:border-zinc-700/40 text-sm text-slate-600 dark:text-zinc-300 leading-relaxed space-y-3 animate-fadeIn">
-                          <p className="text-xs sm:text-sm whitespace-pre-wrap break-words">{step.desc || step.description}</p>
-                          <div className="flex flex-wrap items-center gap-2 pt-2">
-                            <span className="px-2.5 py-1 bg-transparent border border-slate-200 dark:border-zinc-700 text-[11px] font-bold rounded-lg text-slate-700 dark:text-zinc-300">
-                              ✓ Live Lecture & Notes
-                            </span>
-                            <span className="px-2.5 py-1 bg-transparent border border-slate-200 dark:border-zinc-700 text-[11px] font-bold rounded-lg text-slate-700 dark:text-zinc-300">
-                              ✓ Practical Homework
-                            </span>
-                            <span className="px-2.5 py-1 bg-transparent border border-slate-200 dark:border-zinc-700 text-[11px] font-bold rounded-lg text-slate-700 dark:text-zinc-300">
-                              ✓ Proctor Assessment
-                            </span>
-                          </div>
+                        <div className="pl-10 pr-4 pb-6 space-y-3">
+                          <p className="text-sm text-slate-600 dark:text-zinc-300 leading-relaxed max-w-2xl whitespace-pre-wrap break-words">
+                            {step.desc || step.description}
+                          </p>
+                          <p className="text-xs text-slate-500 dark:text-zinc-400">
+                            Live class &amp; notes · Practical assignment · Assessment
+                          </p>
                         </div>
                       )}
                     </div>
                   );
                 })}
               </div>
-            </div>
-
-
+            </section>
           </div>
 
-          {/* RIGHT COLUMN: "Side of the Page" Sticky Pricing & Admission Panel (4 cols) */}
-          <div className="lg:col-span-4">
-            <div className="sticky top-24 bg-white dark:bg-zinc-900 p-6 sm:p-8 rounded-3xl border border-slate-200 dark:border-zinc-800 shadow-xl space-y-6">
-              
-              <div>
-                <span className="px-3 py-1 bg-transparent border border-emerald-200 dark:border-emerald-500/20 text-emerald-700 dark:text-emerald-400 font-bold text-[11px] rounded-full uppercase tracking-wider">
-                  Admissions Open
-                </span>
-                <h3 className="text-2xl font-black text-slate-900 dark:text-white mt-3">
-                  Enrollment Summary
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1">
-                  Reserve your place in the upcoming cohort today.
+          {/* RIGHT COLUMN: Single Quiet Prospectus & Enrollment Card */}
+          <aside className="lg:col-span-4">
+            <div className="sticky top-20 bg-[#FAF9F6] dark:bg-[#131316] border border-slate-200/90 dark:border-white/10 rounded-lg p-6 sm:p-7 space-y-6">
+              <div className="space-y-1.5">
+                <p className="text-xs font-medium text-[#5D1E21] dark:text-rose-300">
+                  {statusHeadline}
+                </p>
+                <h2 className="font-serif text-2xl font-bold text-slate-950 dark:text-white tracking-tight">
+                  Enrollment
+                </h2>
+                <p className="text-[13px] text-slate-600 dark:text-zinc-400 leading-relaxed">
+                  Review your fee schedule and apply for this batch.
                 </p>
               </div>
 
-              {/* Price Display */}
-              <div className="bg-transparent p-4 rounded-2xl border border-slate-200/80 dark:border-zinc-700/60 space-y-1">
-                <div className="flex items-baseline justify-between">
-                  <span className="text-xs font-bold text-slate-500 dark:text-zinc-400 uppercase tracking-wider">
-                    {selectedCourse.paymentMode === 'monthly' ? 'Monthly Subscription Fee' : 'One-Shot Course Fee'}
-                  </span>
-                  <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 bg-transparent px-2 py-0.5 rounded">
-                    {selectedCourse.paymentMode === 'monthly' ? 'Monthly Payout' : 'Single Payment'}
-                  </span>
-                </div>
-                <div className="flex items-baseline gap-2 pt-1">
-                  <span className="text-3xl font-black text-slate-900 dark:text-white tracking-tight">
-                    ₹{(selectedCourse.fee || 14999).toLocaleString('en-IN')}
-                    {selectedCourse.paymentMode === 'monthly' && (
-                      <span className="text-sm font-bold text-slate-500 dark:text-zinc-400 ml-1">/ month</span>
-                    )}
-                  </span>
-                  <span className="text-xs text-slate-400 dark:text-zinc-500 line-through">
-                    ₹{Math.round((selectedCourse.fee || 14999) * 1.4).toLocaleString('en-IN')}
-                  </span>
-                </div>
-                <p className="text-[11px] text-slate-500 dark:text-zinc-400 pt-1">
-                  {selectedCourse.paymentMode === 'monthly'
-                    ? selectedCourse.admissionFeeEnabled && (selectedCourse.admissionFee || 0) > 0
-                      ? `Admit with a one-time ₹${Number(selectedCourse.admissionFee).toLocaleString('en-IN')} admission fee, then pay monthly from month 2.`
-                      : 'Free admission — billed monthly as you study.'
-                    : selectedCourse.admissionFeeEnabled && (selectedCourse.admissionFee || 0) > 0
-                      ? `Includes a separate one-time ₹${Number(selectedCourse.admissionFee).toLocaleString('en-IN')} admission fee at joining.`
-                      : 'Includes full LMS portal access, live classes, exams, & certificate.'}
+              {/* Primary Fee Figure (no nested card, no fake strikethrough price) */}
+              <div className="pt-5 pb-5 border-t border-b border-slate-200/90 dark:border-white/10 space-y-2">
+                <p className="text-xs font-medium text-slate-500 dark:text-zinc-400">
+                  {isMonthly ? 'Monthly tuition fee' : 'Total course fee'}
                 </p>
-              </div>
-
-              {/* Details List */}
-              <div className="space-y-3.5 text-xs text-slate-700 dark:text-zinc-300 font-medium">
-                <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-zinc-800">
-                  <span className="flex items-center gap-2 text-slate-500 dark:text-zinc-400">
-                    <ShieldCheck className="w-4 h-4 text-black dark:text-white" /> Admission Fee
+                <div className="flex items-baseline gap-1.5 tabular-nums">
+                  <span className="font-serif text-4xl font-bold text-slate-950 dark:text-white tracking-tight">
+                    ₹{courseFeeAmt.toLocaleString('en-IN')}
                   </span>
-                  <span className="font-bold text-slate-900 dark:text-white">
-                    {selectedCourse.admissionFeeEnabled && (selectedCourse.admissionFee || 0) > 0
-                      ? `₹${Number(selectedCourse.admissionFee).toLocaleString('en-IN')} (One-time)`
-                      : 'Free'}
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-zinc-800">
-                  <span className="flex items-center gap-2 text-slate-500 dark:text-zinc-400">
-                    <Clock className="w-4 h-4 text-black dark:text-white" /> Duration
-                  </span>
-                  <span className="font-bold text-slate-900 dark:text-white">{durationLabel}</span>
-                </div>
-
-                <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-zinc-800">
-                  <span className="flex items-center gap-2 text-slate-500 dark:text-zinc-400">
-                    <BookOpen className="w-4 h-4 text-black dark:text-white" /> Payment Mode
-                  </span>
-                  <span className="font-bold text-slate-900 dark:text-white">
-                    {selectedCourse.paymentMode === 'monthly' ? 'Monthly Subscription' : 'One-Shot (Single Pay)'}
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-zinc-800">
-                  <span className="flex items-center gap-2 text-slate-500 dark:text-zinc-400">
-                    <BookOpen className="w-4 h-4 text-black dark:text-white" /> Batch Code
-                  </span>
-                  <span className="font-bold text-slate-900 dark:text-white">{selectedCourse.code || 'COHORT_REG'}</span>
-                </div>
-
-                <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-zinc-800">
-                  <span className="flex items-center gap-2 text-slate-500 dark:text-zinc-400">
-                    <Calendar className="w-4 h-4 text-black dark:text-white" /> Admission Deadline
-                  </span>
-                  <span className="font-bold text-amber-600 dark:text-amber-400">
-                    {selectedCourse.admissionLastDate || 'Open for Next 3 Days'}
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-zinc-800">
-                  <span className="flex items-center gap-2 text-slate-500 dark:text-zinc-400">
-                    <GraduationCap className="w-4 h-4 text-black dark:text-white" /> Trial Period
-                  </span>
-                  <span className="font-bold text-slate-900 dark:text-white">
-                    {selectedCourse.trialDays ? `${selectedCourse.trialDays} Days Risk-Free` : '7 Days Trial Available'}
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-zinc-800">
-                  <span className="flex items-center gap-2 text-slate-500 dark:text-zinc-400">
-                    <BookOpen className="w-4 h-4 text-black dark:text-white" /> Entrance Exam
-                  </span>
-                  {selectedCourse.requiresAdmissionExam === false ? (
-                    <span className="font-bold text-emerald-600 dark:text-emerald-400">
-                      No Exam Required
-                    </span>
-                  ) : (
-                    <span className="font-bold text-amber-600 dark:text-amber-400">
-                      {selectedCourse.admissionExam?.questions?.length || 4} Qs · {selectedCourse.admissionExam?.passingScore ?? 25}% Pass
+                  {isMonthly && (
+                    <span className="text-sm font-medium text-slate-500 dark:text-zinc-400">
+                      / month
                     </span>
                   )}
                 </div>
-
-                {(() => {
-                  const prereqMeta = getCoursePrerequisiteMeta(selectedCourse.name, selectedCourse.batchNumber, courses);
-                  if (!prereqMeta.hasPrerequisites) return null;
-                  const items = [
-                    ...prereqMeta.prerequisiteCourses,
-                    prereqMeta.prerequisiteQualification,
-                  ].filter(Boolean);
-                  return (
-                    <div className="p-3 rounded-xl bg-indigo-50/70 dark:bg-indigo-500/10 border border-indigo-200/80 dark:border-indigo-500/20 space-y-1">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
-                          {prereqMeta.isAdvanced ? 'Advanced Course Prerequisites' : 'Course Prerequisites'}
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-indigo-900/85 dark:text-indigo-200 leading-snug">
-                        {items.length > 0
-                          ? `Requires: ${items.join(' • ')}`
-                          : 'Prior foundational course or academic qualification verification required at registration.'}
-                      </p>
-                      {prereqMeta.prerequisiteNotes && (
-                        <p className="text-[10.5px] text-indigo-700/80 dark:text-indigo-300/80 italic">
-                          {prereqMeta.prerequisiteNotes}
-                        </p>
-                      )}
-                    </div>
-                  );
-                })()}
-              </div>
-
-              {/* Primary Apply Button */}
-              <button
-                onClick={() => onEnroll(selectedCourse)}
-                className="w-full py-4 bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 rounded-2xl font-bold flex items-center justify-center gap-2 transition-all shadow-md active:scale-[0.98] text-sm cursor-pointer"
-              >
-                <span>Apply for Admission</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
-
-              <div className="p-3.5 bg-transparent rounded-xl border border-slate-200/60 dark:border-zinc-800 flex items-center gap-3">
-                <HelpCircle className="w-4 h-4 text-slate-400 shrink-0" />
-                <p className="text-[11px] text-slate-500 dark:text-zinc-400 leading-snug">
-                  Need financial assistance or counseling? Email <strong className="text-slate-800 dark:text-zinc-200">admin@learnora.in</strong> for inquiry.
+                <p className="text-[12.5px] text-slate-600 dark:text-zinc-400 leading-relaxed">
+                  {isMonthly
+                    ? hasAdmissionFee
+                      ? `Pay ₹${admissionFeeAmt.toLocaleString('en-IN')} once at admission to unlock month 1, then ₹${courseFeeAmt.toLocaleString('en-IN')}/month starting next month.`
+                      : 'No admission fee. Billed monthly as you study.'
+                    : hasAdmissionFee
+                      ? `Separate one-time admission fee of ₹${admissionFeeAmt.toLocaleString('en-IN')} is paid first when joining.`
+                      : 'Includes live classes, assignments, assessments, and certificate.'}
                 </p>
               </div>
 
+              {/* Essential Decision Summary (concise, no full duplication) */}
+              <dl className="space-y-3 text-[13px]">
+                <div className="flex items-baseline justify-between gap-4">
+                  <dt className="text-slate-500 dark:text-zinc-400">Admission fee</dt>
+                  <dd className="font-semibold text-slate-900 dark:text-white tabular-nums text-right">
+                    {hasAdmissionFee
+                      ? `₹${admissionFeeAmt.toLocaleString('en-IN')} (one-time)`
+                      : 'Free'}
+                  </dd>
+                </div>
+                <div className="flex items-baseline justify-between gap-4">
+                  <dt className="text-slate-500 dark:text-zinc-400">Payment plan</dt>
+                  <dd className="font-semibold text-slate-900 dark:text-white text-right">
+                    {isMonthly ? 'Monthly' : 'One-time'}
+                  </dd>
+                </div>
+                <div className="flex items-baseline justify-between gap-4">
+                  <dt className="text-slate-500 dark:text-zinc-400">Apply by</dt>
+                  <dd className="font-semibold text-slate-900 dark:text-white tabular-nums text-right">
+                    {selectedCourse.admissionLastDate
+                      ? formatDisplayDate(selectedCourse.admissionLastDate)
+                      : 'Open'}
+                  </dd>
+                </div>
+                <div className="flex items-baseline justify-between gap-4">
+                  <dt className="text-slate-500 dark:text-zinc-400">Entrance exam</dt>
+                  <dd className="font-semibold text-slate-900 dark:text-white text-right">
+                    {requiresExam ? 'Required' : 'Not required'}
+                  </dd>
+                </div>
+              </dl>
+
+              {prereqMeta.hasPrerequisites && (
+                <div className="pt-4 border-t border-slate-200/80 dark:border-white/10 space-y-1">
+                  <p className="text-xs font-semibold text-slate-800 dark:text-zinc-200">
+                    {prereqMeta.isAdvanced ? 'Prerequisites for this advanced course' : 'Prerequisites'}
+                  </p>
+                  <p className="text-xs text-slate-600 dark:text-zinc-400 leading-relaxed">
+                    {prereqParts.length > 0
+                      ? prereqParts.join(' · ')
+                      : 'Prior foundational course or qualification verification required at registration.'}
+                  </p>
+                  {prereqMeta.prerequisiteNotes && (
+                    <p className="text-xs text-slate-500 dark:text-zinc-400 italic leading-relaxed">
+                      {prereqMeta.prerequisiteNotes}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={() => onEnroll(selectedCourse)}
+                className="w-full py-3.5 px-5 bg-[#5D1E21] hover:bg-[#491619] dark:bg-[#F5F2EC] dark:hover:bg-white text-white dark:text-slate-900 rounded-md font-semibold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <span>Apply for admission</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+
+              <p className="text-xs text-slate-500 dark:text-zinc-400 leading-relaxed pt-1">
+                Need help with fees or scholarships? Email{' '}
+                <a
+                  href="mailto:admin@learnora.in"
+                  className="text-slate-800 dark:text-zinc-200 underline decoration-slate-300 dark:decoration-zinc-600 underline-offset-2 hover:decoration-slate-900 dark:hover:decoration-white transition-colors"
+                >
+                  admin@learnora.in
+                </a>
+                .
+              </p>
             </div>
-          </div>
-
+          </aside>
         </div>
-
       </main>
     </div>
   );
