@@ -21,6 +21,9 @@ export interface StudentPaymentAccess {
   isPaidForCurrentCycle: boolean;
   lockReason: 'unpaid' | 'admission-fee-due' | 'trial-expired' | 'monthly-due' | 'unlocked';
   currentBillingCycle: number;
+  currentBlock: number;
+  totalBlocks: number;
+  allBlocksCompleted: boolean;
   nextPaymentDueDate?: string;
   daysUntilDue?: number;
 }
@@ -32,8 +35,32 @@ export function getLocalDateString(date: Date = new Date()): string {
   return `${year}-${month}-${day}`;
 }
 
+export function parseDateToLocalYMD(dateStr?: string): string | null {
+  if (!dateStr) return null;
+  const trimmed = dateStr.trim();
+  const isoMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(trimmed);
+  if (isoMatch) {
+    return `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}`;
+  }
+  const parsed = new Date(trimmed);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return getLocalDateString(parsed);
+}
+
+export function getCourseTotalBlocks(
+  course?: Pick<Course, 'durationMonths' | 'durationUnit'>
+): number {
+  const raw = Number(course?.durationMonths);
+  if (!Number.isFinite(raw) || raw <= 0) return 6;
+  if (course?.durationUnit === 'weeks') {
+    return Math.max(1, Math.ceil(raw / 4));
+  }
+  return Math.max(1, Math.round(raw));
+}
+
 export function addOneMonth(dateStr: string): string {
-  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec((dateStr || '').trim());
+  const normalized = parseDateToLocalYMD(dateStr);
+  const match = normalized ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(normalized) : null;
   const base = match
     ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
     : new Date();
@@ -156,6 +183,7 @@ export function getStudentPaymentAccess(
   const baseCourseFee = course?.fee ?? 9999;
   const admInfo = getCourseAdmissionFeeInfo(course);
   const trial = getCourseTrialInfo(user, courses, course);
+  const totalBlocks = getCourseTotalBlocks(course);
 
   const admissionFeeDue = Boolean(
     user &&
@@ -179,7 +207,10 @@ export function getStudentPaymentAccess(
       isLocked: false,
       isPaidForCurrentCycle: true,
       lockReason: 'unlocked',
-      currentBillingCycle: 1
+      currentBillingCycle: 1,
+      currentBlock: 1,
+      totalBlocks,
+      allBlocksCompleted: false
     };
   }
 
@@ -198,7 +229,10 @@ export function getStudentPaymentAccess(
         isLocked: false,
         isPaidForCurrentCycle: false,
         lockReason: 'unlocked',
-        currentBillingCycle: 1
+        currentBillingCycle: 1,
+        currentBlock: 1,
+        totalBlocks,
+        allBlocksCompleted: false
       };
     }
 
@@ -214,7 +248,10 @@ export function getStudentPaymentAccess(
       isLocked: true,
       isPaidForCurrentCycle: false,
       lockReason: 'admission-fee-due',
-      currentBillingCycle: 1
+      currentBillingCycle: 1,
+      currentBlock: 1,
+      totalBlocks,
+      allBlocksCompleted: false
     };
   }
 
@@ -232,7 +269,10 @@ export function getStudentPaymentAccess(
         isLocked: false,
         isPaidForCurrentCycle: true,
         lockReason: 'unlocked',
-        currentBillingCycle: 1
+        currentBillingCycle: 1,
+        currentBlock: 1,
+        totalBlocks: 1,
+        allBlocksCompleted: true
       };
     }
 
@@ -249,7 +289,10 @@ export function getStudentPaymentAccess(
         isLocked: false,
         isPaidForCurrentCycle: false,
         lockReason: 'unlocked',
-        currentBillingCycle: 1
+        currentBillingCycle: 1,
+        currentBlock: 1,
+        totalBlocks: 1,
+        allBlocksCompleted: false
       };
     }
 
@@ -265,18 +308,63 @@ export function getStudentPaymentAccess(
       isLocked: true,
       isPaidForCurrentCycle: false,
       lockReason: trial.hasTrial ? 'trial-expired' : 'unpaid',
-      currentBillingCycle: 1
+      currentBillingCycle: 1,
+      currentBlock: 1,
+      totalBlocks: 1,
+      allBlocksCompleted: false
     };
   }
 
-  // Monthly payout (subscription) logic after admission fee (if any) is settled or free
+  // Monthly block billing model:
+  // Course is divided into `totalBlocks` monthly blocks (e.g. 6-month course = 6 blocks).
+  // Block 1 is active upon admission (when admission is Free or after one-time admission fee is paid).
+  // Payment is requested for Block 2 when Block 1 ends, then Block 3, ..., up to `totalBlocks`.
   const todayStr = getLocalDateString();
-  const historyCount = user.monthlyPaymentHistory?.length || 0;
-  const hadAdmissionPaidCycle = Boolean(user.admissionFeePaid && admInfo.enabled);
+  const recordedMonths = [
+    ...(user.paidMonths || []),
+    ...((user.monthlyPaymentHistory || []).map(item => item.monthNumber || 0))
+  ].filter(n => Number.isFinite(n) && n > 0);
+  const maxPaidBlock = recordedMonths.length > 0 ? Math.max(1, ...recordedMonths) : 1;
 
-  if (user.paymentStatus !== 'paid') {
-    const nextCycle = historyCount > 0 ? historyCount + 1 : hadAdmissionPaidCycle ? 2 : 1;
-    if (trial.isTrialActive && historyCount === 0 && !hadAdmissionPaidCycle) {
+  const anchorDateStr =
+    parseDateToLocalYMD(user.paymentDate) ||
+    parseDateToLocalYMD(user.admissionFeePaidDate) ||
+    parseDateToLocalYMD(user.joinedDate) ||
+    parseDateToLocalYMD(course?.publishDate) ||
+    todayStr;
+
+  const explicitDueDate = parseDateToLocalYMD(user.nextPaymentDueDate);
+  const dueDateStr = explicitDueDate || addOneMonth(anchorDateStr);
+
+  // Final block already paid / reached
+  if (maxPaidBlock >= totalBlocks && user.paymentStatus === 'paid') {
+    return {
+      course,
+      paymentMode,
+      payableAmount: baseCourseFee,
+      baseCourseFee,
+      admissionFeeEnabled: admInfo.enabled,
+      admissionFee: admInfo.amount,
+      admissionFeeDue: false,
+      trial,
+      isLocked: false,
+      isPaidForCurrentCycle: true,
+      lockReason: 'unlocked',
+      currentBillingCycle: totalBlocks,
+      currentBlock: totalBlocks,
+      totalBlocks,
+      allBlocksCompleted: true,
+      nextPaymentDueDate: dueDateStr,
+      daysUntilDue: 0
+    };
+  }
+
+  const isManuallyLocked =
+    user.paymentStatus === 'pending' && Boolean(explicitDueDate && todayStr >= explicitDueDate);
+  const isCycleExpired = todayStr >= dueDateStr;
+
+  if (isManuallyLocked || isCycleExpired) {
+    if (maxPaidBlock >= totalBlocks) {
       return {
         course,
         paymentMode,
@@ -287,43 +375,18 @@ export function getStudentPaymentAccess(
         admissionFeeDue: false,
         trial,
         isLocked: false,
-        isPaidForCurrentCycle: false,
+        isPaidForCurrentCycle: true,
         lockReason: 'unlocked',
-        currentBillingCycle: nextCycle
+        currentBillingCycle: totalBlocks,
+        currentBlock: totalBlocks,
+        totalBlocks,
+        allBlocksCompleted: true,
+        nextPaymentDueDate: dueDateStr,
+        daysUntilDue: 0
       };
     }
 
-    return {
-      course,
-      paymentMode,
-      payableAmount: baseCourseFee,
-      baseCourseFee,
-      admissionFeeEnabled: admInfo.enabled,
-      admissionFee: admInfo.amount,
-      admissionFeeDue: false,
-      trial,
-      isLocked: true,
-      isPaidForCurrentCycle: false,
-      lockReason:
-        historyCount > 0 || hadAdmissionPaidCycle
-          ? 'monthly-due'
-          : trial.hasTrial
-            ? 'trial-expired'
-            : 'unpaid',
-      currentBillingCycle: nextCycle,
-      nextPaymentDueDate: user.nextPaymentDueDate
-    };
-  }
-
-  // User has paymentStatus === 'paid'; verify whether the monthly cycle is still active
-  const dueDateStr =
-    user.nextPaymentDueDate ||
-    addOneMonth(user.paymentDate || user.admissionFeePaidDate || user.joinedDate || todayStr);
-
-  const isCycleExpired = todayStr >= dueDateStr;
-  const activePaidCycles = historyCount > 0 ? historyCount : 1;
-
-  if (isCycleExpired) {
+    const nextDueBlock = Math.min(totalBlocks, maxPaidBlock + 1);
     return {
       course,
       paymentMode,
@@ -336,7 +399,10 @@ export function getStudentPaymentAccess(
       isLocked: true,
       isPaidForCurrentCycle: false,
       lockReason: 'monthly-due',
-      currentBillingCycle: activePaidCycles + 1,
+      currentBillingCycle: nextDueBlock,
+      currentBlock: nextDueBlock,
+      totalBlocks,
+      allBlocksCompleted: false,
       nextPaymentDueDate: dueDateStr,
       daysUntilDue: 0
     };
@@ -361,7 +427,10 @@ export function getStudentPaymentAccess(
     isLocked: false,
     isPaidForCurrentCycle: true,
     lockReason: 'unlocked',
-    currentBillingCycle: activePaidCycles,
+    currentBillingCycle: maxPaidBlock,
+    currentBlock: maxPaidBlock,
+    totalBlocks,
+    allBlocksCompleted: maxPaidBlock >= totalBlocks,
     nextPaymentDueDate: dueDateStr,
     daysUntilDue
   };
@@ -379,7 +448,7 @@ export function buildPaidUserUpdate(
   // Paying the separate one-time Admission Fee first
   if (access.admissionFeeDue) {
     if (access.paymentMode === 'monthly') {
-      // Admitted via admission fee -> unlocks Month 1, next month switches to separate monthly fee
+      // Admitted via admission fee -> unlocks Block 1, next block (Block 2) due when Block 1 ends
       const nextDueDate = addOneMonth(todayStr);
       return {
         ...user,
@@ -413,8 +482,8 @@ export function buildPaidUserUpdate(
 
   if (access.paymentMode === 'monthly') {
     const cycleNumber = access.isPaidForCurrentCycle
-      ? access.currentBillingCycle + 1
-      : access.currentBillingCycle;
+      ? Math.min(access.totalBlocks, access.currentBlock + 1)
+      : access.currentBlock;
     const nextDueDate = addOneMonth(todayStr);
     const existingHistory = user.monthlyPaymentHistory || [];
     const newEntry = {
@@ -425,7 +494,7 @@ export function buildPaidUserUpdate(
       paymentId,
       nextDueDate
     };
-    const existingMonths = user.paidMonths || [];
+    const existingMonths = user.paidMonths && user.paidMonths.length > 0 ? user.paidMonths : [1];
     const nextPaidMonths = existingMonths.includes(cycleNumber)
       ? existingMonths
       : [...existingMonths, cycleNumber];
@@ -452,10 +521,12 @@ export function buildPaidUserUpdate(
 }
 
 export function buildLockedMonthlyUserUpdate(user: UserAccount): UserAccount {
+  const existingMonths = user.paidMonths && user.paidMonths.length > 0 ? user.paidMonths : [1];
   return {
     ...user,
     paymentStatus: 'pending',
     nextPaymentDueDate: getLocalDateString(),
+    paidMonths: existingMonths,
     paymentId: undefined
   };
 }

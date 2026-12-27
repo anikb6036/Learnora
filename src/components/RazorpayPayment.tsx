@@ -25,6 +25,7 @@ import { UserAccount, Course, AppNotification } from '../types';
 import Logo from './Logo';
 import learnoraRazorpayLogo from '../assets/images/learnora_razorpay_logo.png';
 import { getStudentPaymentAccess, buildPaidUserUpdate } from '../utils/paymentUtils';
+import { dedupeRepeatedLastName } from '../utils/nameUtils';
 
 interface RazorpayPaymentProps {
   currentUser: UserAccount;
@@ -72,7 +73,8 @@ export const RazorpayPayment: React.FC<RazorpayPaymentProps> = ({
   const courseName = activeCourse?.name || 'Classroom Academic Course';
   const isTrialExpired = paymentAccess.lockReason === 'trial-expired';
   const isMonthlyDue = paymentAccess.lockReason === 'monthly-due';
-  const currentCycle = paymentAccess.currentBillingCycle;
+  const currentCycle = paymentAccess.currentBlock;
+  const totalBlocks = paymentAccess.totalBlocks;
 
   // Format currency
   const formatSalary = (val: number) => {
@@ -328,28 +330,28 @@ export const RazorpayPayment: React.FC<RazorpayPaymentProps> = ({
                   ) : isMonthlyDue ? (
                     <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-rose-500/15 border border-rose-500/20 rounded-full text-[11px] font-bold text-rose-600 dark:text-rose-400 mb-3 tracking-wide">
                       <Lock className="w-3.5 h-3.5 animate-pulse" />
-                      MONTHLY FEE DUE — MONTH {currentCycle} (PANEL LOCKED)
+                      BLOCK {currentCycle} OF {totalBlocks} PAYMENT DUE (PANEL LOCKED)
                     </div>
                   ) : (
                     <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-500/15 border border-amber-500/20 rounded-full text-[11px] font-bold text-amber-600 dark:text-amber-400 mb-3 tracking-wide">
                       <Lock className="w-3.5 h-3.5" />
                       {isMonthlyPlan
-                        ? `MONTHLY SUBSCRIPTION — MONTH ${currentCycle} LOCKED`
+                        ? `BLOCK ${currentCycle} OF ${totalBlocks} LOCKED`
                         : 'ONE-SHOT PAYMENT — GATEWAY LOCKED'}
                     </div>
                   )}
                   <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-                    Hello, {currentUser.name}!
+                    Hello, {dedupeRepeatedLastName(currentUser.name)}!
                   </h1>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 pb-2 leading-relaxed">
                     {isTrialExpired ? (
                       <>
-                        Your <strong className="text-red-500 font-semibold">{activeCourse?.trialDays}-day free trial period</strong> has completed and your learning portal access is now locked. To reactivate your classroom syllabus, live classes, assessments, and progress records, please settle your {isMonthlyPlan ? `Month ${currentCycle} monthly subscription` : 'one-shot enrollment dues'} securely via Razorpay.
+                        Your <strong className="text-red-500 font-semibold">{activeCourse?.trialDays}-day free trial period</strong> has completed and your learning portal access is now locked. To reactivate your classroom syllabus, live classes, assessments, and progress records, please settle your {isMonthlyPlan ? `Block ${currentCycle} of ${totalBlocks} payment` : 'one-shot enrollment dues'} securely via Razorpay.
                       </>
                     ) : isAdmissionStep ? (
                       isMonthlyPlan ? (
                         <>
-                          Complete your one-time <strong className="text-slate-800 dark:text-zinc-200 font-semibold">Admission Fee ({formatSalary(courseFee)})</strong> to confirm enrollment and unlock your first month. Starting next month, your regular monthly tuition of <strong className="text-slate-800 dark:text-zinc-200 font-semibold">{formatSalary(baseCourseFee)}/month</strong> will apply.
+                          Complete your one-time <strong className="text-slate-800 dark:text-zinc-200 font-semibold">Admission Fee ({formatSalary(courseFee)})</strong> to confirm enrollment and unlock <strong className="text-slate-800 dark:text-zinc-200 font-semibold">Block 1 of {totalBlocks}</strong>. When Block 1 ends, your monthly fee of <strong className="text-slate-800 dark:text-zinc-200 font-semibold">{formatSalary(baseCourseFee)}/month</strong> will apply for Block 2 onward.
                         </>
                       ) : baseCourseFee > 0 ? (
                         <>
@@ -362,11 +364,11 @@ export const RazorpayPayment: React.FC<RazorpayPaymentProps> = ({
                       )
                     ) : isMonthlyDue ? (
                       <>
-                        Your monthly subscription cycle has ended{paymentAccess.nextPaymentDueDate ? ` (due ${paymentAccess.nextPaymentDueDate})` : ''}. Your student panel is locked until <strong className="text-slate-800 dark:text-zinc-200 font-semibold">Month {currentCycle}</strong> payment is completed. Pay securely below to immediately unlock your panel for the next month.
+                        <strong className="text-slate-800 dark:text-zinc-200 font-semibold">Block {Math.max(1, currentCycle - 1)} of {totalBlocks}</strong> has ended{paymentAccess.nextPaymentDueDate ? ` (${paymentAccess.nextPaymentDueDate})` : ''}. Complete your <strong className="text-slate-800 dark:text-zinc-200 font-semibold">Block {currentCycle} of {totalBlocks}</strong> payment below to unlock your student panel for the next block.
                       </>
                     ) : isMonthlyPlan ? (
                       <>
-                        This course follows a <strong className="text-slate-800 dark:text-zinc-200 font-semibold">Monthly Fee plan</strong>. Complete your Month {currentCycle} payment below via Razorpay to unlock your student panel for the next 1 month.
+                        This course is divided into <strong className="text-slate-800 dark:text-zinc-200 font-semibold">{totalBlocks} monthly {totalBlocks === 1 ? 'block' : 'blocks'}</strong>. Complete your <strong className="text-slate-800 dark:text-zinc-200 font-semibold">Block {currentCycle} of {totalBlocks}</strong> payment below via Razorpay to unlock your student panel.
                       </>
                     ) : (
                       "Welcome to the digital portal. This course uses a single-time One-Shot Payment. Pay once securely via Razorpay to permanently unlock your classroom syllabus, live classes, assignment pipeline, and reports."
@@ -396,7 +398,7 @@ export const RazorpayPayment: React.FC<RazorpayPaymentProps> = ({
                         {isAdmissionStep
                           ? 'One-Time Admission Fee'
                           : isMonthlyPlan
-                            ? `Monthly Fee (Month ${currentCycle})`
+                            ? `Block ${currentCycle} of ${totalBlocks} (Monthly)`
                             : 'One-Shot (Single Payment)'}
                       </p>
                     </div>
@@ -410,11 +412,11 @@ export const RazorpayPayment: React.FC<RazorpayPaymentProps> = ({
                     </div>
                     <div>
                       <p className="text-slate-450 dark:text-zinc-500">
-                        {isMonthlyPlan ? 'Monthly Fee' : 'Course Fee'}
+                        {isMonthlyPlan ? 'Monthly Block Fee' : 'Course Fee'}
                       </p>
                       <p className="font-extrabold text-slate-800 dark:text-zinc-200 mt-0.5">
                         {isMonthlyPlan
-                          ? `${formatSalary(baseCourseFee)} / month`
+                          ? `${formatSalary(baseCourseFee)} / block (${totalBlocks} total)`
                           : formatSalary(baseCourseFee)}
                       </p>
                     </div>
@@ -470,18 +472,18 @@ export const RazorpayPayment: React.FC<RazorpayPaymentProps> = ({
                       {isAdmissionStep
                         ? 'One-Time Admission Fee'
                         : isMonthlyPlan
-                          ? `Month ${currentCycle} Payable`
+                          ? `Block ${currentCycle} of ${totalBlocks} Payable`
                           : 'One-Shot Amount Payable'}
                     </p>
                     <p className="text-3xl font-extrabold text-indigo-600 dark:text-indigo-400 mt-0.5">
                       {formatSalary(courseFee)}
                       {isMonthlyPlan && !isAdmissionStep && (
-                        <span className="text-sm font-bold text-slate-500 dark:text-zinc-400 ml-1">/ month</span>
+                        <span className="text-sm font-bold text-slate-500 dark:text-zinc-400 ml-1">/ block</span>
                       )}
                     </p>
                     {isAdmissionStep && isMonthlyPlan && (
                       <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">
-                        Then {formatSalary(baseCourseFee)}/month from next month
+                        Unlocks Block 1 of {totalBlocks} · Then {formatSalary(baseCourseFee)}/block from Block 2
                       </p>
                     )}
                     {isAdmissionStep && !isMonthlyPlan && baseCourseFee > 0 && (
@@ -507,7 +509,7 @@ export const RazorpayPayment: React.FC<RazorpayPaymentProps> = ({
                         {isAdmissionStep
                           ? 'Pay Admission Fee'
                           : isMonthlyPlan
-                            ? `Pay Month ${currentCycle} via Razorpay`
+                            ? `Pay Block ${currentCycle} via Razorpay`
                             : 'Pay Fees via Razorpay'}
                         <ArrowRight className="w-4 h-4" />
                       </>
@@ -535,7 +537,7 @@ export const RazorpayPayment: React.FC<RazorpayPaymentProps> = ({
                   {isAdmissionStep
                     ? 'Admission Fee Overview'
                     : isMonthlyPlan
-                      ? `Month ${currentCycle} Order Overview`
+                      ? `Block ${currentCycle} of ${totalBlocks} Order Overview`
                       : 'Order Overview'}
                 </h3>
                 <div className="space-y-3.5 text-xs">
@@ -545,7 +547,7 @@ export const RazorpayPayment: React.FC<RazorpayPaymentProps> = ({
                       {isAdmissionStep
                         ? 'One-Time Admission Fee'
                         : isMonthlyPlan
-                          ? `Monthly Fee (Month ${currentCycle})`
+                          ? `Block ${currentCycle} of ${totalBlocks}`
                           : 'One-Shot Course Fee'}
                     </span>
                   </div>
@@ -608,7 +610,7 @@ export const RazorpayPayment: React.FC<RazorpayPaymentProps> = ({
                       {currentUser.monthlyPaymentHistory.slice().reverse().map(item => (
                         <div key={item.id} className="flex items-center justify-between text-[11px] px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-white/[0.02] border border-slate-100 dark:border-white/5">
                           <span className="font-semibold text-slate-700 dark:text-zinc-300">
-                            Month {item.monthNumber} • {item.date}
+                            Block {item.monthNumber} of {totalBlocks} • {item.date}
                           </span>
                           <span className="font-bold text-emerald-600 dark:text-emerald-400">
                             {formatSalary(item.amount)}

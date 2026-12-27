@@ -53,6 +53,7 @@ const sendSystemEmail = async (to: string, subject: string, text: string, html?:
 
 import NotificationCenter from './components/NotificationCenter';
 import EnrollmentManager from './components/EnrollmentManager';
+import { dedupeRepeatedLastName, combineFullName } from './utils/nameUtils';
 import ScheduleManager from './components/ScheduleManager';
 import Classroom from './components/Classroom';
 import { CourseDirectory } from './components/CourseDirectory';
@@ -462,6 +463,33 @@ function AppContent() {
   const isDataLoaded = usersLoaded && schedulesLoaded && progressLoaded && notificationsLoaded && 
                        backupsLoaded && registrationLoaded && emailsLoaded && batchesLoaded && coursesLoaded && masterCoursesLoaded && assignmentsLoaded && studentEvolutionsLoaded && evolutionBankLoaded && certificatesLoaded;
 
+  // Clean up any previously saved duplicate trailing last names (e.g. "Gourab Halder Halder" -> "Gourab Halder")
+  useEffect(() => {
+    if (!usersLoaded) return;
+    if (currentUser && dedupeRepeatedLastName(currentUser.name) !== currentUser.name) {
+      setCurrentUser(prev => (prev ? { ...prev, name: dedupeRepeatedLastName(prev.name) } : prev));
+    }
+    if (!currentUser || !['admin', 'sub-admin'].includes(currentUser.role)) return;
+    const hasDupUser = users.some(u => dedupeRepeatedLastName(u.name) !== u.name);
+    if (hasDupUser) {
+      setUsers(prev =>
+        prev.map(u => {
+          const clean = dedupeRepeatedLastName(u.name);
+          return clean !== u.name ? { ...u, name: clean } : u;
+        })
+      );
+    }
+    const hasDupReq = registrationRequests.some(r => dedupeRepeatedLastName(r.name) !== r.name);
+    if (hasDupReq) {
+      setRegistrationRequests(prev =>
+        prev.map(r => {
+          const clean = dedupeRepeatedLastName(r.name);
+          return clean !== r.name ? { ...r, name: clean } : r;
+        })
+      );
+    }
+  }, [usersLoaded, currentUser, users, registrationRequests]);
+
   // Keep server-side automated WhatsApp reminder scheduler synced when enabled by staff/admin
   useEffect(() => {
     if (!isDataLoaded || !currentUser || !['admin', 'sub-admin', 'instructor'].includes(currentUser.role)) {
@@ -722,20 +750,16 @@ function AppContent() {
       }
       
       const displayName = user.displayName || '';
-      let first = '';
-      let last = '';
+      let fullName = '';
       if (displayName) {
-        const parts = displayName.trim().split(/\s+/);
-        first = parts[0];
-        last = parts.slice(1).join(' ') || '';
+        fullName = dedupeRepeatedLastName(displayName);
       } else if (user.email) {
         const prefix = user.email.split('@')[0];
-        first = prefix.charAt(0).toUpperCase() + prefix.slice(1);
-        last = '';
+        fullName = prefix.charAt(0).toUpperCase() + prefix.slice(1);
       }
 
-      setFastFirstName(first);
-      setFastLastName(last || 'Student');
+      setFastFirstName(fullName);
+      setFastLastName('');
       setFastEmail(user.email || '');
       
       const additionalUserInfo = getAdditionalUserInfo(result);
@@ -823,7 +847,7 @@ function AppContent() {
             const prefix = conflictingEmail.split('@')[0];
             const first = prefix.charAt(0).toUpperCase() + prefix.slice(1);
             setFastFirstName(first);
-            setFastLastName('Student');
+            setFastLastName('');
             setFastEmail(conflictingEmail);
             setFastAvatarUrl('');
             setEmailVerified(true);
@@ -936,20 +960,16 @@ function AppContent() {
       }
       
       const displayName = user.displayName || '';
-      let first = '';
-      let last = '';
+      let fullName = '';
       if (displayName) {
-        const parts = displayName.trim().split(/\s+/);
-        first = parts[0];
-        last = parts.slice(1).join(' ') || '';
+        fullName = dedupeRepeatedLastName(displayName);
       } else if (user.email) {
         const prefix = user.email.split('@')[0];
-        first = prefix.charAt(0).toUpperCase() + prefix.slice(1);
-        last = '';
+        fullName = prefix.charAt(0).toUpperCase() + prefix.slice(1);
       }
 
-      setFastFirstName(first);
-      setFastLastName(last || 'Student');
+      setFastFirstName(fullName);
+      setFastLastName('');
       setFastEmail(user.email || '');
       
       const additionalUserInfo = getAdditionalUserInfo(result);
@@ -1038,7 +1058,7 @@ function AppContent() {
             const prefix = conflictingEmail.split('@')[0];
             const first = prefix.charAt(0).toUpperCase() + prefix.slice(1);
             setFastFirstName(first);
-            setFastLastName('Student');
+            setFastLastName('');
             setFastEmail(conflictingEmail);
             setFastAvatarUrl('');
             setEmailVerified(true);
@@ -2986,7 +3006,7 @@ function AppContent() {
     completedCourses?: string[],
     prerequisiteVerified?: boolean
   ) => {
-    const cleanName = name.trim();
+    const cleanName = dedupeRepeatedLastName(name);
     const cleanEmail = email.trim().toLowerCase();
     
     // Auto-generate credentials
@@ -3749,7 +3769,7 @@ function AppContent() {
     const mergedCompletedCourses = Array.from(new Set([...knownCompleted, ...fastCompletedCourses].map(c => c.trim()).filter(Boolean)));
 
     const req = handleCreateRegistrationRequest(
-      `${fastFirstName.trim()} ${fastLastName.trim()}`, 
+      combineFullName(fastFirstName, fastLastName), 
       fastEmail, 
       calculatedPhone, 
       fastInstructorId,
@@ -3887,7 +3907,7 @@ function AppContent() {
     const mergedCompletedCourses = Array.from(new Set([...knownCompleted, ...fastCompletedCourses].map(c => c.trim()).filter(Boolean)));
 
     const req = handleCreateRegistrationRequest(
-      `${fastFirstName.trim()} ${fastLastName.trim()}`, 
+      combineFullName(fastFirstName, fastLastName), 
       fastEmail, 
       calculatedPhone, 
       undefined, // instructorId
@@ -4678,10 +4698,7 @@ function AppContent() {
                             value={fastFirstName}
                             onChange={(e) => {
                               setFastFirstName(e.target.value);
-                              if (e.target.value.includes(' ')) {
-                                const parts = e.target.value.trim().split(/\s+/);
-                                setFastLastName(parts.slice(1).join(' ') || 'Student');
-                              }
+                              setFastLastName('');
                             }}
                             className="w-full px-4 py-3 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-slate-900 font-medium"
                           />
@@ -5034,7 +5051,7 @@ function AppContent() {
                               const emailHandle = fastEmail.split('@')[0];
                               const formattedName = emailHandle.charAt(0).toUpperCase() + emailHandle.slice(1);
                               setFastFirstName(formattedName);
-                              setFastLastName('Student');
+                              setFastLastName('');
                             }
 
                             setFastEmailError('');
