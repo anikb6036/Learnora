@@ -83,7 +83,7 @@ import ClassNotesModal, { sanitizeSafeUrl } from './components/ClassNotesModal';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { RazorpayPayment } from './components/RazorpayPayment';
-import { getStudentPaymentAccess, getCourseTrialInfo, getStudentEnrolledCourse as findEnrolledCourse } from './utils/paymentUtils';
+import { getStudentPaymentAccess, getCourseTrialInfo, getStudentEnrolledCourse as findEnrolledCourse, formatShortBlockDate, diffDaysYMD } from './utils/paymentUtils';
 import { QUALIFICATION_OPTIONS, getCoursePrerequisiteMeta, getKnownStudentCompletedCourses, validateStudentPrerequisites } from './utils/prerequisiteUtils';
 import {
   filterAssignmentsForUser,
@@ -6121,11 +6121,84 @@ function AppContent() {
 
                           const showUpcomingBanner = enrolledCourseConfig.status === 'upcoming' && isBeforeStartDate;
                           const showTrialBanner = !paymentAccess.isPaidForCurrentCycle && trial.isTrialActive;
+                          const showBlockClock = paymentAccess.paymentMode === 'monthly';
 
-                          if (!showUpcomingBanner && !showTrialBanner) return null;
+                          if (!showUpcomingBanner && !showTrialBanner && !showBlockClock) return null;
+
+                          const totalBlockDays =
+                            paymentAccess.blockStartDate && paymentAccess.blockEndDate
+                              ? Math.max(1, diffDaysYMD(paymentAccess.blockStartDate, paymentAccess.blockEndDate))
+                              : 30;
+                          const elapsedBlockDays = paymentAccess.hasCourseStarted
+                            ? Math.min(totalBlockDays, Math.max(0, totalBlockDays - (paymentAccess.daysUntilDue ?? 0)))
+                            : 0;
+                          const blockProgressPct = paymentAccess.allBlocksCompleted
+                            ? 100
+                            : Math.round((elapsedBlockDays / totalBlockDays) * 100);
 
                           return (
                             <div className="space-y-4 animate-fadeIn">
+                              {showBlockClock && (
+                                <div className="p-4 sm:p-5 rounded-xl bg-[#FAF9F6] dark:bg-[#131316] border border-slate-200/90 dark:border-white/10">
+                                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                                    <div className="space-y-1 min-w-0">
+                                      <p className="text-[11px] font-medium text-[#5D1E21] dark:text-rose-300">
+                                        Course block schedule
+                                      </p>
+                                      <h3 className="font-serif text-lg font-bold text-slate-950 dark:text-white tracking-tight">
+                                        {paymentAccess.allBlocksCompleted
+                                          ? `All ${paymentAccess.totalBlocks} blocks completed`
+                                          : `Block ${paymentAccess.currentBlock} of ${paymentAccess.totalBlocks}`}
+                                      </h3>
+                                      <p className="text-xs text-slate-600 dark:text-zinc-400 tabular-nums">
+                                        Course starts {formatShortBlockDate(paymentAccess.courseStartDate)}
+                                        {paymentAccess.blockStartDate && paymentAccess.blockEndDate
+                                          ? ` · Current block: ${formatShortBlockDate(paymentAccess.blockStartDate)} – ${formatShortBlockDate(paymentAccess.blockEndDate)}`
+                                          : ''}
+                                      </p>
+                                    </div>
+
+                                    <div className="sm:text-right shrink-0 tabular-nums">
+                                      {!paymentAccess.hasCourseStarted ? (
+                                        <>
+                                          <p className="font-serif text-2xl font-bold text-slate-950 dark:text-white leading-none">
+                                            {paymentAccess.daysUntilCourseStart} {paymentAccess.daysUntilCourseStart === 1 ? 'day' : 'days'}
+                                          </p>
+                                          <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1">
+                                            until Block 1 starts
+                                          </p>
+                                        </>
+                                      ) : paymentAccess.allBlocksCompleted ? (
+                                        <>
+                                          <p className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">
+                                            Course settled
+                                          </p>
+                                          <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
+                                            Ends {formatShortBlockDate(paymentAccess.blockEndDate)}
+                                          </p>
+                                        </>
+                                      ) : (
+                                        <>
+                                          <p className="font-serif text-2xl font-bold text-slate-950 dark:text-white leading-none">
+                                            {paymentAccess.daysUntilDue ?? 0} {(paymentAccess.daysUntilDue ?? 0) === 1 ? 'day' : 'days'}
+                                          </p>
+                                          <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1">
+                                            left in Block {paymentAccess.currentBlock}
+                                          </p>
+                                        </>
+                                      )}
+                                    </div>
+                                  </div>
+
+                                  <div className="mt-4 h-1.5 w-full rounded-full bg-slate-200/80 dark:bg-white/10 overflow-hidden">
+                                    <div
+                                      className="h-full rounded-full bg-[#5D1E21] dark:bg-[#F5F2EC] transition-all duration-300"
+                                      style={{ width: `${blockProgressPct}%` }}
+                                    />
+                                  </div>
+                                </div>
+                              )}
+
                               {showUpcomingBanner && (
                                 <div className="p-4 rounded-xl bg-white dark:bg-slate-900/40 border border-slate-200 dark:border-white/10 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm">
                                   <div className="flex items-center gap-3">

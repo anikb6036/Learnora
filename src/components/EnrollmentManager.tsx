@@ -10,7 +10,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { MODAL_BACKDROP_MOTION, MODAL_SPRING_MOTION } from '../utils/modalMotion';
 import { COUNTRY_PHONE_CONFIGS } from '../countryPhoneData';
 import { compressImage } from '../imageUtils';
-import { getStudentPaymentAccess, buildPaidUserUpdate, buildLockedMonthlyUserUpdate } from '../utils/paymentUtils';
+import { getStudentPaymentAccess, buildPaidUserUpdate, buildLockedMonthlyUserUpdate, formatShortBlockDate } from '../utils/paymentUtils';
 import { dedupeRepeatedLastName } from '../utils/nameUtils';
 import { QUALIFICATION_OPTIONS, getCoursePrerequisiteMeta, getKnownStudentCompletedCourses, validateStudentPrerequisites } from '../utils/prerequisiteUtils';
 
@@ -1757,7 +1757,9 @@ export default function EnrollmentManager({
                                   ? isMonthly
                                     ? studentAccess.allBlocksCompleted
                                       ? `All ${studentAccess.totalBlocks} blocks completed`
-                                      : `Block ${studentAccess.currentBlock} of ${studentAccess.totalBlocks} active · Next block due ${studentAccess.nextPaymentDueDate || 'N/A'} — click to lock next block`
+                                      : !studentAccess.hasCourseStarted
+                                        ? `Course starts ${formatShortBlockDate(studentAccess.courseStartDate)} (${studentAccess.daysUntilCourseStart}d left) · Block 1: ${formatShortBlockDate(studentAccess.blockStartDate)} – ${formatShortBlockDate(studentAccess.blockEndDate)}`
+                                        : `Block ${studentAccess.currentBlock} of ${studentAccess.totalBlocks} (${formatShortBlockDate(studentAccess.blockStartDate)} – ${formatShortBlockDate(studentAccess.blockEndDate)}, ${studentAccess.daysUntilDue ?? 0}d left) — click to lock next block`
                                     : `Click to update payment status (Ref: ${student.paymentId || 'N/A'})`
                                   : `Transaction Ref: ${student.paymentId || 'N/A'}`
                               }
@@ -1765,9 +1767,11 @@ export default function EnrollmentManager({
                               {isMonthly
                                 ? studentAccess.allBlocksCompleted
                                   ? `All ${studentAccess.totalBlocks} blocks paid`
-                                  : student.monthlyPaymentHistory?.length
-                                    ? `₹${(student.paidAmount || displayFee).toLocaleString('en-IN')} · B${studentAccess.currentBlock}/${studentAccess.totalBlocks}`
-                                    : `B${studentAccess.currentBlock}/${studentAccess.totalBlocks} active · ₹${studentAccess.baseCourseFee.toLocaleString('en-IN')}/mo`
+                                  : !studentAccess.hasCourseStarted
+                                    ? `B1/${studentAccess.totalBlocks} · Starts in ${studentAccess.daysUntilCourseStart}d`
+                                    : student.monthlyPaymentHistory?.length
+                                      ? `₹${(student.paidAmount || displayFee).toLocaleString('en-IN')} · B${studentAccess.currentBlock}/${studentAccess.totalBlocks}`
+                                      : `B${studentAccess.currentBlock}/${studentAccess.totalBlocks} · ${studentAccess.daysUntilDue ?? 0}d left`
                                 : `₹${(student.paidAmount || displayFee).toLocaleString('en-IN')} paid`}
                             </button>
                           ) : studentAccess.admissionFeeDue ? (

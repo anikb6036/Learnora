@@ -24,7 +24,7 @@ import {
 import { UserAccount, Course, AppNotification } from '../types';
 import Logo from './Logo';
 import learnoraRazorpayLogo from '../assets/images/learnora_razorpay_logo.png';
-import { getStudentPaymentAccess, buildPaidUserUpdate } from '../utils/paymentUtils';
+import { getStudentPaymentAccess, buildPaidUserUpdate, formatShortBlockDate } from '../utils/paymentUtils';
 import { dedupeRepeatedLastName } from '../utils/nameUtils';
 
 interface RazorpayPaymentProps {
@@ -420,6 +420,22 @@ export const RazorpayPayment: React.FC<RazorpayPaymentProps> = ({
                           : formatSalary(baseCourseFee)}
                       </p>
                     </div>
+                    {isMonthlyPlan && paymentAccess.courseStartDate && (
+                      <>
+                        <div>
+                          <p className="text-slate-450 dark:text-zinc-500">Course Start Date</p>
+                          <p className="font-extrabold text-slate-800 dark:text-zinc-200 mt-0.5">
+                            {formatShortBlockDate(paymentAccess.courseStartDate)}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-slate-450 dark:text-zinc-500">Block {currentCycle} Dates</p>
+                          <p className="font-extrabold text-slate-800 dark:text-zinc-200 mt-0.5">
+                            {formatShortBlockDate(paymentAccess.blockStartDate)} – {formatShortBlockDate(paymentAccess.blockEndDate)}
+                          </p>
+                        </div>
+                      </>
+                    )}
                   </div>
                 </div>
 

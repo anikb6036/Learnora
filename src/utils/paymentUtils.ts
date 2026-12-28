@@ -23,7 +23,13 @@ export interface StudentPaymentAccess {
   currentBillingCycle: number;
   currentBlock: number;
   totalBlocks: number;
+  elapsedCourseBlock: number;
   allBlocksCompleted: boolean;
+  courseStartDate?: string;
+  hasCourseStarted: boolean;
+  daysUntilCourseStart: number;
+  blockStartDate?: string;
+  blockEndDate?: string;
   nextPaymentDueDate?: string;
   daysUntilDue?: number;
 }
@@ -47,6 +53,25 @@ export function parseDateToLocalYMD(dateStr?: string): string | null {
   return getLocalDateString(parsed);
 }
 
+export function diffDaysYMD(fromYMD: string, toYMD: string): number {
+  const fromDate = new Date(`${fromYMD}T00:00:00`);
+  const toDate = new Date(`${toYMD}T00:00:00`);
+  if (Number.isNaN(fromDate.getTime()) || Number.isNaN(toDate.getTime())) return 0;
+  return Math.ceil((toDate.getTime() - fromDate.getTime()) / (1000 * 60 * 60 * 24));
+}
+
+export function getCourseStartDateYMD(
+  course?: Pick<Course, 'publishDate' | 'createdDate'>,
+  fallbackDate?: string
+): string {
+  return (
+    parseDateToLocalYMD(course?.publishDate) ||
+    parseDateToLocalYMD(course?.createdDate) ||
+    parseDateToLocalYMD(fallbackDate) ||
+    getLocalDateString()
+  );
+}
+
 export function getCourseTotalBlocks(
   course?: Pick<Course, 'durationMonths' | 'durationUnit'>
 ): number {
@@ -58,23 +83,61 @@ export function getCourseTotalBlocks(
   return Math.max(1, Math.round(raw));
 }
 
-export function addOneMonth(dateStr: string): string {
+export function addBlockDuration(
+  dateStr: string,
+  blocks: number,
+  unit?: 'months' | 'weeks'
+): string {
   const normalized = parseDateToLocalYMD(dateStr);
   const match = normalized ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(normalized) : null;
   const base = match
     ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
     : new Date();
 
+  if (blocks <= 0) {
+    return getLocalDateString(base);
+  }
+
+  if (unit === 'weeks') {
+    const next = new Date(base);
+    next.setDate(next.getDate() + blocks * 28);
+    return getLocalDateString(next);
+  }
+
   const origDay = base.getDate();
-  const targetMonthIndex = base.getMonth() + 1;
+  const targetMonthIndex = base.getMonth() + blocks;
   const targetYear = base.getFullYear() + Math.floor(targetMonthIndex / 12);
-  const normalizedMonth = targetMonthIndex % 12;
+  const normalizedMonth = ((targetMonthIndex % 12) + 12) % 12;
 
   // Clamp day to last day of target month (e.g., Jan 31 -> Feb 28/29)
   const lastDayOfTargetMonth = new Date(targetYear, normalizedMonth + 1, 0).getDate();
   const clampedDay = Math.min(origDay, lastDayOfTargetMonth);
 
   return getLocalDateString(new Date(targetYear, normalizedMonth, clampedDay));
+}
+
+export function getCourseBlockWindow(
+  courseStartDate: string,
+  blockNumber: number,
+  unit?: 'months' | 'weeks'
+): { start: string; end: string } {
+  const clampedBlock = Math.max(1, Math.round(blockNumber));
+  return {
+    start: addBlockDuration(courseStartDate, clampedBlock - 1, unit),
+    end: addBlockDuration(courseStartDate, clampedBlock, unit)
+  };
+}
+
+export function formatShortBlockDate(ymd?: string): string {
+  const normalized = parseDateToLocalYMD(ymd);
+  if (!normalized) return '—';
+  const dt = new Date(`${normalized}T00:00:00`);
+  if (Number.isNaN(dt.getTime())) return normalized;
+  return dt.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+export function addOneMonth(dateStr: string): string {
+  return addBlockDuration(dateStr, 1, 'months');
 }
 
 export function getCourseAdmissionFeeInfo(course?: Pick<Course, 'admissionFeeEnabled' | 'admissionFee'>): {
@@ -184,6 +247,25 @@ export function getStudentPaymentAccess(
   const admInfo = getCourseAdmissionFeeInfo(course);
   const trial = getCourseTrialInfo(user, courses, course);
   const totalBlocks = getCourseTotalBlocks(course);
+  const todayStr = getLocalDateString();
+  const courseStartDate = getCourseStartDateYMD(course, user?.joinedDate);
+  const hasCourseStarted = todayStr >= courseStartDate;
+  const daysUntilCourseStart = hasCourseStarted ? 0 : Math.max(0, diffDaysYMD(todayStr, courseStartDate));
+  const block1Window = getCourseBlockWindow(courseStartDate, 1, course?.durationUnit);
+
+  // Determine which block the course calendar is currently inside (1..totalBlocks)
+  let elapsedCourseBlock = 1;
+  if (hasCourseStarted) {
+    while (
+      elapsedCourseBlock <= totalBlocks &&
+      todayStr >= addBlockDuration(courseStartDate, elapsedCourseBlock, course?.durationUnit)
+    ) {
+      elapsedCourseBlock++;
+    }
+    if (elapsedCourseBlock > totalBlocks) {
+      elapsedCourseBlock = totalBlocks;
+    }
+  }
 
   const admissionFeeDue = Boolean(
     user &&
@@ -210,7 +292,13 @@ export function getStudentPaymentAccess(
       currentBillingCycle: 1,
       currentBlock: 1,
       totalBlocks,
-      allBlocksCompleted: false
+      elapsedCourseBlock,
+      allBlocksCompleted: false,
+      courseStartDate,
+      hasCourseStarted,
+      daysUntilCourseStart,
+      blockStartDate: block1Window.start,
+      blockEndDate: block1Window.end
     };
   }
 
@@ -232,7 +320,13 @@ export function getStudentPaymentAccess(
         currentBillingCycle: 1,
         currentBlock: 1,
         totalBlocks,
-        allBlocksCompleted: false
+        elapsedCourseBlock,
+        allBlocksCompleted: false,
+        courseStartDate,
+        hasCourseStarted,
+        daysUntilCourseStart,
+        blockStartDate: block1Window.start,
+        blockEndDate: block1Window.end
       };
     }
 
@@ -251,7 +345,13 @@ export function getStudentPaymentAccess(
       currentBillingCycle: 1,
       currentBlock: 1,
       totalBlocks,
-      allBlocksCompleted: false
+      elapsedCourseBlock,
+      allBlocksCompleted: false,
+      courseStartDate,
+      hasCourseStarted,
+      daysUntilCourseStart,
+      blockStartDate: block1Window.start,
+      blockEndDate: block1Window.end
     };
   }
 
@@ -272,7 +372,13 @@ export function getStudentPaymentAccess(
         currentBillingCycle: 1,
         currentBlock: 1,
         totalBlocks: 1,
-        allBlocksCompleted: true
+        elapsedCourseBlock: 1,
+        allBlocksCompleted: true,
+        courseStartDate,
+        hasCourseStarted,
+        daysUntilCourseStart,
+        blockStartDate: courseStartDate,
+        blockEndDate: addBlockDuration(courseStartDate, totalBlocks, course?.durationUnit)
       };
     }
 
@@ -292,7 +398,13 @@ export function getStudentPaymentAccess(
         currentBillingCycle: 1,
         currentBlock: 1,
         totalBlocks: 1,
-        allBlocksCompleted: false
+        elapsedCourseBlock: 1,
+        allBlocksCompleted: false,
+        courseStartDate,
+        hasCourseStarted,
+        daysUntilCourseStart,
+        blockStartDate: courseStartDate,
+        blockEndDate: addBlockDuration(courseStartDate, totalBlocks, course?.durationUnit)
       };
     }
 
@@ -311,33 +423,35 @@ export function getStudentPaymentAccess(
       currentBillingCycle: 1,
       currentBlock: 1,
       totalBlocks: 1,
-      allBlocksCompleted: false
+      elapsedCourseBlock: 1,
+      allBlocksCompleted: false,
+      courseStartDate,
+      hasCourseStarted,
+      daysUntilCourseStart,
+      blockStartDate: courseStartDate,
+      blockEndDate: addBlockDuration(courseStartDate, totalBlocks, course?.durationUnit)
     };
   }
 
-  // Monthly block billing model:
-  // Course is divided into `totalBlocks` monthly blocks (e.g. 6-month course = 6 blocks).
+  // Monthly block billing model anchored strictly to the course starting day:
+  // Block 1 = [courseStartDate, courseStartDate + 1 block]
+  // Block 2 = [courseStartDate + 1 block, courseStartDate + 2 blocks]
+  // ...
+  // Block N = [courseStartDate + (N-1) blocks, courseStartDate + N blocks]
   // Block 1 is active upon admission (when admission is Free or after one-time admission fee is paid).
-  // Payment is requested for Block 2 when Block 1 ends, then Block 3, ..., up to `totalBlocks`.
-  const todayStr = getLocalDateString();
   const recordedMonths = [
     ...(user.paidMonths || []),
     ...((user.monthlyPaymentHistory || []).map(item => item.monthNumber || 0))
   ].filter(n => Number.isFinite(n) && n > 0);
   const maxPaidBlock = recordedMonths.length > 0 ? Math.max(1, ...recordedMonths) : 1;
 
-  const anchorDateStr =
-    parseDateToLocalYMD(user.paymentDate) ||
-    parseDateToLocalYMD(user.admissionFeePaidDate) ||
-    parseDateToLocalYMD(user.joinedDate) ||
-    parseDateToLocalYMD(course?.publishDate) ||
-    todayStr;
-
+  const paidBlockWindow = getCourseBlockWindow(courseStartDate, Math.min(totalBlocks, maxPaidBlock), course?.durationUnit);
   const explicitDueDate = parseDateToLocalYMD(user.nextPaymentDueDate);
-  const dueDateStr = explicitDueDate || addOneMonth(anchorDateStr);
+  const isManuallyLocked =
+    user.paymentStatus === 'pending' && Boolean(explicitDueDate && todayStr >= explicitDueDate);
 
-  // Final block already paid / reached
-  if (maxPaidBlock >= totalBlocks && user.paymentStatus === 'paid') {
+  // Final block already paid -> fully unlocked
+  if (maxPaidBlock >= totalBlocks) {
     return {
       course,
       paymentMode,
@@ -353,40 +467,24 @@ export function getStudentPaymentAccess(
       currentBillingCycle: totalBlocks,
       currentBlock: totalBlocks,
       totalBlocks,
+      elapsedCourseBlock,
       allBlocksCompleted: true,
-      nextPaymentDueDate: dueDateStr,
-      daysUntilDue: 0
+      courseStartDate,
+      hasCourseStarted,
+      daysUntilCourseStart,
+      blockStartDate: paidBlockWindow.start,
+      blockEndDate: paidBlockWindow.end,
+      nextPaymentDueDate: paidBlockWindow.end,
+      daysUntilDue: Math.max(0, diffDaysYMD(todayStr, paidBlockWindow.end))
     };
   }
 
-  const isManuallyLocked =
-    user.paymentStatus === 'pending' && Boolean(explicitDueDate && todayStr >= explicitDueDate);
-  const isCycleExpired = todayStr >= dueDateStr;
+  // Course block calendar decides when the active paid block ends!
+  const isBlockEndedOnCourseCalendar = hasCourseStarted && todayStr >= paidBlockWindow.end;
 
-  if (isManuallyLocked || isCycleExpired) {
-    if (maxPaidBlock >= totalBlocks) {
-      return {
-        course,
-        paymentMode,
-        payableAmount: baseCourseFee,
-        baseCourseFee,
-        admissionFeeEnabled: admInfo.enabled,
-        admissionFee: admInfo.amount,
-        admissionFeeDue: false,
-        trial,
-        isLocked: false,
-        isPaidForCurrentCycle: true,
-        lockReason: 'unlocked',
-        currentBillingCycle: totalBlocks,
-        currentBlock: totalBlocks,
-        totalBlocks,
-        allBlocksCompleted: true,
-        nextPaymentDueDate: dueDateStr,
-        daysUntilDue: 0
-      };
-    }
-
+  if (isManuallyLocked || isBlockEndedOnCourseCalendar) {
     const nextDueBlock = Math.min(totalBlocks, maxPaidBlock + 1);
+    const nextWindow = getCourseBlockWindow(courseStartDate, nextDueBlock, course?.durationUnit);
     return {
       course,
       paymentMode,
@@ -402,18 +500,20 @@ export function getStudentPaymentAccess(
       currentBillingCycle: nextDueBlock,
       currentBlock: nextDueBlock,
       totalBlocks,
+      elapsedCourseBlock,
       allBlocksCompleted: false,
-      nextPaymentDueDate: dueDateStr,
+      courseStartDate,
+      hasCourseStarted,
+      daysUntilCourseStart,
+      blockStartDate: nextWindow.start,
+      blockEndDate: nextWindow.end,
+      nextPaymentDueDate: paidBlockWindow.end,
       daysUntilDue: 0
     };
   }
 
-  const todayMidnight = new Date(`${todayStr}T00:00:00`);
-  const dueMidnight = new Date(`${dueDateStr}T00:00:00`);
-  const daysUntilDue = Math.max(
-    0,
-    Math.ceil((dueMidnight.getTime() - todayMidnight.getTime()) / (1000 * 60 * 60 * 24))
-  );
+  // Active & unlocked: clock counts strictly against the course's active block end date
+  const daysUntilDue = Math.max(0, diffDaysYMD(todayStr, paidBlockWindow.end));
 
   return {
     course,
@@ -430,8 +530,14 @@ export function getStudentPaymentAccess(
     currentBillingCycle: maxPaidBlock,
     currentBlock: maxPaidBlock,
     totalBlocks,
+    elapsedCourseBlock,
     allBlocksCompleted: maxPaidBlock >= totalBlocks,
-    nextPaymentDueDate: dueDateStr,
+    courseStartDate,
+    hasCourseStarted,
+    daysUntilCourseStart,
+    blockStartDate: paidBlockWindow.start,
+    blockEndDate: paidBlockWindow.end,
+    nextPaymentDueDate: paidBlockWindow.end,
     daysUntilDue
   };
 }
@@ -444,12 +550,13 @@ export function buildPaidUserUpdate(
 ): UserAccount {
   const access = getStudentPaymentAccess(user, courses);
   const todayStr = getLocalDateString();
+  const courseStart = getCourseStartDateYMD(access.course, user.joinedDate);
 
   // Paying the separate one-time Admission Fee first
   if (access.admissionFeeDue) {
     if (access.paymentMode === 'monthly') {
-      // Admitted via admission fee -> unlocks Block 1, next block (Block 2) due when Block 1 ends
-      const nextDueDate = addOneMonth(todayStr);
+      // Admitted via admission fee -> unlocks Block 1 (anchored to course start date)
+      const block1End = addBlockDuration(courseStart, 1, access.course?.durationUnit);
       return {
         ...user,
         admissionFeePaid: true,
@@ -460,7 +567,7 @@ export function buildPaidUserUpdate(
         paymentId,
         paymentDate: todayStr,
         paidAmount: amount,
-        nextPaymentDueDate: nextDueDate,
+        nextPaymentDueDate: block1End,
         paidMonths: user.paidMonths && user.paidMonths.length > 0 ? user.paidMonths : [1]
       };
     }
@@ -484,7 +591,8 @@ export function buildPaidUserUpdate(
     const cycleNumber = access.isPaidForCurrentCycle
       ? Math.min(access.totalBlocks, access.currentBlock + 1)
       : access.currentBlock;
-    const nextDueDate = addOneMonth(todayStr);
+    // Anchor next due date strictly to the course calendar end of `cycleNumber`
+    const nextDueDate = addBlockDuration(courseStart, cycleNumber, access.course?.durationUnit);
     const existingHistory = user.monthlyPaymentHistory || [];
     const newEntry = {
       id: `m-pay-${Date.now()}`,
